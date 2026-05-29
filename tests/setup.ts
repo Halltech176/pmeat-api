@@ -1,0 +1,36 @@
+import fs from 'fs';
+import path from 'path';
+
+const envTestPath = path.resolve(__dirname, '../.env.test');
+const envFile = fs.readFileSync(envTestPath, 'utf8');
+for (const line of envFile.split(/\r?\n/)) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) continue;
+  const [key, ...valueParts] = trimmed.split('=');
+  process.env[key] = valueParts.join('=');
+}
+
+let prisma: typeof import('../src/database/prisma').prisma;
+
+beforeAll(async () => {
+  ({ prisma } = await import('../src/database/prisma'));
+  await prisma.$connect();
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+afterEach(async () => {
+  await prisma.refreshToken.deleteMany();
+  await prisma.userRole.deleteMany();
+  await prisma.rolePermission.deleteMany();
+  await prisma.auditLog.deleteMany();
+  await prisma.assessment.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.role.deleteMany();
+  await prisma.permission.deleteMany();
+  await prisma.region.deleteMany();
+  const { BackgroundJobService } = await import('@/jobs/background-job.service');
+  BackgroundJobService.clearRecordedEvents();
+});

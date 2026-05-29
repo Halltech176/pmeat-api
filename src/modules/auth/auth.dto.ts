@@ -1,0 +1,58 @@
+import { z } from 'zod';
+import { personNameSchema } from '../../common/validation/common.schemas';
+import { uuidSchema } from '../../common/middlewares/validate.middleware';
+
+const passwordSchema = z
+  .string()
+  .min(8)
+  .regex(/[a-z]/, 'Password must contain a lowercase letter')
+  .regex(/[A-Z]/, 'Password must contain an uppercase letter')
+  .regex(/\d/, 'Password must contain a number')
+  .regex(/[^A-Za-z0-9]/, 'Password must contain a special character');
+
+export const registerSchema = z.object({
+  firstName: personNameSchema,
+  lastName: personNameSchema,
+  email: z.string().trim().email().toLowerCase(),
+  password: passwordSchema,
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+  password: z.string().min(1),
+});
+
+export const refreshTokenSchema = z.object({ refreshToken: z.string().min(1) });
+export const forgotPasswordSchema = z.object({ email: z.string().trim().email().toLowerCase() });
+export const resetPasswordSchema = z.object({ token: z.string().min(1), password: passwordSchema });
+export const acceptInviteSchema = z.object({
+  token: z.string().min(1),
+  password: passwordSchema,
+  firstName: personNameSchema.optional(),
+  lastName: personNameSchema.optional(),
+});
+
+export const authUserIdParamSchema = z.object({ id: uuidSchema });
+
+export interface IRefreshToken {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  userAgent?: string | null;
+  ipAddress?: string | null;
+  expiresAt: Date;
+  createdAt: Date;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export type RegisterDto = z.infer<typeof registerSchema>;
+export type LoginDto = z.infer<typeof loginSchema>;
+
+export const AuthMessages = {
+  PASSWORD_RESET_SENT: 'If the email exists, a reset link has been sent',
+  LOGGED_OUT: 'Logged out successfully',
+} as const;

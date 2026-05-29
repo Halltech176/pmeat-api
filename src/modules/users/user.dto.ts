@@ -1,0 +1,120 @@
+import { z } from 'zod';
+import { UserStatusType } from '../../common/constants/app.constants';
+import { personNameSchema, phoneSchema, urlSchema } from '../../common/validation/common.schemas';
+import { uuidSchema } from '../../common/middlewares/validate.middleware';
+
+const passwordSchema = z
+  .string()
+  .min(8)
+  .regex(/[a-z]/)
+  .regex(/[A-Z]/)
+  .regex(/\d/)
+  .regex(/[^A-Za-z0-9]/);
+
+export const createUserSchema = z.object({
+  firstName: personNameSchema,
+  lastName: personNameSchema,
+  email: z.string().trim().email().toLowerCase(),
+  password: passwordSchema.optional(),
+  phoneNumber: phoneSchema.optional(),
+  roles: z.array(uuidSchema).optional(),
+  status: z.enum(['active', 'invited', 'suspended', 'deleted']).optional(),
+});
+
+export const updateUserSchema = z.object({
+  firstName: personNameSchema.optional(),
+  lastName: personNameSchema.optional(),
+  phoneNumber: phoneSchema.optional(),
+  avatar: urlSchema.optional(),
+});
+
+export const onboardUserSchema = createUserSchema.extend({
+  roleIds: z.array(uuidSchema).min(1),
+});
+
+export const assignRolesSchema = z.object({
+  roleIds: z.array(uuidSchema).min(1),
+});
+
+export interface IUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  password?: string | null;
+  phoneNumber?: string | null;
+  avatar?: string | null;
+  status: UserStatusType;
+  regionId?: string | null;
+  roles: unknown[];
+  onboardedBy?: unknown;
+  onboardedById?: string | null;
+  onboardedByRole?: string | null;
+  lastLoginAt?: Date | null;
+  deletedAt?: Date | null;
+  resetPasswordToken?: string | null;
+  resetPasswordTokenExpiresAt?: Date | null;
+  inviteToken?: string | null;
+  inviteTokenExpiresAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IUserRecord extends IUser {
+  fullName: string;
+}
+
+export type CreateUserDto = z.infer<typeof createUserSchema>;
+export type UpdateUserDto = z.infer<typeof updateUserSchema>;
+export type OnboardUserDto = z.infer<typeof onboardUserSchema>;
+
+export const UserAllowedFilters = [
+  'status',
+  'regionId',
+  'email',
+  'createdAt',
+  'roles.name',
+  'regionId.name',
+  'regionId.code',
+] as const;
+export const UserAllowedSortFields = [
+  'createdAt',
+  'firstName',
+  'lastName',
+  'email',
+  'status',
+] as const;
+export const UserSearchableFields = [
+  'firstName',
+  'lastName',
+  'email',
+  'phoneNumber',
+  'roles.name',
+  'regionId.name',
+  'regionId.code',
+] as const;
+export const UserSelectableFields = [
+  'id',
+  'firstName',
+  'lastName',
+  'email',
+  'phoneNumber',
+  'avatar',
+  'status',
+  'regionId',
+  'lastLoginAt',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+export const UserQueryFieldPathMap = {
+  'roles.name': 'roles.role.name',
+  'roles.permissions.action': 'roles.role.permissions.permission.action',
+  'roles.permissions.module': 'roles.role.permissions.permission.module',
+  'regionId.name': 'region.name',
+  'regionId.code': 'region.code',
+  'onboardedBy.roles.name': 'onboardedBy.roles.role.name',
+  'onboardedBy.email': 'onboardedBy.email',
+} as const;
+
+export const UserQueryListRelationFields = ['roles', 'permissions'] as const;

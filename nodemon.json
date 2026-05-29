@@ -1,0 +1,8 @@
+{
+  "watch": ["src", ".env"],
+  "ext": "ts,json",
+  "ignore": ["dist", "coverage", "logs", "node_modules", "src/**/*.test.ts"],
+  "delay": "250",
+  "signal": "SIGTERM",
+  "verbose": false
+}

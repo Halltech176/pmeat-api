@@ -1,0 +1,63 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { appConfig } from '../../config';
+import { authenticate } from '../../common/middlewares/authenticate.middleware';
+import { validateRequest } from '../../common/middlewares/validate.middleware';
+import { AuthController } from './auth.controller';
+import {
+  acceptInviteSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  refreshTokenSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './auth.dto';
+const authRateLimiter = rateLimit({
+  windowMs: appConfig.rateLimit.windowMs,
+  max: appConfig.rateLimit.authMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+export const authRoutes = Router();
+
+authRoutes.post(
+  '/register',
+  authRateLimiter,
+  validateRequest({ body: registerSchema }),
+  AuthController.register,
+);
+authRoutes.post(
+  '/login',
+  authRateLimiter,
+  validateRequest({ body: loginSchema }),
+  AuthController.login,
+);
+authRoutes.post(
+  '/logout',
+  authenticate,
+  validateRequest({ body: refreshTokenSchema }),
+  AuthController.logout,
+);
+authRoutes.post(
+  '/refresh-token',
+  validateRequest({ body: refreshTokenSchema }),
+  AuthController.refresh,
+);
+authRoutes.post(
+  '/forgot-password',
+  authRateLimiter,
+  validateRequest({ body: forgotPasswordSchema }),
+  AuthController.forgotPassword,
+);
+authRoutes.post(
+  '/reset-password',
+  authRateLimiter,
+  validateRequest({ body: resetPasswordSchema }),
+  AuthController.resetPassword,
+);
+authRoutes.post(
+  '/accept-invite',
+  validateRequest({ body: acceptInviteSchema }),
+  AuthController.acceptInvite,
+);
+authRoutes.get('/me', authenticate, AuthController.me);

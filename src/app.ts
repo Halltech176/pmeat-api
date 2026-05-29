@@ -1,0 +1,88 @@
+import express, { Application } from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import { appConfig } from './config';
+import { httpLogger } from './common/logging/logger';
+import { correlationIdMiddleware } from './common/middlewares/correlation-id.middleware';
+import { notFoundMiddleware } from './common/middlewares/not-found.middleware';
+import { globalErrorMiddleware } from './common/middlewares/global-error.middleware';
+import { authRoutes } from './modules/auth/auth.routes';
+import { userRoutes } from './modules/users/user.routes';
+import { roleRoutes } from './modules/roles/role.routes';
+import { permissionRoutes } from './modules/permissions/permission.routes';
+import { regionRoutes } from './modules/regions/region.routes';
+import { auditLogRoutes } from './modules/audit-logs/audit-log.routes';
+import { webhookRoutes } from './modules/webhooks/webhook.routes';
+import { assessmentRoutes } from './modules/assessment/assessment.routes';
+// PLOP_ROUTE_IMPORT
+
+function serviceInfo() {
+  return {
+    name: appConfig.name,
+    version: appConfig.version,
+    environment: appConfig.env,
+    api: appConfig.apiPrefix,
+    health: '/health',
+  };
+}
+
+export function createApp(): Application {
+  const app = express();
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: appConfig.allowedOrigins,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id', 'Idempotency-Key'],
+    }),
+  );
+  app.use(express.json({ limit: '10kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+  app.use(correlationIdMiddleware);
+  if (!appConfig.isTest) app.use(httpLogger);
+  app.use(
+    rateLimit({
+      windowMs: appConfig.rateLimit.windowMs,
+      max: appConfig.rateLimit.max,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests' } },
+    }),
+  );
+  app.get('/health', (_req, res) => {
+    res.json({
+      success: true,
+      message: 'OK',
+      data: { name: appConfig.name, version: appConfig.version, env: appConfig.env },
+    });
+  });
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      message: `Welcome to ${appConfig.name}`,
+      data: serviceInfo(),
+    });
+  });
+  const prefix = appConfig.apiPrefix;
+  app.get(prefix, (_req, res) => {
+    res.json({
+      success: true,
+      message: `${appConfig.name} API`,
+      data: serviceInfo(),
+    });
+  });
+  app.use(prefix + '/auth', authRoutes);
+  app.use(prefix + '/users', userRoutes);
+  app.use(prefix + '/roles', roleRoutes);
+  app.use(prefix + '/permissions', permissionRoutes);
+  app.use(prefix + '/regions', regionRoutes);
+  app.use(prefix + '/audit-logs', auditLogRoutes);
+  app.use(prefix + '/webhooks', webhookRoutes);
+  app.use(prefix + '/assessments', assessmentRoutes);
+  // PLOP_ROUTE_REGISTRATION
+  app.use(notFoundMiddleware);
+  app.use(globalErrorMiddleware);
+  return app;
+}

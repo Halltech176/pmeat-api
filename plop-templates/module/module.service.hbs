@@ -1,0 +1,31 @@
+import { NotFoundError } from '../../common/errors/http.errors';
+import { Create{{pascalCase name}}Dto, Update{{pascalCase name}}Dto } from './{{dashCase name}}.dto';
+import { {{pascalCase name}}Repository } from './{{dashCase name}}.repository';
+
+export const {{pascalCase name}}Service = {
+  get{{pascalCase name}}s(params: Record<string, unknown>) {
+    return {{pascalCase name}}Repository.findAll(params);
+  },
+
+  async get{{pascalCase name}}ById(id: string) {
+    const record = await {{pascalCase name}}Repository.findById(id);
+    if (!record) throw NotFoundError('{{pascalCase name}} not found');
+    return record;
+  },
+
+  create{{pascalCase name}}(dto: Create{{pascalCase name}}Dto) {
+    return {{pascalCase name}}Repository.create(dto);
+  },
+
+  async update{{pascalCase name}}(id: string, dto: Update{{pascalCase name}}Dto) {
+    const record = await {{pascalCase name}}Repository.update(id, dto);
+    if (!record) throw NotFoundError('{{pascalCase name}} not found');
+    return record;
+  },
+
+  async delete{{pascalCase name}}(id: string) {
+    const record = await {{pascalCase name}}Repository.softDelete(id);
+    if (!record) throw NotFoundError('{{pascalCase name}} not found');
+    return record;
+  },
+};

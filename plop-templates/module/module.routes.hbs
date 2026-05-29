@@ -1,0 +1,46 @@
+import { Router } from 'express';
+import { authenticate } from '../../common/middlewares/authenticate.middleware';
+import { authorize } from '../../common/middlewares/authorize.middleware';
+import {
+  idParamSchema,
+  listQuerySchema,
+  validateRequest,
+} from '../../common/middlewares/validate.middleware';
+import { idempotency } from '../../common/middlewares/idempotency.middleware';
+import { {{pascalCase name}}Controller } from './{{dashCase name}}.controller';
+import { create{{pascalCase name}}Schema, update{{pascalCase name}}Schema } from './{{dashCase name}}.dto';
+
+export const {{camelCase name}}Routes = Router();
+
+{{camelCase name}}Routes.use(authenticate);
+{{camelCase name}}Routes.get(
+  '/',
+  authorize('{{dashCase name}}.read'),
+  validateRequest({ query: listQuerySchema }),
+  {{pascalCase name}}Controller.list,
+);
+{{camelCase name}}Routes.get(
+  '/:id',
+  authorize('{{dashCase name}}.read'),
+  validateRequest({ params: idParamSchema }),
+  {{pascalCase name}}Controller.getById,
+);
+{{camelCase name}}Routes.post(
+  '/',
+  authorize('{{dashCase name}}.create'),
+  idempotency,
+  validateRequest({ body: create{{pascalCase name}}Schema }),
+  {{pascalCase name}}Controller.create,
+);
+{{camelCase name}}Routes.patch(
+  '/:id',
+  authorize('{{dashCase name}}.update'),
+  validateRequest({ params: idParamSchema, body: update{{pascalCase name}}Schema }),
+  {{pascalCase name}}Controller.update,
+);
+{{camelCase name}}Routes.delete(
+  '/:id',
+  authorize('{{dashCase name}}.delete'),
+  validateRequest({ params: idParamSchema }),
+  {{pascalCase name}}Controller.remove,
+);

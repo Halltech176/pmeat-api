@@ -1,0 +1,99 @@
+import fs from 'fs';
+import path from 'path';
+import { appConfig } from '../config';
+import { EmailJobData } from '../jobs/job.types';
+
+export interface RenderedEmail {
+  subject: string;
+  html: string;
+}
+
+type EmailTemplateName = EmailJobData['type'];
+
+interface TemplateDefinition {
+  subject: string;
+}
+
+type TemplateContext = Record<string, string | undefined>;
+
+const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
+  welcome: { subject: `Welcome to ${appConfig.name}` },
+  invite: { subject: `You're invited to ${appConfig.name}` },
+  password_reset: { subject: `${appConfig.name} password reset` },
+  password_changed: { subject: `${appConfig.name} password changed` },
+  account_suspended: { subject: `${appConfig.name} account suspended` },
+  account_reactivated: { subject: `${appConfig.name} account reactivated` },
+};
+
+const templateCache = new Map<string, string>();
+
+function templatesRoot(): string {
+  const candidates = [
+    path.join(__dirname, 'templates'),
+    path.join(process.cwd(), 'src', 'email', 'templates'),
+  ];
+
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!found) throw new Error(`Email templates directory not found: ${candidates.join(', ')}`);
+
+  return found;
+}
+
+function readTemplate(relativePath: string): string {
+  const fullPath = path.join(templatesRoot(), relativePath);
+  const cached = templateCache.get(fullPath);
+  if (cached) return cached;
+
+  const template = fs.readFileSync(fullPath, 'utf8');
+  templateCache.set(fullPath, template);
+  return template;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderString(template: string, context: TemplateContext): string {
+  const withSections = template.replace(
+    /{{#\s*([\w]+)\s*}}([\s\S]*?){{\/\s*\1\s*}}/g,
+    (_, key: string, body: string) => (context[key] ? body : ''),
+  );
+
+  return withSections
+    .replace(/{{{\s*([\w]+)\s*}}}/g, (_, key: string) => context[key] ?? '')
+    .replace(/{{\s*([\w]+)\s*}}/g, (_, key: string) => escapeHtml(context[key] ?? ''));
+}
+
+function actionUrl(pathname: string, token?: string): string | undefined {
+  if (!token) return undefined;
+  return `${appConfig.frontendUrl}${pathname}?token=${encodeURIComponent(token)}`;
+}
+
+function contextFrom(data: EmailJobData): TemplateContext {
+  return {
+    appName: appConfig.name,
+    firstName: data.firstName || 'there',
+    dashboardUrl: appConfig.frontendUrl,
+    inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token),
+    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token),
+  };
+}
+
+export function renderEmailTemplate(data: EmailJobData): RenderedEmail {
+  const definition = templateDefinitions[data.type];
+  const context = contextFrom(data);
+  const html = renderString(readTemplate(`${data.type}.html`), {
+    ...context,
+    title: definition.subject,
+  });
+
+  return {
+    subject: definition.subject,
+    html,
+  };
+}

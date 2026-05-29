@@ -1,0 +1,184 @@
+import { UserStatus } from '../../common/constants/app.constants';
+import { BadRequestError, ConflictError, UnauthorizedError } from '../../common/errors/http.errors';
+import { DateUtil, PasswordUtil, TokenHashUtil, TokenUtil } from '../../common/utils/app.utils';
+import { jwtConfig } from '../../config';
+import { prisma } from '../../database/prisma';
+import { BackgroundJobService } from '../../jobs/background-job.service';
+import { JobEvents } from '../../jobs/job.types';
+import { UserRepository } from '../users/user.repository';
+import { serializeUser, SerializedUser } from '../users/user.serializer';
+import { AuthMessages, LoginDto, RegisterDto } from './auth.dto';
+import { AuthRepository } from './auth.repository';
+
+async function publicUser(userId: string): Promise<SerializedUser> {
+  const user = await UserRepository.findById(userId);
+  if (!user) throw UnauthorizedError();
+  return serializeUser(user);
+}
+
+function primaryRole(user: SerializedUser): string {
+  return user.roles[0] ?? 'USER';
+}
+
+async function issueTokens(userId: string, role: string, ipAddress?: string, userAgent?: string) {
+  const accessToken = TokenUtil.generateAccessToken(userId, role);
+  const refreshToken = TokenUtil.generateRefreshToken(userId, role);
+  await AuthRepository.createRefreshToken(userId, refreshToken, ipAddress, userAgent);
+  return { accessToken, refreshToken };
+}
+
+export const AuthService = {
+  async register(dto: RegisterDto, ipAddress?: string, userAgent?: string) {
+    if (await prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } }))
+      throw ConflictError('Email already registered');
+
+    const user = await UserRepository.create({ ...dto, status: UserStatus.ACTIVE });
+    const responseUser = await publicUser(user.id);
+    const tokens = await issueTokens(user.id, primaryRole(responseUser), ipAddress, userAgent);
+
+    await BackgroundJobService.emit(JobEvents.USER_REGISTERED, {
+      userId: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      ipAddress,
+      userAgent,
+    });
+
+    return { user: responseUser, tokens };
+  },
+
+  async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
+    const user = await prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
+
+    if (!user?.password || !(await PasswordUtil.compare(dto.password, user.password)))
+      throw UnauthorizedError('Invalid email or password');
+    if (user.status === UserStatus.INVITED)
+      throw UnauthorizedError('Please accept your invitation first');
+    if (user.status === UserStatus.SUSPENDED) throw UnauthorizedError('Account suspended');
+
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+
+    const responseUser = await publicUser(user.id);
+    const tokens = await issueTokens(user.id, primaryRole(responseUser), ipAddress, userAgent);
+
+    await BackgroundJobService.emit(JobEvents.USER_LOGGED_IN, {
+      userId: user.id,
+      ipAddress,
+      userAgent,
+    });
+
+    return { user: responseUser, tokens };
+  },
+
+  async logout(userId: string, refreshToken: string) {
+    await AuthRepository.deleteRefreshToken(refreshToken);
+    await BackgroundJobService.emit(JobEvents.USER_LOGGED_OUT, { userId });
+    return { message: AuthMessages.LOGGED_OUT };
+  },
+
+  async refreshToken(incomingToken: string, ipAddress?: string, userAgent?: string) {
+    const decoded = TokenUtil.verifyRefreshToken(incomingToken);
+    const stored = await AuthRepository.findRefreshToken(incomingToken);
+    if (!stored) throw UnauthorizedError('Refresh token revoked');
+
+    await AuthRepository.deleteRefreshToken(incomingToken);
+    const tokens = await issueTokens(decoded.sub, decoded.role, ipAddress, userAgent);
+    await BackgroundJobService.emit(JobEvents.TOKEN_REFRESHED, { userId: decoded.sub });
+
+    return tokens;
+  },
+
+  async forgotPassword(email: string) {
+    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    if (user) {
+      const token = TokenHashUtil.generate();
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          resetPasswordToken: token.hashed,
+          resetPasswordTokenExpiresAt: DateUtil.addDuration(jwtConfig.passwordResetExpiresIn),
+        },
+      });
+
+      await BackgroundJobService.emit(JobEvents.PASSWORD_RESET_REQUESTED, {
+        userId: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        token: token.raw,
+      });
+    }
+
+    return { message: AuthMessages.PASSWORD_RESET_SENT };
+  },
+
+  async resetPassword(token: string, newPassword: string) {
+    const hashed = TokenHashUtil.hash(token);
+    const user = await prisma.user.findFirst({
+      where: {
+        resetPasswordToken: hashed,
+        resetPasswordTokenExpiresAt: { gt: new Date() },
+      },
+    });
+    if (!user) throw BadRequestError('Invalid or expired token');
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: await PasswordUtil.hash(newPassword),
+        resetPasswordToken: null,
+        resetPasswordTokenExpiresAt: null,
+      },
+    });
+
+    await BackgroundJobService.emit(JobEvents.PASSWORD_RESET_COMPLETED, {
+      userId: user.id,
+      email: user.email,
+      firstName: user.firstName,
+    });
+
+    return { message: 'Password reset successful' };
+  },
+
+  async acceptInvite(
+    token: string,
+    password: string,
+    dto: { firstName?: string; lastName?: string },
+  ) {
+    const hashed = TokenHashUtil.hash(token);
+    const user = await prisma.user.findFirst({
+      where: {
+        inviteToken: hashed,
+        inviteTokenExpiresAt: { gt: new Date() },
+        status: UserStatus.INVITED,
+      },
+    });
+    if (!user) throw BadRequestError('Invalid or expired invite token');
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        firstName: dto.firstName ?? user.firstName,
+        lastName: dto.lastName ?? user.lastName,
+        password: await PasswordUtil.hash(password),
+        status: UserStatus.ACTIVE,
+        inviteToken: null,
+        inviteTokenExpiresAt: null,
+      },
+    });
+
+    const responseUser = await publicUser(user.id);
+    const tokens = await issueTokens(user.id, primaryRole(responseUser));
+
+    await BackgroundJobService.emit(JobEvents.INVITE_ACCEPTED, {
+      userId: user.id,
+      email: user.email,
+      firstName: dto.firstName ?? user.firstName,
+    });
+
+    return { user: responseUser, tokens };
+  },
+
+  async getCurrentUser(userId: string) {
+    return publicUser(userId);
+  },
+};

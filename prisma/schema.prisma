@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                          String         @id @default(uuid()) @db.Uuid
+  firstName                   String         @map("first_name")
+  lastName                    String         @map("last_name")
+  email                       String         @unique
+  password                    String?
+  phoneNumber                 String?        @map("phone_number")
+  avatar                      String?
+  status                      UserStatus     @default(active)
+  regionId                    String?        @map("region_id") @db.Uuid
+  onboardedById               String?        @map("onboarded_by_id") @db.Uuid
+  onboardedByRole             String?        @map("onboarded_by_role")
+  lastLoginAt                 DateTime?      @map("last_login_at")
+  deletedAt                   DateTime?      @map("deleted_at")
+  resetPasswordToken          String?        @map("reset_password_token")
+  resetPasswordTokenExpiresAt DateTime?      @map("reset_password_token_expires_at")
+  inviteToken                 String?        @map("invite_token")
+  inviteTokenExpiresAt        DateTime?      @map("invite_token_expires_at")
+  createdAt                   DateTime       @default(now()) @map("created_at")
+  updatedAt                   DateTime       @updatedAt @map("updated_at")
+
+  region          Region?        @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  onboardedBy     User?          @relation("UserOnboarding", fields: [onboardedById], references: [id], onDelete: SetNull)
+  onboardedUsers  User[]         @relation("UserOnboarding")
+  roles           UserRole[]
+  refreshTokens   RefreshToken[]
+
+  @@index([status, createdAt])
+  @@index([regionId, status])
+  @@index([deletedAt])
+  @@index([firstName, lastName])
+  @@index([email, deletedAt])
+  @@index([resetPasswordToken])
+  @@index([inviteToken])
+  @@map("users")
+}
+
+model Region {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  code      String
+  isDefault Boolean      @default(false) @map("is_default")
+  status    RegionStatus @default(active)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@unique([code])
+  @@index([status, name])
+  @@map("regions")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        RoleName         @unique
+  description String?
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@index([isSystem, createdAt])
+  @@index([name, isSystem])
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  action      String           @unique
+  description String?
+  module      String
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  roles RolePermission[]
+
+  @@index([module, action])
+  @@map("permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId, createdAt])
+  @@index([userId, expiresAt])
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id")
+  actorRole  String?  @map("actor_role")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  metadata   Json?
+  requestId  String?  @map("request_id")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([requestId, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("audit_logs")
+}
+
+model Assessment {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([deletedAt])
+  @@index([name, createdAt])
+  @@map("assessments")
+}
+
+enum UserStatus {
+  active
+  invited
+  suspended
+  deleted
+}
+
+enum RegionStatus {
+  active
+  inactive
+}
+
+enum RoleName {
+  ADMIN
+  SUPERVISOR
+  PM
+  PARTNER
+  LCI
+}

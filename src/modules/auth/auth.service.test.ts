@@ -1,0 +1,202 @@
+import { TokenHashUtil } from '@/common/utils/app.utils';
+import { BackgroundJobService } from '@/jobs/background-job.service';
+import { JobEvents } from '@/jobs/job.types';
+import { AuthService } from '@/modules/auth/auth.service';
+import { prisma } from '@/database/prisma';
+import { UserRepository } from '@/modules/users/user.repository';
+
+describe('AuthService', () => {
+  it('registers a user', async () => {
+    const result = await AuthService.register({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+    });
+
+    expect(result.tokens.accessToken).toBeTruthy();
+    expect(result.user.password).toBeUndefined();
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.USER_REGISTERED,
+          sideEffects: expect.objectContaining({
+            email: expect.objectContaining({ type: 'welcome', to: 'a@test.com' }),
+            audit: expect.objectContaining({ action: 'user.registered' }),
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects duplicate email', async () => {
+    await AuthService.register({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+    });
+    await expect(
+      AuthService.register({
+        firstName: 'Ada',
+        lastName: 'User',
+        email: 'a@test.com',
+        password: 'Password1!',
+      }),
+    ).rejects.toThrow('Email already registered');
+  });
+
+  it('logs in and emits an audit domain event', async () => {
+    await AuthService.register({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    const result = await AuthService.login(
+      { email: 'a@test.com', password: 'Password1!' },
+      '127.0.0.1',
+      'jest',
+    );
+
+    expect(result.tokens.refreshToken).toBeTruthy();
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.USER_LOGGED_IN,
+          data: expect.objectContaining({ ipAddress: '127.0.0.1', userAgent: 'jest' }),
+          sideEffects: expect.objectContaining({
+            audit: expect.objectContaining({ action: 'user.logged_in' }),
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('does not populate onboardedBy on login responses', async () => {
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+    });
+    await UserRepository.create({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+      status: 'active',
+      onboardedBy: admin.id.toString(),
+      onboardedByRole: 'ADMIN',
+    });
+
+    const result = await AuthService.login({ email: 'a@test.com', password: 'Password1!' });
+
+    expect(result.user).not.toHaveProperty('onboardedBy');
+    expect(result.user.onboardedById).toBe(admin.id);
+  });
+
+  it('rejects bad passwords and suspended accounts', async () => {
+    await AuthService.register({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+    });
+    await expect(AuthService.login({ email: 'a@test.com', password: 'bad' })).rejects.toThrow(
+      'Invalid email or password',
+    );
+    await prisma.user.update({ where: { email: 'a@test.com' }, data: { status: 'suspended' } });
+    await expect(
+      AuthService.login({ email: 'a@test.com', password: 'Password1!' }),
+    ).rejects.toThrow('Account suspended');
+  });
+
+  it('logs out and refreshes tokens using hashed refresh-token storage', async () => {
+    const registered = await AuthService.register({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    const refreshed = await AuthService.refreshToken(registered.tokens.refreshToken);
+    expect(refreshed.accessToken).toBeTruthy();
+
+    await expect(AuthService.refreshToken(registered.tokens.refreshToken)).rejects.toThrow(
+      'Refresh token revoked',
+    );
+
+    await expect(
+      AuthService.logout(registered.user.id.toString(), refreshed.refreshToken),
+    ).resolves.toHaveProperty('message', 'Logged out successfully');
+    expect(BackgroundJobService.recordedEvents().map((item) => item.event)).toEqual([
+      JobEvents.TOKEN_REFRESHED,
+      JobEvents.USER_LOGGED_OUT,
+    ]);
+  });
+
+  it('forgot password is enumeration safe and emits reset email only for existing users', async () => {
+    await expect(AuthService.forgotPassword('none@test.com')).resolves.toHaveProperty('message');
+    expect(BackgroundJobService.recordedEvents()).toHaveLength(0);
+
+    await UserRepository.create({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+      status: 'active',
+    });
+
+    await expect(AuthService.forgotPassword('a@test.com')).resolves.toHaveProperty('message');
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.PASSWORD_RESET_REQUESTED,
+          sideEffects: expect.objectContaining({
+            email: expect.objectContaining({ type: 'password_reset', to: 'a@test.com' }),
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('resets password with valid token and rejects expired token', async () => {
+    const token = TokenHashUtil.generate();
+    const user = await UserRepository.create({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'a@test.com',
+      password: 'Password1!',
+      status: 'active',
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetPasswordToken: token.hashed,
+        resetPasswordTokenExpiresAt: new Date(Date.now() + 10000),
+      },
+    });
+
+    await expect(AuthService.resetPassword(token.raw, 'Password2!')).resolves.toHaveProperty(
+      'message',
+    );
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.PASSWORD_RESET_COMPLETED,
+          sideEffects: expect.objectContaining({
+            email: expect.objectContaining({ type: 'password_changed', to: 'a@test.com' }),
+          }),
+        }),
+      ]),
+    );
+    await expect(AuthService.resetPassword('missing', 'Password2!')).rejects.toThrow(
+      'Invalid or expired token',
+    );
+  });
+});

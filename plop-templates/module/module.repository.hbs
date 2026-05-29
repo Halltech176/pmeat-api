@@ -1,0 +1,65 @@
+import { prisma } from '../../database/prisma';
+import { QueryBuilder } from '../../common/query/query.builder';
+import { toPrismaOrderBy, toPrismaWhere } from '../../common/repositories/base.repository';
+import {
+  {{pascalCase name}}AllowedFilters,
+  {{pascalCase name}}AllowedSortFields,
+  {{pascalCase name}}SearchableFields,
+  {{pascalCase name}}SelectableFields,
+  I{{pascalCase name}},
+  Create{{pascalCase name}}Dto,
+  Update{{pascalCase name}}Dto,
+} from './{{dashCase name}}.dto';
+
+export const {{pascalCase name}}Repository = {
+  async findById(id: string): Promise<I{{pascalCase name}} | null> {
+    const record = await prisma.{{camelCase name}}.findFirst({ where: { id, deletedAt: null } });
+    return record;
+  },
+
+  async findAll(params: Record<string, unknown>) {
+    const query = QueryBuilder.build(params, {
+      allowedFilterFields: [...{{pascalCase name}}AllowedFilters],
+      allowedSortFields: [...{{pascalCase name}}AllowedSortFields],
+      searchableFields: [...{{pascalCase name}}SearchableFields],
+      allowedSelectFields: [...{{pascalCase name}}SelectableFields],
+      defaultSort: { field: 'createdAt', order: 'desc' },
+    });
+
+    const where = toPrismaWhere(query.filter);
+    const [data, total] = await Promise.all([
+      prisma.{{camelCase name}}.findMany({
+        where,
+        orderBy: toPrismaOrderBy(query.sort),
+        skip: query.skip,
+        take: query.limit,
+      }),
+      prisma.{{camelCase name}}.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: QueryBuilder.withTotals(query.meta, total),
+    };
+  },
+
+  async create(dto: Create{{pascalCase name}}Dto): Promise<I{{pascalCase name}}> {
+    const record = await prisma.{{camelCase name}}.create({ data: dto });
+    return record;
+  },
+
+  async update(
+    id: string,
+    dto: Update{{pascalCase name}}Dto & { deletedAt?: Date | null },
+  ): Promise<I{{pascalCase name}} | null> {
+    const existing = await prisma.{{camelCase name}}.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+    if (!existing) return null;
+
+    const record = await prisma.{{camelCase name}}.update({ where: { id }, data: dto });
+    return record;
+  },
+
+  softDelete(id: string) {
+    return this.update(id, { deletedAt: new Date() });
+  },
+};

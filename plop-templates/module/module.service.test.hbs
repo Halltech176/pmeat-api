@@ -1,0 +1,28 @@
+import { {{pascalCase name}}Service } from './{{dashCase name}}.service';
+
+describe('{{pascalCase name}}Service', () => {
+  it('creates a record', async () => {
+    const record = await {{pascalCase name}}Service.create{{pascalCase name}}({
+      name: 'Test {{pascalCase name}}',
+    });
+
+    expect(record.name).toBe('Test {{pascalCase name}}');
+  });
+
+  it('returns paginated records through the shared query builder', async () => {
+    await {{pascalCase name}}Service.create{{pascalCase name}}({ name: 'Alpha {{pascalCase name}}' });
+    await {{pascalCase name}}Service.create{{pascalCase name}}({ name: 'Beta {{pascalCase name}}' });
+
+    const result = await {{pascalCase name}}Service.get{{pascalCase name}}s({
+      search: 'Alpha',
+      sort: 'name',
+      order: 'asc',
+      page: '1',
+      limit: '10',
+    });
+
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]?.name).toBe('Alpha {{pascalCase name}}');
+    expect(result.meta.total).toBe(1);
+  });
+});

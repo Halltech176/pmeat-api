@@ -1,0 +1,30 @@
+import { z } from 'zod';
+import { labelSchema } from '../../common/validation/common.schemas';
+
+export const create{{pascalCase name}}Schema = z.object({
+  name: labelSchema,
+});
+
+export const update{{pascalCase name}}Schema = create{{pascalCase name}}Schema.partial();
+
+export interface I{{pascalCase name}} {
+  id: string;
+  name: string;
+  deletedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const {{pascalCase name}}AllowedFilters = ['name', 'createdAt'] as const;
+export const {{pascalCase name}}AllowedSortFields = ['name', 'createdAt'] as const;
+export const {{pascalCase name}}SearchableFields = ['name'] as const;
+export const {{pascalCase name}}SelectableFields = [
+  'id',
+  'name',
+  'deletedAt',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+export type Create{{pascalCase name}}Dto = z.infer<typeof create{{pascalCase name}}Schema>;
+export type Update{{pascalCase name}}Dto = z.infer<typeof update{{pascalCase name}}Schema>;

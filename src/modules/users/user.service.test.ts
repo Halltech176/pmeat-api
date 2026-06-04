@@ -19,7 +19,7 @@ describe('UserService', () => {
     });
 
     expect(user.email).toBe('test@test.com');
-    expect(user.regionId).toBeTruthy();
+    expect(user).not.toHaveProperty('regionId');
     expect(BackgroundJobService.recordedEvents()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -34,7 +34,7 @@ describe('UserService', () => {
   });
 
   it('onboards valid roles and rejects invalid onboarder role', async () => {
-    const role = await RoleRepository.create({ name: RoleNames.PARTNER, permissions: [] });
+    const role = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
     const actor = await UserRepository.create({
       firstName: 'Admin',
       lastName: 'User',
@@ -49,7 +49,7 @@ describe('UserService', () => {
         actor.id.toString(),
         RoleNames.ADMIN,
       ),
-    ).resolves.toHaveProperty('regionId');
+    ).resolves.not.toHaveProperty('regionId');
     expect(BackgroundJobService.recordedEvents()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -62,11 +62,37 @@ describe('UserService', () => {
       ]),
     );
 
+    BackgroundJobService.clearRecordedEvents();
+    await UserService.onboardUser(
+      {
+        firstName: 'Dee',
+        lastName: 'User',
+        email: 'd@test.com',
+        roleIds: [role.id.toString()],
+        frontendUrl: 'https://portal.example.com/app/',
+      },
+      actor.id.toString(),
+      RoleNames.ADMIN,
+    );
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sideEffects: expect.objectContaining({
+            email: expect.objectContaining({
+              inviteUrl: expect.stringMatching(
+                /^https:\/\/portal\.example\.com\/app\/accept-invite\?token=.+/,
+              ),
+            }),
+          }),
+        }),
+      ]),
+    );
+
     await expect(
       UserService.onboardUser(
         { firstName: 'Cal', lastName: 'User', email: 'c@test.com', roleIds: [role.id.toString()] },
         actor.id.toString(),
-        RoleNames.PARTNER,
+        RoleNames.BA,
       ),
     ).rejects.toThrow('Onboarder role cannot onboard users');
   });
@@ -115,7 +141,7 @@ describe('UserService', () => {
     });
 
     const regularList = await UserService.getUsers({});
-    const adminList = await UserService.getUsers({}, RoleNames.ADMIN);
+    const adminList = await UserService.getUsers({}, { actorRoles: [RoleNames.ADMIN] });
     const regularUser = regularList.data.find((user) => user.email === 'a@test.com');
     const adminUser = adminList.data.find((user) => user.email === 'a@test.com');
 
@@ -178,5 +204,198 @@ describe('UserService', () => {
         }),
       }),
     ]);
+  });
+
+  it('assigns supervisors only to PM users and scopes supervisor lists', async () => {
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const supervisor = await UserRepository.create({
+      firstName: 'Sue',
+      lastName: 'Supervisor',
+      email: 'supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Pat',
+      lastName: 'Pm',
+      email: 'pm@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+    });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'second-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+    const lci = await UserRepository.create({
+      firstName: 'Lee',
+      lastName: 'Lci',
+      email: 'lci@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+
+    const assigned = await UserService.assignSupervisorToUser(pm.id, supervisor.id);
+    expect(assigned).not.toHaveProperty('supervisorId');
+    expect(assigned.supervisor).toMatchObject({ id: supervisor.id, email: 'supervisor@test.com' });
+
+    await expect(UserService.assignSupervisorToUser(admin.id, supervisor.id)).rejects.toThrow(
+      'Only PM users can be assigned to a supervisor',
+    );
+    await expect(UserService.assignSupervisorToUser(lci.id, supervisor.id)).rejects.toThrow(
+      'Only PM users can be assigned to a supervisor',
+    );
+
+    const scopedList = await UserService.getUsers(
+      {},
+      { actorId: supervisor.id, actorRoles: [RoleNames.SUPERVISOR] },
+    );
+    expect(scopedList.data.map((user) => user.email)).toEqual(['pm@test.com']);
+
+    await expect(
+      UserService.getUserById(admin.id, {
+        actorId: supervisor.id,
+        actorRoles: [RoleNames.SUPERVISOR],
+      }),
+    ).rejects.toThrow('User not found');
+  });
+
+  it('assigns BA and LCI users to PMs with supervisor scoping', async () => {
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const supervisor = await UserRepository.create({
+      firstName: 'Sue',
+      lastName: 'Supervisor',
+      email: 'pm-supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const otherSupervisor = await UserRepository.create({
+      firstName: 'Other',
+      lastName: 'Supervisor',
+      email: 'other-supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Pam',
+      lastName: 'Manager',
+      email: 'assignment-pm@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const otherPm = await UserRepository.create({
+      firstName: 'Other',
+      lastName: 'Manager',
+      email: 'other-pm@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: otherSupervisor.id,
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Bea',
+      lastName: 'Associate',
+      email: 'assignment-ba@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [baRole.id],
+    });
+    const lci = await UserRepository.create({
+      firstName: 'Lee',
+      lastName: 'Initiative',
+      email: 'assignment-lci@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+    const admin = await UserRepository.create({
+      firstName: 'Ada',
+      lastName: 'Admin',
+      email: 'assignment-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+
+    const scope = { actorId: supervisor.id, actorRoles: [RoleNames.SUPERVISOR] };
+    const baAssignment = await UserService.assignUserToPm(
+      { pmId: pm.id, assigneeId: ba.id },
+      scope,
+    );
+    expect(baAssignment.pm).toMatchObject({ id: pm.id, roles: [RoleNames.PM] });
+    expect(baAssignment.assignee).toMatchObject({ id: ba.id, roles: [RoleNames.BA] });
+
+    await UserService.assignUserToPm({ pmId: pm.id, assigneeId: lci.id }, scope);
+
+    await expect(
+      UserService.assignUserToPm({ pmId: pm.id, assigneeId: ba.id }, scope),
+    ).rejects.toThrow('User is already assigned to this PM');
+    await expect(
+      UserService.assignUserToPm({ pmId: otherPm.id, assigneeId: ba.id }, scope),
+    ).rejects.toThrow('Supervisors can only assign users to PMs they supervise');
+    await expect(
+      UserService.assignUserToPm({ pmId: pm.id, assigneeId: admin.id }, scope),
+    ).rejects.toThrow('assigneeId must belong to a BA or LCI user');
+    await expect(
+      UserService.assignUserToPm({ pmId: ba.id, assigneeId: lci.id }, scope),
+    ).rejects.toThrow('pmId must belong to a PM user');
+    await expect(
+      UserService.assignUserToPm({ pmId: pm.id, assigneeId: pm.id }, scope),
+    ).rejects.toThrow('A PM cannot be assigned to themselves');
+
+    const assignedUsers = await UserService.getAssignedUsersForPm(pm.id, {
+      actorId: pm.id,
+      actorRoles: [RoleNames.PM],
+    });
+    expect(assignedUsers.map((user) => user.email).sort()).toEqual([
+      'assignment-ba@test.com',
+      'assignment-lci@test.com',
+    ]);
+
+    const baPmsForSupervisor = await UserService.getPmsForAssignedUser(ba.id, scope);
+    expect(baPmsForSupervisor.map((user) => user.email)).toEqual(['assignment-pm@test.com']);
+
+    await UserService.assignUserToPm(
+      { pmId: otherPm.id, assigneeId: ba.id },
+      { actorId: admin.id, actorRoles: [RoleNames.ADMIN] },
+    );
+    const baPmsForAdmin = await UserService.getPmsForAssignedUser(ba.id, {
+      actorId: admin.id,
+      actorRoles: [RoleNames.ADMIN],
+    });
+    expect(baPmsForAdmin.map((user) => user.email).sort()).toEqual([
+      'assignment-pm@test.com',
+      'other-pm@test.com',
+    ]);
+
+    await expect(
+      UserService.unassignUserFromPm({ pmId: pm.id, assigneeId: ba.id }, scope),
+    ).resolves.toHaveProperty('assignee.email', 'assignment-ba@test.com');
+    await expect(
+      UserService.unassignUserFromPm({ pmId: pm.id, assigneeId: ba.id }, scope),
+    ).rejects.toThrow('PM assignment not found');
   });
 });

@@ -1,0 +1,81 @@
+model User {
+  id                          String     @id @default(uuid()) @db.Uuid
+  firstName                   String     @map("first_name")
+  lastName                    String     @map("last_name")
+  email                       String     @unique
+  password                    String?
+  phoneNumber                 String?    @map("phone_number")
+  avatar                      String?
+  status                      UserStatus @default(active)
+  regionId                    String?    @map("region_id") @db.Uuid
+  onboardedById               String?    @map("onboarded_by_id") @db.Uuid
+  onboardedByRole             String?    @map("onboarded_by_role")
+  supervisorId                String?    @map("supervisor_id") @db.Uuid
+  lastLoginAt                 DateTime?  @map("last_login_at")
+  deletedAt                   DateTime?  @map("deleted_at")
+  resetPasswordToken          String?    @map("reset_password_token")
+  resetPasswordTokenExpiresAt DateTime?  @map("reset_password_token_expires_at")
+  inviteToken                 String?    @map("invite_token")
+  inviteTokenExpiresAt        DateTime?  @map("invite_token_expires_at")
+  createdAt                   DateTime   @default(now()) @map("created_at")
+  updatedAt                   DateTime   @updatedAt @map("updated_at")
+
+  region                Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  onboardedBy           User?             @relation("UserOnboarding", fields: [onboardedById], references: [id], onDelete: SetNull)
+  onboardedUsers        User[]            @relation("UserOnboarding")
+  supervisor            User?             @relation("SupervisorAssignments", fields: [supervisorId], references: [id], onDelete: SetNull)
+  supervisees           User[]            @relation("SupervisorAssignments")
+  pmAssignments         PmAssignment[]    @relation("PmAssignmentsAsPm")
+  assignedPmAssignments PmAssignment[]    @relation("PmAssignmentsAsAssignee")
+  createdPmAssignments  PmAssignment[]    @relation("PmAssignmentsCreatedBy")
+  roles                 UserRole[]
+  refreshTokens         RefreshToken[]
+  createdCycles         AssessmentCycle[] @relation("CycleCreatedBy")
+
+  @@index([status, createdAt])
+  @@index([regionId, status])
+  @@index([supervisorId, status])
+  @@index([deletedAt])
+  @@index([firstName, lastName])
+  @@index([email, deletedAt])
+  @@index([resetPasswordToken])
+  @@index([inviteToken])
+  @@map("users")
+}
+
+model PmAssignment {
+  id          String   @id @default(uuid()) @db.Uuid
+  pmId        String   @map("pm_id") @db.Uuid
+  assigneeId  String   @map("assignee_id") @db.Uuid
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  pm        User  @relation("PmAssignmentsAsPm", fields: [pmId], references: [id], onDelete: Cascade)
+  assignee  User  @relation("PmAssignmentsAsAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("PmAssignmentsCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([pmId, assigneeId])
+  @@index([pmId])
+  @@index([assigneeId])
+  @@index([createdById])
+  @@map("pm_assignments")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId, createdAt])
+  @@index([userId, expiresAt])
+  @@map("refresh_tokens")
+}

@@ -14,6 +14,10 @@ export interface FindManyResult<T> {
 
 type DelegateName = keyof typeof prisma;
 type SortOrderMap = Record<string, Prisma.SortOrder>;
+interface PrismaFindManyDelegate {
+  findMany(args: unknown): Promise<unknown[]>;
+  count(args: unknown): Promise<number>;
+}
 
 function camelToSnake(value: string): string {
   return value.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
@@ -252,7 +256,7 @@ export class BaseRepository<T extends BaseRecord> {
   constructor(private readonly delegateName: DelegateName) {}
 
   private get delegate() {
-    return prisma[this.delegateName] as any;
+    return prisma[this.delegateName] as unknown as PrismaFindManyDelegate;
   }
 
   async findMany(

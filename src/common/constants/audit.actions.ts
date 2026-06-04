@@ -15,5 +15,12 @@ export const AuditActions = {
   USER_DELETED: 'user.deleted',
   SENSITIVE_DATA_VIEWED: 'sensitive_data.viewed',
   TOKEN_REFRESHED: 'token.refreshed',
+  ASSESSMENT_CYCLE_CREATED: 'assessment_cycle.created',
+  ASSESSMENT_CYCLE_UPDATED: 'assessment_cycle.updated',
+  ASSESSMENT_CYCLE_ACTIVATED: 'assessment_cycle.activated',
+  ASSESSMENT_CYCLE_REVIEW_STARTED: 'assessment_cycle.review_started',
+  ASSESSMENT_CYCLE_CLOSED: 'assessment_cycle.closed',
+  ASSESSMENT_CYCLE_CANCELLED: 'assessment_cycle.cancelled',
+  ASSESSMENT_CYCLE_DELETED: 'assessment_cycle.deleted',
 } as const;
 export type AuditAction = (typeof AuditActions)[keyof typeof AuditActions];

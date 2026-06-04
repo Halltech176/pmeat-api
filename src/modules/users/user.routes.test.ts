@@ -1,0 +1,272 @@
+import request from 'supertest';
+import { createApp } from '../../app';
+import { RoleNames } from '../../common/constants/app.constants';
+import { prisma } from '../../database/prisma';
+import { BackgroundJobService } from '../../jobs/background-job.service';
+import { JobEvents } from '../../jobs/job.types';
+import { RoleRepository } from '../roles/role.repository';
+import { UserRepository } from './user.repository';
+import { createTestUser, getAuthToken } from '../../../tests/helpers/auth.helper';
+import { seedTestRegion } from '../../../tests/helpers/db.helper';
+
+const app = createApp();
+
+describe('User routes supervisor assignment', () => {
+  it('lets admins assign supervisors and scopes supervisor user lists', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const pm = await UserRepository.create({
+      firstName: 'Pat',
+      lastName: 'Pm',
+      email: 'pm-route@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+    });
+    await UserRepository.create({
+      firstName: 'Una',
+      lastName: 'Assigned',
+      email: 'unassigned-route@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+
+    await request(app)
+      .patch(`/api/v1/users/${pm.id}/supervisor`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send({ supervisorId: supervisor.id })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.email).toBe('pm-route@test.com');
+        expect(res.body.data.supervisorId).toBeUndefined();
+        expect(res.body.data.supervisor).toMatchObject({ id: supervisor.id });
+      });
+
+    await request(app)
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email)).toEqual(['pm-route@test.com']);
+      });
+  });
+
+  it('lets supervisors and admins manage BA and LCI assignments to PMs', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const supervisorRole = await RoleRepository.findByName(RoleNames.SUPERVISOR);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const otherSupervisor = await UserRepository.create({
+      firstName: 'Other',
+      lastName: 'Supervisor',
+      email: 'other-route-supervisor@test.com',
+      status: 'active',
+      roles: supervisorRole ? [supervisorRole.id] : [],
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Pam',
+      lastName: 'Manager',
+      email: 'assignment-route-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const otherPm = await UserRepository.create({
+      firstName: 'Other',
+      lastName: 'Manager',
+      email: 'assignment-route-other-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: otherSupervisor.id,
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Bea',
+      lastName: 'Associate',
+      email: 'assignment-route-ba@test.com',
+      status: 'active',
+      roles: [baRole.id],
+    });
+    const lci = await UserRepository.create({
+      firstName: 'Lee',
+      lastName: 'Initiative',
+      email: 'assignment-route-lci@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+
+    await request(app)
+      .post('/api/v1/users/pm-assignments')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ pmId: pm.id, assigneeId: ba.id })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data.pm).toMatchObject({ id: pm.id, roles: [RoleNames.PM] });
+        expect(res.body.data.assignee).toMatchObject({ id: ba.id, roles: [RoleNames.BA] });
+      });
+
+    await request(app)
+      .post('/api/v1/users/pm-assignments')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send({ pmId: pm.id, assigneeId: lci.id })
+      .expect(201);
+
+    await request(app)
+      .post('/api/v1/users/pm-assignments')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ pmId: otherPm.id, assigneeId: ba.id })
+      .expect(403);
+
+    await request(app)
+      .get(`/api/v1/users/${pm.id}/assigned-users`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email).sort()).toEqual([
+          'assignment-route-ba@test.com',
+          'assignment-route-lci@test.com',
+        ]);
+      });
+
+    await request(app)
+      .get(`/api/v1/users/${ba.id}/assigned-pms`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email)).toEqual(['assignment-route-pm@test.com']);
+      });
+
+    await request(app)
+      .delete('/api/v1/users/pm-assignments')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ pmId: pm.id, assigneeId: ba.id })
+      .expect(200);
+
+    await request(app)
+      .get(`/api/v1/users/${pm.id}/assigned-users`)
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email)).toEqual(['assignment-route-lci@test.com']);
+      });
+  });
+});
+
+describe('User routes bulk onboarding', () => {
+  it('bulk onboards invited users with the default region and invite emails', async () => {
+    const region = await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    BackgroundJobService.clearRecordedEvents();
+
+    await request(app)
+      .post('/api/v1/users/bulk-onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send([
+        {
+          firstName: 'Bulk',
+          lastName: 'One',
+          email: 'bulk-one@test.com',
+          phoneNumber: '+2348011111111',
+          roleIds: [pmRole.id],
+          frontendUrl: 'https://bulk.example.com',
+        },
+        {
+          firstName: 'Bulk',
+          lastName: 'Two',
+          email: 'bulk-two@test.com',
+          roleIds: [baRole.id],
+        },
+      ])
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.meta.total).toBe(2);
+        expect(res.body.data).toHaveLength(2);
+        expect(res.body.data[0]).not.toHaveProperty('regionId');
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email)).toEqual(['bulk-one@test.com', 'bulk-two@test.com']);
+      });
+
+    const users = await prisma.user.findMany({
+      where: { email: { in: ['bulk-one@test.com', 'bulk-two@test.com'] } },
+      orderBy: { email: 'asc' },
+      include: { roles: true },
+    });
+    expect(users).toHaveLength(2);
+    expect(users.every((user) => user.status === 'invited')).toBe(true);
+    expect(users.every((user) => user.regionId === region.id)).toBe(true);
+    expect(users.every((user) => Boolean(user.inviteToken))).toBe(true);
+
+    const inviteEvents = BackgroundJobService.recordedEvents().filter(
+      (event) => event.event === JobEvents.INVITE_SENT,
+    );
+    expect(inviteEvents.map((event) => event.sideEffects.email?.to).sort()).toEqual([
+      'bulk-one@test.com',
+      'bulk-two@test.com',
+    ]);
+    expect(
+      inviteEvents.find((event) => event.sideEffects.email?.to === 'bulk-one@test.com'),
+    ).toHaveProperty(
+      'sideEffects.email.inviteUrl',
+      expect.stringMatching(/^https:\/\/bulk\.example\.com\/accept-invite\?token=.+/),
+    );
+  });
+
+  it('rejects duplicate emails in the same bulk onboarding payload before creating users', async () => {
+    await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+
+    await request(app)
+      .post('/api/v1/users/bulk-onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send([
+        {
+          firstName: 'Bulk',
+          lastName: 'One',
+          email: 'duplicate@test.com',
+          roleIds: [pmRole.id],
+        },
+        {
+          firstName: 'Bulk',
+          lastName: 'Two',
+          email: 'DUPLICATE@test.com',
+          roleIds: [pmRole.id],
+        },
+      ])
+      .expect(400);
+
+    await expect(
+      prisma.user.count({ where: { email: { equals: 'duplicate@test.com' } } }),
+    ).resolves.toBe(0);
+  });
+
+  it('rejects invalid role ids in bulk onboarding before creating users', async () => {
+    await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+
+    await request(app)
+      .post('/api/v1/users/bulk-onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send([
+        {
+          firstName: 'Bulk',
+          lastName: 'One',
+          email: 'invalid-role@test.com',
+          roleIds: ['11111111-1111-4111-8111-111111111111'],
+        },
+      ])
+      .expect(400);
+
+    await expect(
+      prisma.user.count({ where: { email: { equals: 'invalid-role@test.com' } } }),
+    ).resolves.toBe(0);
+  });
+});

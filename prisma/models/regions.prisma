@@ -1,0 +1,16 @@
+model Region {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  code      String
+  isDefault Boolean      @default(false) @map("is_default")
+  status    RegionStatus @default(active)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  users            User[]
+  assessmentCycles AssessmentCycle[]
+
+  @@unique([code])
+  @@index([status, name])
+  @@map("regions")
+}

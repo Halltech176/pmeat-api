@@ -11,12 +11,16 @@ import {
 import { idempotency } from '../../common/middlewares/idempotency.middleware';
 import { UserController } from './user.controller';
 import {
+  assignPmSchema,
   assignRolesSchema,
+  assignSupervisorSchema,
+  bulkOnboardUsersSchema,
   createUserSchema,
   onboardUserSchema,
   updateUserSchema,
 } from './user.dto';
 export const userRoutes = Router();
+
 userRoutes.get(
   '/',
   authenticate,
@@ -48,6 +52,15 @@ userRoutes.post(
   validateRequest({ body: onboardUserSchema }),
   UserController.onboard,
 );
+userRoutes.post(
+  '/bulk-onboard',
+  authenticate,
+  authorize('users.onboard'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
+  idempotency,
+  validateRequest({ body: bulkOnboardUsersSchema }),
+  UserController.bulkOnboard,
+);
 userRoutes.patch(
   '/:id',
   authenticate,
@@ -69,6 +82,22 @@ userRoutes.patch(
   validateRequest({ params: idParamSchema }),
   UserController.reactivate,
 );
+userRoutes.post(
+  '/pm-assignments',
+  authenticate,
+  authorize('users.assignPm'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ body: assignPmSchema }),
+  UserController.assignPm,
+);
+userRoutes.delete(
+  '/pm-assignments',
+  authenticate,
+  authorize('users.assignPm'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ body: assignPmSchema }),
+  UserController.unassignPm,
+);
 userRoutes.delete(
   '/:id',
   authenticate,
@@ -76,10 +105,43 @@ userRoutes.delete(
   validateRequest({ params: idParamSchema }),
   UserController.remove,
 );
+userRoutes.get(
+  '/:id/assigned-users',
+  authenticate,
+  authorize('users.read'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
+  validateRequest({ params: idParamSchema }),
+  UserController.assignedUsers,
+);
+userRoutes.get(
+  '/:id/assigned-pms',
+  authenticate,
+  authorize('users.read'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
+  validateRequest({ params: idParamSchema }),
+  UserController.assignedPms,
+);
 userRoutes.post(
   '/:id/roles',
   authenticate,
   authorize('roles.manage'),
   validateRequest({ params: idParamSchema, body: assignRolesSchema }),
   UserController.assignRoles,
+);
+userRoutes.patch(
+  '/:id/supervisor',
+  authenticate,
+  authorize('users.assignSupervisor'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: assignSupervisorSchema }),
+  UserController.assignSupervisor,
+);
+
+userRoutes.delete(
+  '/:id/supervisor',
+  authenticate,
+  authorize('users.assignSupervisor'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  UserController.unassignSupervisor,
 );

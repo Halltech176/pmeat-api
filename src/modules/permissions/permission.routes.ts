@@ -5,6 +5,7 @@ import { idParamSchema, validateRequest } from '../../common/middlewares/validat
 import { createPermissionSchema, permissionQuerySchema } from './permission.dto';
 import { PermissionController } from './permission.controller';
 export const permissionRoutes = Router();
+
 permissionRoutes.use(authenticate, authorize('permissions.manage'));
 permissionRoutes.get(
   '/',

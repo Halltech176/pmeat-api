@@ -15,6 +15,7 @@ import { regionRoutes } from './modules/regions/region.routes';
 import { auditLogRoutes } from './modules/audit-logs/audit-log.routes';
 import { webhookRoutes } from './modules/webhooks/webhook.routes';
 import { assessmentRoutes } from './modules/assessment/assessment.routes';
+import { assessmentCycleRoutes } from './modules/assessment-cycles/assessment-cycles.routes';
 // PLOP_ROUTE_IMPORT
 
 function serviceInfo() {
@@ -81,6 +82,7 @@ export function createApp(): Application {
   app.use(prefix + '/audit-logs', auditLogRoutes);
   app.use(prefix + '/webhooks', webhookRoutes);
   app.use(prefix + '/assessments', assessmentRoutes);
+  app.use(prefix + '/assessment-cycles', assessmentCycleRoutes);
   // PLOP_ROUTE_REGISTRATION
   app.use(notFoundMiddleware);
   app.use(globalErrorMiddleware);

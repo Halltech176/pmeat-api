@@ -11,7 +11,7 @@ type UserResponse = {
 };
 
 const internalRoles = new Set<string>([RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM]);
-const externalRoles = new Set<string>([RoleNames.PARTNER, RoleNames.LCI, 'BA']);
+const externalRoles = new Set<string>([RoleNames.LCI, RoleNames.BA]);
 
 function fullName(user: UserResponse): string {
   return [user.firstName, user.lastName].filter(Boolean).join(' ') || 'The user';
@@ -31,7 +31,7 @@ function onboardUserMessage(user: UserResponse): string {
   }
 
   if (hasExternalRole && !hasInternalRole) {
-    return `${fullName(user)} has been invited to share partner feedback with your PMEAT team.`;
+    return `${fullName(user)} has been invited to share assessment feedback with your PMEAT team.`;
   }
 
   return `${fullName(user)} has been invited to PMEAT.`;
@@ -39,10 +39,10 @@ function onboardUserMessage(user: UserResponse): string {
 
 export const UserController = {
   list: asyncWrapper(async (req: Request, res: Response) => {
-    const result = await UserService.getUsers(
-      req.query,
-      req.currentUserRoleNames?.includes(RoleNames.ADMIN) ? RoleNames.ADMIN : req.currentUserRole,
-    );
+    const result = await UserService.getUsers(req.query, {
+      actorId: req.currentUser?.id.toString(),
+      actorRoles: req.currentUserRoleNames,
+    });
     return ApiResponse.success(res, {
       message: 'Users retrieved successfully.',
       data: result.data,
@@ -52,7 +52,10 @@ export const UserController = {
   getById: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User details retrieved successfully.',
-      data: await UserService.getUserById(req.params.id),
+      data: await UserService.getUserById(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
   create: asyncWrapper(async (req: Request, res: Response) => {
@@ -77,6 +80,19 @@ export const UserController = {
     return ApiResponse.created(res, {
       message: onboardUserMessage(user),
       data: user,
+    });
+  }),
+  bulkOnboard: asyncWrapper(async (req: Request, res: Response) => {
+    const users = await UserService.bulkOnboardUsers(
+      req.body,
+      req.currentUser?.id.toString() ?? '',
+      req.currentUserRole ?? RoleNames.ADMIN,
+    );
+
+    return ApiResponse.created(res, {
+      message: `${users.length} user${users.length === 1 ? '' : 's'} invited successfully.`,
+      data: users,
+      meta: { total: users.length },
     });
   }),
   update: asyncWrapper(async (req: Request, res: Response) =>
@@ -109,6 +125,61 @@ export const UserController = {
       data: await UserService.assignRolesToUser(
         req.params.id,
         req.body.roleIds as string[],
+        req.currentUser?.id.toString(),
+      ),
+    }),
+  ),
+  assignSupervisor: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Supervisor assigned successfully.',
+      data: await UserService.assignSupervisorToUser(
+        req.params.id,
+        req.body.supervisorId as string,
+        req.currentUser?.id.toString(),
+      ),
+    }),
+  ),
+  assignPm: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.created(res, {
+      message: 'User assigned to PM successfully.',
+      data: await UserService.assignUserToPm(req.body, {
+        actorId: req.currentUser?.id.toString(),
+        actorRoles: req.currentUserRoleNames,
+      }),
+    }),
+  ),
+  unassignPm: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'PM assignment removed successfully.',
+      data: await UserService.unassignUserFromPm(req.body, {
+        actorId: req.currentUser?.id.toString(),
+        actorRoles: req.currentUserRoleNames,
+      }),
+    }),
+  ),
+  assignedUsers: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assigned users retrieved successfully.',
+      data: await UserService.getAssignedUsersForPm(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRoles: req.currentUserRoleNames,
+      }),
+    }),
+  ),
+  assignedPms: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assigned PMs retrieved successfully.',
+      data: await UserService.getPmsForAssignedUser(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRoles: req.currentUserRoleNames,
+      }),
+    }),
+  ),
+  unassignSupervisor: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Supervisor assignment removed successfully.',
+      data: await UserService.unassignSupervisorFromUser(
+        req.params.id,
         req.currentUser?.id.toString(),
       ),
     }),

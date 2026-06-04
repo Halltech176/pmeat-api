@@ -1,10 +1,5 @@
-import { RoleNames, UserStatus } from '../../common/constants/app.constants';
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from '../../common/errors/http.errors';
+import { UserStatus } from '../../common/constants/app.constants';
+import { BadRequestError, ConflictError, NotFoundError } from '../../common/errors/http.errors';
 import { DateUtil, TokenHashUtil } from '../../common/utils/app.utils';
 import { jwtConfig } from '../../config';
 import { RoleRepository } from '../roles/role.repository';
@@ -12,12 +7,91 @@ import { RegionService } from '../regions/region.service';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from './user.repository';
-import { CreateUserDto, OnboardUserDto, UpdateUserDto } from './user.dto';
+import {
+  AssignPmDto,
+  BulkOnboardUsersDto,
+  CreateUserDto,
+  OnboardUserDto,
+  UpdateUserDto,
+} from './user.dto';
+import { UserAccessScope, UserPolicy } from './user.policy';
 import { serializeUser } from './user.serializer';
 
 async function defaultRegionId(): Promise<string | undefined> {
   const region = await RegionService.getDefaultRegion();
   return region?.id;
+}
+
+async function requiredDefaultRegionId(): Promise<string> {
+  const regionId = await defaultRegionId();
+  if (!regionId) throw NotFoundError('Default region not found');
+  return regionId;
+}
+
+function serializePmAssignment(assignment: {
+  id: string;
+  pm: unknown;
+  assignee: unknown;
+  createdBy?: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: assignment.id,
+    pm: serializeUser(assignment.pm),
+    assignee: serializeUser(assignment.assignee),
+    createdBy: assignment.createdBy ? serializeUser(assignment.createdBy) : null,
+    createdAt: assignment.createdAt,
+    updatedAt: assignment.updatedAt,
+  };
+}
+
+async function assertPmAssignmentUsers(dto: AssignPmDto) {
+  const [pm, assignee] = await Promise.all([
+    UserRepository.findById(dto.pmId),
+    UserRepository.findById(dto.assigneeId),
+  ]);
+  if (!pm) throw NotFoundError('PM not found');
+  if (!assignee) throw NotFoundError('Assignee not found');
+  UserPolicy.assertPmAssignmentUsers(dto, pm, assignee);
+  return { pm, assignee };
+}
+
+function duplicateEmails(users: BulkOnboardUsersDto): string[] {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const user of users) {
+    const email = user.email.toLowerCase();
+    if (seen.has(email)) duplicates.add(email);
+    seen.add(email);
+  }
+  return [...duplicates];
+}
+
+function inviteUrl(frontendUrl: string | undefined, token: string): string | undefined {
+  if (!frontendUrl) return undefined;
+  return `${frontendUrl.replace(/\/+$/, '')}/accept-invite?token=${encodeURIComponent(token)}`;
+}
+
+async function assertBulkOnboardValid(users: BulkOnboardUsersDto): Promise<string[]> {
+  const duplicates = duplicateEmails(users);
+  if (duplicates.length > 0) {
+    throw BadRequestError('Duplicate emails in bulk onboarding payload', { emails: duplicates });
+  }
+
+  const emails = users.map((user) => user.email);
+  const existingUsers = await UserRepository.findByEmails(emails);
+  if (existingUsers.length > 0) {
+    throw ConflictError('One or more emails are already registered', {
+      emails: existingUsers.map((user) => user.email),
+    });
+  }
+
+  const roleIds = [...new Set(users.flatMap((user) => user.roleIds))];
+  const roleCount = await RoleRepository.countByIds(roleIds);
+  if (roleCount !== roleIds.length) throw BadRequestError('One or more roles do not exist');
+
+  return roleIds;
 }
 
 export const UserService = {
@@ -49,8 +123,7 @@ export const UserService = {
   },
 
   async onboardUser(dto: OnboardUserDto, onboardedById: string, onboardedByRole: string) {
-    if (![RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM].includes(onboardedByRole as never))
-      throw ForbiddenError('Onboarder role cannot onboard users');
+    UserPolicy.assertCanOnboard(onboardedByRole);
     if (await UserRepository.findByEmail(dto.email))
       throw ConflictError('Email already registered');
     const existingRoles = await Promise.all(dto.roleIds.map((id) => RoleRepository.findById(id)));
@@ -58,8 +131,9 @@ export const UserService = {
       throw BadRequestError('One or more roles do not exist');
 
     const token = TokenHashUtil.generate();
+    const { frontendUrl, ...userDto } = dto;
     const user = await UserRepository.create({
-      ...dto,
+      ...userDto,
       roles: dto.roleIds,
       status: UserStatus.INVITED,
       regionId: await defaultRegionId(),
@@ -78,22 +152,74 @@ export const UserService = {
       email: user.email,
       firstName: user.firstName,
       token: token.raw,
+      inviteUrl: inviteUrl(frontendUrl, token.raw),
     });
 
     const onboarded = await UserRepository.findById(user.id);
     return serializeUser(onboarded ?? user);
   },
 
-  async getUserById(id: string) {
+  async bulkOnboardUsers(
+    users: BulkOnboardUsersDto,
+    onboardedById: string,
+    onboardedByRole: string,
+  ) {
+    UserPolicy.assertCanOnboard(onboardedByRole);
+    await assertBulkOnboardValid(users);
+    const regionId = await requiredDefaultRegionId();
+    const preparedUsers = users.map((dto) => {
+      const inviteToken = TokenHashUtil.generate();
+      const userDto = { ...dto };
+      delete userDto.frontendUrl;
+      return {
+        dto,
+        inviteToken,
+        createData: {
+          ...userDto,
+          roles: [...new Set(dto.roleIds)],
+          status: UserStatus.INVITED,
+          regionId,
+          onboardedBy: onboardedById,
+          onboardedByRole,
+          inviteToken: inviteToken.hashed,
+          inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
+        },
+      };
+    });
+
+    const createdUsers = await UserRepository.createMany(
+      preparedUsers.map((prepared) => prepared.createData),
+    );
+
+    for (const [index, user] of createdUsers.entries()) {
+      const prepared = preparedUsers[index];
+      await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
+        actorId: onboardedById,
+        actorRole: onboardedByRole,
+        userId: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        token: prepared?.inviteToken.raw,
+        inviteUrl: prepared
+          ? inviteUrl(prepared.dto.frontendUrl, prepared.inviteToken.raw)
+          : undefined,
+      });
+    }
+
+    return createdUsers.map(serializeUser);
+  },
+
+  async getUserById(id: string, scope?: UserAccessScope) {
     const user = await UserRepository.findById(id);
     if (!user) throw NotFoundError('User not found');
+    UserPolicy.assertCanReadUser(user, scope);
 
     return serializeUser(user);
   },
 
-  async getUsers(params: Record<string, unknown>, actorRole?: string) {
-    const result = await UserRepository.findAll(params, {
-      includeOnboardedBy: actorRole === RoleNames.ADMIN,
+  async getUsers(params: Record<string, unknown>, scope?: UserAccessScope) {
+    const result = await UserRepository.findAll(UserPolicy.scopeUserQuery(params, scope), {
+      includeOnboardedBy: UserPolicy.includeOnboardedBy(scope),
     });
     return { ...result, data: result.data.map(serializeUser) };
   },
@@ -167,5 +293,101 @@ export const UserService = {
     });
 
     return serializeUser(user);
+  },
+
+  async assignSupervisorToUser(userId: string, supervisorId: string, actorId?: string) {
+    if (userId === supervisorId) throw BadRequestError('A user cannot supervise themselves');
+
+    const [user, supervisor] = await Promise.all([
+      UserRepository.findById(userId),
+      UserRepository.findById(supervisorId),
+    ]);
+    if (!user) throw NotFoundError('User not found');
+    if (!supervisor) throw NotFoundError('Supervisor not found');
+    UserPolicy.assertCanAssignSupervisor(user, supervisor);
+
+    const updated = await UserRepository.update(userId, { supervisorId });
+    if (!updated) throw NotFoundError('User not found');
+
+    await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
+      actorId,
+      userId,
+      newValue: { supervisorId },
+    });
+
+    return serializeUser(updated);
+  },
+
+  async unassignSupervisorFromUser(userId: string, actorId?: string) {
+    const user = await UserRepository.findById(userId);
+    if (!user) throw NotFoundError('User not found');
+
+    const updated = await UserRepository.update(userId, { supervisorId: null });
+    if (!updated) throw NotFoundError('User not found');
+
+    await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
+      actorId,
+      userId,
+      newValue: { supervisorId: null },
+    });
+
+    return serializeUser(updated);
+  },
+
+  async assignUserToPm(dto: AssignPmDto, scope?: UserAccessScope) {
+    const { pm } = await assertPmAssignmentUsers(dto);
+    UserPolicy.assertCanManagePm(pm, scope);
+
+    if (await UserRepository.findPmAssignment(dto.pmId, dto.assigneeId)) {
+      throw ConflictError('User is already assigned to this PM');
+    }
+
+    const assignment = await UserRepository.createPmAssignment(
+      dto.pmId,
+      dto.assigneeId,
+      scope?.actorId,
+    );
+    await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
+      actorId: scope?.actorId,
+      userId: dto.assigneeId,
+      newValue: { pmId: dto.pmId },
+    });
+
+    return serializePmAssignment(assignment);
+  },
+
+  async unassignUserFromPm(dto: AssignPmDto, scope?: UserAccessScope) {
+    const { pm } = await assertPmAssignmentUsers(dto);
+    UserPolicy.assertCanManagePm(pm, scope);
+
+    const assignment = await UserRepository.deletePmAssignment(dto.pmId, dto.assigneeId);
+    if (!assignment) throw NotFoundError('PM assignment not found');
+
+    await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
+      actorId: scope?.actorId,
+      userId: dto.assigneeId,
+      newValue: { pmId: null },
+    });
+
+    return serializePmAssignment(assignment);
+  },
+
+  async getAssignedUsersForPm(pmId: string, scope?: UserAccessScope) {
+    const pm = await UserRepository.findById(pmId);
+    if (!pm) throw NotFoundError('PM not found');
+    UserPolicy.assertIsPm(pm);
+    UserPolicy.assertCanReadPmAssignments(pm, scope);
+
+    const users = await UserRepository.findAssignedUsersForPm(pmId);
+    return users.map(serializeUser);
+  },
+
+  async getPmsForAssignedUser(assigneeId: string, scope?: UserAccessScope) {
+    const assignee = await UserRepository.findById(assigneeId);
+    if (!assignee) throw NotFoundError('Assignee not found');
+    UserPolicy.assertIsPmAssignee(assignee);
+
+    const pms = await UserRepository.findPmsForAssignee(assigneeId);
+    return UserPolicy.filterReadablePmsForAssignee(pms, scope).map(serializeUser);
   },
 };

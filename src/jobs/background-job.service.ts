@@ -23,6 +23,25 @@ function userEntity(data: DomainEventData): string | undefined {
 
 function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEffects {
   const entityId = userEntity(data);
+  const assessmentCycleAudit = (action: string): DomainSideEffects => ({
+    audit: {
+      actorId: data.actorId,
+      actorRole: data.actorRole,
+      action,
+      entityType: 'assessmentCycle',
+      entityId,
+      oldValue: data.oldValue,
+      newValue: data.newValue,
+      metadata: data.metadata,
+    },
+    notification: {
+      type: event,
+      entityType: 'assessmentCycle',
+      entityId,
+      actorId: data.actorId,
+      metadata: data.metadata,
+    },
+  });
 
   switch (event) {
     case JobEvents.AUDIT_LOG:
@@ -92,6 +111,7 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               to: data.email,
               firstName: data.firstName ?? 'there',
               token: data.token,
+              inviteUrl: data.inviteUrl,
             }
           : undefined,
       };
@@ -218,6 +238,27 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
           entityId,
         },
       };
+
+    case JobEvents.ASSESSMENT_CYCLE_CREATED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CREATED);
+
+    case JobEvents.ASSESSMENT_CYCLE_UPDATED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_UPDATED);
+
+    case JobEvents.ASSESSMENT_CYCLE_ACTIVATED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_ACTIVATED);
+
+    case JobEvents.ASSESSMENT_CYCLE_REVIEW_STARTED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_REVIEW_STARTED);
+
+    case JobEvents.ASSESSMENT_CYCLE_CLOSED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CLOSED);
+
+    case JobEvents.ASSESSMENT_CYCLE_CANCELLED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CANCELLED);
+
+    case JobEvents.ASSESSMENT_CYCLE_DELETED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_DELETED);
 
     default:
       return {};

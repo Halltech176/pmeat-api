@@ -3,6 +3,7 @@ import { PermissionRepository } from '../modules/permissions/permission.reposito
 import { DefaultRoles } from '../modules/roles/role.dto';
 import { RoleRepository } from '../modules/roles/role.repository';
 import { prisma } from '../database/prisma';
+import { RoleNames } from '../common/constants/app.constants';
 
 export async function seedRoles(): Promise<void> {
   for (const role of DefaultRoles) {
@@ -10,9 +11,13 @@ export async function seedRoles(): Promise<void> {
       Awaited<ReturnType<typeof PermissionRepository.findByAction>>
     >[] = [];
 
-    for (const action of role.permissions) {
-      const permission = await PermissionRepository.findByAction(action);
-      if (permission) permissions.push(permission);
+    if (role.name === RoleNames.ADMIN) {
+      permissions.push(...(await PermissionRepository.findAll()));
+    } else {
+      for (const action of role.permissions) {
+        const permission = await PermissionRepository.findByAction(action);
+        if (permission) permissions.push(permission);
+      }
     }
 
     const existing = await RoleRepository.findByName(role.name);

@@ -39,6 +39,10 @@ export const RoleRepository = {
     return roles.map(mapRole);
   },
 
+  countByIds(ids: string[]): Promise<number> {
+    return prisma.role.count({ where: { id: { in: ids } } });
+  },
+
   async create(data: {
     name: RoleName;
     description?: string;

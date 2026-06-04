@@ -1,6 +1,16 @@
 import { prisma } from '../../database/prisma';
 import { CreatePermissionDto, IPermission, PermissionDefinition } from './permission.dto';
 
+const permissionIncludeRoles = {
+  roles: { include: { role: true } },
+};
+
+function permissionData(item: CreatePermissionDto) {
+  const { roleIds, ...data } = item;
+  void roleIds;
+  return data;
+}
+
 export const PermissionRepository = {
   async findById(id: string): Promise<IPermission | null> {
     const permission = await prisma.permission.findUnique({ where: { id } });
@@ -37,7 +47,25 @@ export const PermissionRepository = {
   },
 
   create(item: CreatePermissionDto): Promise<IPermission> {
-    return prisma.permission.create({ data: item });
+    return prisma.permission.create({ data: permissionData(item) });
+  },
+
+  createWithRoles(item: CreatePermissionDto, roleIds: string[]) {
+    const data = permissionData(item);
+    return prisma.permission.create({
+      data: {
+        ...data,
+        roles: roleIds.length
+          ? {
+              createMany: {
+                data: roleIds.map((roleId) => ({ roleId })),
+                skipDuplicates: true,
+              },
+            }
+          : undefined,
+      },
+      include: permissionIncludeRoles,
+    });
   },
 
   upsertByAction(item: PermissionDefinition) {

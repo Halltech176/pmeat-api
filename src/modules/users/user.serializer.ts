@@ -14,6 +14,8 @@ interface UserLike extends Record<string, unknown> {
   roles?: unknown;
 }
 
+const hiddenUserResponseFields = ['regionId', 'region', 'supervisorId'];
+
 function roleNameFrom(role: RoleLike): string {
   if (typeof role === 'string') return role;
   if (typeof role === 'object' && 'name' in role && typeof role.name === 'string') return role.name;
@@ -31,7 +33,10 @@ function roleNameFrom(role: RoleLike): string {
 export function serializeUser(user: unknown): SerializedUser {
   const source = user as UserLike;
   const roles = Array.isArray(source.roles) ? source.roles : [];
-  const sanitized = SanitizeUtil.removeSensitiveFieldsDeep(source) as UserLike;
+  const sanitized = SanitizeUtil.removeSensitiveFieldsDeep(source, [
+    ...SanitizeUtil.sensitiveFields,
+    ...hiddenUserResponseFields,
+  ]) as UserLike;
 
   return {
     ...sanitized,

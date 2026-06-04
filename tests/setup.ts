@@ -23,9 +23,11 @@ afterAll(async () => {
 
 afterEach(async () => {
   await prisma.refreshToken.deleteMany();
+  await prisma.pmAssignment.deleteMany();
   await prisma.userRole.deleteMany();
   await prisma.rolePermission.deleteMany();
   await prisma.auditLog.deleteMany();
+  await prisma.assessmentCycle.deleteMany();
   await prisma.assessment.deleteMany();
   await prisma.user.deleteMany();
   await prisma.role.deleteMany();

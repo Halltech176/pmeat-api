@@ -28,12 +28,30 @@ export const updateUserSchema = z.object({
   avatar: urlSchema.optional(),
 });
 
-export const onboardUserSchema = createUserSchema.extend({
-  roleIds: z.array(uuidSchema).min(1),
+const onboardUserBaseSchema = createUserSchema.omit({
+  password: true,
+  roles: true,
+  status: true,
 });
+
+export const onboardUserSchema = onboardUserBaseSchema.extend({
+  roleIds: z.array(uuidSchema).min(1),
+  frontendUrl: urlSchema.optional(),
+});
+
+export const bulkOnboardUsersSchema = z.array(onboardUserSchema).min(1).max(100);
 
 export const assignRolesSchema = z.object({
   roleIds: z.array(uuidSchema).min(1),
+});
+
+export const assignSupervisorSchema = z.object({
+  supervisorId: uuidSchema,
+});
+
+export const assignPmSchema = z.object({
+  pmId: uuidSchema,
+  assigneeId: uuidSchema,
 });
 
 export interface IUser {
@@ -46,6 +64,7 @@ export interface IUser {
   avatar?: string | null;
   status: UserStatusType;
   regionId?: string | null;
+  supervisorId?: string | null;
   roles: unknown[];
   onboardedBy?: unknown;
   onboardedById?: string | null;
@@ -67,10 +86,14 @@ export interface IUserRecord extends IUser {
 export type CreateUserDto = z.infer<typeof createUserSchema>;
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
 export type OnboardUserDto = z.infer<typeof onboardUserSchema>;
+export type BulkOnboardUsersDto = z.infer<typeof bulkOnboardUsersSchema>;
+export type AssignPmDto = z.infer<typeof assignPmSchema>;
 
 export const UserAllowedFilters = [
+  'id',
   'status',
   'regionId',
+  'supervisorId',
   'email',
   'createdAt',
   'roles.name',
@@ -102,6 +125,7 @@ export const UserSelectableFields = [
   'avatar',
   'status',
   'regionId',
+  'supervisorId',
   'lastLoginAt',
   'createdAt',
   'updatedAt',
@@ -113,6 +137,8 @@ export const UserQueryFieldPathMap = {
   'roles.permissions.module': 'roles.role.permissions.permission.module',
   'regionId.name': 'region.name',
   'regionId.code': 'region.code',
+  'supervisor.email': 'supervisor.email',
+  'supervisor.roles.name': 'supervisor.roles.role.name',
   'onboardedBy.roles.name': 'onboardedBy.roles.role.name',
   'onboardedBy.email': 'onboardedBy.email',
 } as const;

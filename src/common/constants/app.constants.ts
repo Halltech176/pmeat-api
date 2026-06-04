@@ -2,7 +2,7 @@ export const RoleNames = {
   ADMIN: 'ADMIN',
   SUPERVISOR: 'SUPERVISOR',
   PM: 'PM',
-  PARTNER: 'PARTNER',
+  BA: 'BA',
   LCI: 'LCI',
 } as const;
 export type RoleName = (typeof RoleNames)[keyof typeof RoleNames];

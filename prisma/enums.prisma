@@ -1,0 +1,42 @@
+enum UserStatus {
+  active
+  invited
+  suspended
+  deleted
+}
+
+enum RegionStatus {
+  active
+  inactive
+}
+
+enum RoleName {
+  ADMIN
+  SUPERVISOR
+  PM
+  BA
+  LCI
+}
+
+enum CycleFrequency {
+  QUARTERLY
+  ANNUAL
+  SPECIAL
+}
+
+enum CyclePeriod {
+  Q1
+  Q2
+  Q3
+  Q4
+  ANNUAL
+  SPECIAL
+}
+
+enum CycleStatus {
+  DRAFT
+  ACTIVE
+  IN_REVIEW
+  CLOSED
+  CANCELLED
+}

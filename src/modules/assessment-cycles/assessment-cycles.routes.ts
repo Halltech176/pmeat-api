@@ -1,12 +1,14 @@
 import { Router } from 'express';
+import { RoleNames } from '../../common/constants/app.constants';
+import { requireRoles } from '../../common/guards/role.guard';
 import { authenticate } from '../../common/middlewares/authenticate.middleware';
 import { authorize } from '../../common/middlewares/authorize.middleware';
 import { idempotency } from '../../common/middlewares/idempotency.middleware';
 import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
 import { AssessmentCycleController } from './assessment-cycles.controller';
 import {
+  cancelAssessmentCycleSchema,
   createAssessmentCycleSchema,
-  currentCycleQuerySchema,
   listAssessmentCyclesQuerySchema,
   updateAssessmentCycleSchema,
 } from './assessment-cycles.dto';
@@ -21,20 +23,14 @@ assessmentCycleRoutes.get(
   AssessmentCycleController.list,
 );
 assessmentCycleRoutes.get(
-  '/active/current',
+  '/active/me',
   authorize('assessmentCycle.read'),
-  validateRequest({ query: currentCycleQuerySchema }),
-  AssessmentCycleController.currentActive,
-);
-assessmentCycleRoutes.get(
-  '/review/current',
-  authorize('assessmentCycle.read'),
-  validateRequest({ query: currentCycleQuerySchema }),
-  AssessmentCycleController.currentInReview,
+  AssessmentCycleController.activeForMe,
 );
 assessmentCycleRoutes.post(
   '/',
   authorize('assessmentCycle.create'),
+  requireRoles(RoleNames.ADMIN),
   idempotency,
   validateRequest({ body: createAssessmentCycleSchema }),
   AssessmentCycleController.create,
@@ -48,36 +44,35 @@ assessmentCycleRoutes.get(
 assessmentCycleRoutes.patch(
   '/:id',
   authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema, body: updateAssessmentCycleSchema }),
   AssessmentCycleController.update,
+);
+assessmentCycleRoutes.post(
+  '/:id/publish',
+  authorize('assessmentCycle.publish'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.publish,
+);
+assessmentCycleRoutes.post(
+  '/:id/cancel',
+  authorize('assessmentCycle.cancel'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: cancelAssessmentCycleSchema }),
+  AssessmentCycleController.cancel,
+);
+assessmentCycleRoutes.post(
+  '/:id/complete',
+  authorize('assessmentCycle.complete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.complete,
 );
 assessmentCycleRoutes.delete(
   '/:id',
   authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),
   AssessmentCycleController.remove,
-);
-assessmentCycleRoutes.patch(
-  '/:id/activate',
-  authorize('assessmentCycle.publish'),
-  validateRequest({ params: idParamSchema }),
-  AssessmentCycleController.activate,
-);
-assessmentCycleRoutes.patch(
-  '/:id/start-review',
-  authorize('assessmentCycle.publish'),
-  validateRequest({ params: idParamSchema }),
-  AssessmentCycleController.startReview,
-);
-assessmentCycleRoutes.patch(
-  '/:id/close',
-  authorize('assessmentCycle.close'),
-  validateRequest({ params: idParamSchema }),
-  AssessmentCycleController.close,
-);
-assessmentCycleRoutes.patch(
-  '/:id/cancel',
-  authorize('assessmentCycle.cancel'),
-  validateRequest({ params: idParamSchema }),
-  AssessmentCycleController.cancel,
 );

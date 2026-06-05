@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { RoleName } from '../../common/constants/app.constants';
 import { QueryBuilder } from '../../common/query/query.builder';
 import { toPrismaOrderBy, toPrismaWhere } from '../../common/repositories/base.repository';
 import { prisma } from '../../database/prisma';
@@ -7,27 +8,72 @@ import {
   AssessmentCycleAllowedSortFields,
   AssessmentCycleSearchableFields,
   AssessmentCycleSelectableFields,
+  CancelAssessmentCycleDto,
   CreateAssessmentCycleDto,
   IAssessmentCycle,
+  IAssessmentTemplate,
   UpdateAssessmentCycleDto,
 } from './assessment-cycles.dto';
 
-type CreateCycleData = CreateAssessmentCycleDto & { createdById: string };
+type CreateCycleData = CreateAssessmentCycleDto & { regionId: string; createdById: string };
 type UpdateCycleData = UpdateAssessmentCycleDto & {
   status?: IAssessmentCycle['status'];
+  publishedAt?: Date;
+  publishedById?: string;
+  completedAt?: Date;
+  completedById?: string;
+  cancelledAt?: Date;
+  cancelledById?: string;
+  cancellationReason?: string | null;
+  updatedById?: string;
   deletedAt?: Date;
 };
 
 function normalizeQuery(params: Record<string, unknown>): Record<string, unknown> {
-  const rest = { ...params };
-  delete rest.period;
   return {
-    ...rest,
+    ...params,
     order: params.order ?? params.sortOrder,
   };
 }
 
 export const AssessmentCycleRepository = {
+  async syncPublishedStatuses(now = new Date()): Promise<void> {
+    await prisma.$transaction([
+      prisma.assessmentCycle.updateMany({
+        where: {
+          deletedAt: null,
+          status: 'UNDER_REVIEW',
+          endDate: { lt: now },
+        },
+        data: { status: 'COMPLETED', completedAt: now },
+      }),
+      prisma.assessmentCycle.updateMany({
+        where: {
+          deletedAt: null,
+          status: 'SCHEDULED',
+          startDate: { lte: now },
+          endDate: { gte: now },
+        },
+        data: { status: 'ACTIVE' },
+      }),
+      prisma.assessmentCycle.updateMany({
+        where: {
+          deletedAt: null,
+          status: { in: ['SCHEDULED', 'ACTIVE'] },
+          endDate: { lt: now },
+        },
+        data: { status: 'UNDER_REVIEW' },
+      }),
+    ]);
+  },
+
+  findTemplateById(id: string): Promise<IAssessmentTemplate | null> {
+    return prisma.assessmentTemplate.findFirst({
+      where: { id, deletedAt: null },
+      include: { sections: { include: { questions: true } } },
+    }) as Promise<IAssessmentTemplate | null>;
+  },
+
   async findById(id: string): Promise<IAssessmentCycle | null> {
     return prisma.assessmentCycle.findFirst({ where: { id, deletedAt: null } });
   },
@@ -40,7 +86,6 @@ export const AssessmentCycleRepository = {
       allowedSelectFields: [...AssessmentCycleSelectableFields],
       defaultSort: { field: 'createdAt', order: 'desc' },
     });
-    if (typeof params.period === 'string') query.filter.period = params.period;
     const where = toPrismaWhere(query.filter);
 
     const [data, total] = await Promise.all([
@@ -77,30 +122,99 @@ export const AssessmentCycleRepository = {
     return prisma.assessmentCycle.update({ where: { id }, data: { status } });
   },
 
-  findOverlapping(regionId: string, startDate: Date, endDate: Date, excludeId?: string) {
+  publish(id: string, publishedById: string, status: IAssessmentCycle['status']) {
+    return this.update(id, { status, publishedAt: new Date(), publishedById });
+  },
+
+  cancel(id: string, cancelledById: string, dto: CancelAssessmentCycleDto) {
+    return this.update(id, {
+      status: 'CANCELLED',
+      cancelledAt: new Date(),
+      cancelledById,
+      cancellationReason: dto.cancellationReason ?? null,
+    });
+  },
+
+  complete(id: string, completedById: string) {
+    return this.update(id, {
+      status: 'COMPLETED',
+      completedAt: new Date(),
+      completedById,
+    });
+  },
+
+  findOverlapping(cycle: {
+    id?: string;
+    regionId: string;
+    assessmentTemplateId: string;
+    targetRoles: RoleName[];
+    startDate: Date;
+    endDate: Date;
+  }) {
     return prisma.assessmentCycle.findFirst({
       where: {
-        regionId,
         deletedAt: null,
-        status: { in: ['ACTIVE', 'IN_REVIEW'] },
-        ...(excludeId ? { id: { not: excludeId } } : {}),
-        startDate: { lte: endDate },
-        endDate: { gte: startDate },
+        regionId: cycle.regionId,
+        assessmentTemplateId: cycle.assessmentTemplateId,
+        status: { in: ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'] },
+        targetRoles: { hasSome: cycle.targetRoles },
+        ...(cycle.id ? { id: { not: cycle.id } } : {}),
+        startDate: { lte: cycle.endDate },
+        endDate: { gte: cycle.startDate },
       },
     });
   },
 
-  findCurrentActive(regionId: string): Promise<IAssessmentCycle | null> {
-    return prisma.assessmentCycle.findFirst({
-      where: { regionId, status: 'ACTIVE', deletedAt: null },
+  findActiveForUser(user: { regionId: string; roles: RoleName[] }) {
+    return prisma.assessmentCycle.findMany({
+      where: {
+        deletedAt: null,
+        status: 'ACTIVE',
+        regionId: user.regionId,
+        targetRoles: { hasSome: user.roles },
+        startDate: { lte: new Date() },
+        endDate: { gte: new Date() },
+      },
       orderBy: { startDate: 'desc' },
     });
   },
 
-  findCurrentInReview(regionId: string): Promise<IAssessmentCycle | null> {
-    return prisma.assessmentCycle.findFirst({
-      where: { regionId, status: 'IN_REVIEW', deletedAt: null },
-      orderBy: { startDate: 'desc' },
+  findTargetUsers(cycle: Pick<IAssessmentCycle, 'regionId' | 'targetRoles'>) {
+    return prisma.user.findMany({
+      where: {
+        deletedAt: null,
+        status: 'active',
+        regionId: cycle.regionId,
+        roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+      },
+      select: { id: true, firstName: true, email: true },
+      orderBy: { firstName: 'asc' },
+    });
+  },
+
+  findUsersWithoutAttempt(cycle: Pick<IAssessmentCycle, 'id' | 'regionId' | 'targetRoles'>) {
+    return prisma.user.findMany({
+      where: {
+        deletedAt: null,
+        status: 'active',
+        regionId: cycle.regionId,
+        roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+        assessmentAttempts: { none: { assessmentCycleId: cycle.id } },
+      },
+      select: { id: true, firstName: true, email: true },
+      orderBy: { firstName: 'asc' },
+    });
+  },
+
+  findActiveCyclesForReminders(now = new Date()) {
+    return prisma.assessmentCycle.findMany({
+      where: {
+        deletedAt: null,
+        status: 'ACTIVE',
+        startDate: { lte: now },
+        endDate: { gt: now },
+      },
+      orderBy: { endDate: 'asc' },
     });
   },
 };

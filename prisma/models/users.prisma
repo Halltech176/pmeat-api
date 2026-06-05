@@ -31,6 +31,13 @@ model User {
   roles                 UserRole[]
   refreshTokens         RefreshToken[]
   createdCycles         AssessmentCycle[] @relation("CycleCreatedBy")
+  updatedCycles         AssessmentCycle[] @relation("CycleUpdatedBy")
+  publishedCycles       AssessmentCycle[] @relation("CyclePublishedBy")
+  completedCycles       AssessmentCycle[] @relation("CycleCompletedBy")
+  cancelledCycles       AssessmentCycle[] @relation("CycleCancelledBy")
+  createdAssessmentTemplates AssessmentTemplate[] @relation("AssessmentTemplateCreatedBy")
+  updatedAssessmentTemplates AssessmentTemplate[] @relation("AssessmentTemplateUpdatedBy")
+  assessmentAttempts    AssessmentAttempt[]
 
   @@index([status, createdAt])
   @@index([regionId, status])

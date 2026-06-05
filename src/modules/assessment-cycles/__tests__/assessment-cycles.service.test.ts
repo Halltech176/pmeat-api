@@ -1,228 +1,365 @@
+import { RoleName, RoleNames } from '../../../common/constants/app.constants';
 import { prisma } from '../../../database/prisma';
+import { BackgroundJobService } from '../../../jobs/background-job.service';
+import { JobEvents } from '../../../jobs/job.types';
 import { AssessmentCycleService } from '../assessment-cycles.service';
 import { CreateAssessmentCycleDto } from '../assessment-cycles.dto';
 
 let sequence = 0;
 
-async function seedActor() {
+async function seedContext() {
   sequence += 1;
+  const suffix = `${Date.now()}-${sequence}`;
   const region = await prisma.region.create({
-    data: { name: `Region ${sequence}`, code: `R${sequence}` },
+    data: { name: `Cycle Region ${suffix}`, code: `CY${suffix}`, isDefault: true },
   });
   const actor = await prisma.user.create({
     data: {
       firstName: 'Cycle',
-      lastName: 'Tester',
-      email: `cycle-${sequence}@test.com`,
+      lastName: 'Admin',
+      email: `cycle-admin-${suffix}@test.com`,
       status: 'active',
       regionId: region.id,
     },
   });
-  return { region, actor };
+  const template = await prisma.assessmentTemplate.create({
+    data: {
+      name: `Template ${suffix}`,
+      isActive: true,
+      sections: {
+        create: {
+          title: 'Cycle Section',
+          order: 1,
+          questions: {
+            create: {
+              questionText: 'Cycle question',
+              questionType: 'TEXT',
+              order: 1,
+            },
+          },
+        },
+      },
+    },
+  });
+  return { region, actor, template };
 }
 
-function date(value: string): Date {
-  return new Date(`${value}T00:00:00.000Z`);
+async function seedRole(name: RoleName) {
+  return prisma.role.create({
+    data: { name, isSystem: true },
+  });
 }
 
-function quarterly(regionId: string, overrides: Partial<CreateAssessmentCycleDto> = {}) {
+async function seedTargetUser(params: {
+  roleId: string;
+  regionId: string;
+  suffix: string;
+  firstName?: string;
+}) {
+  return prisma.user.create({
+    data: {
+      firstName: params.firstName ?? 'Target',
+      lastName: 'User',
+      email: `target-${params.suffix}@test.com`,
+      status: 'active',
+      regionId: params.regionId,
+      roles: { create: { roleId: params.roleId } },
+    },
+  });
+}
+
+function daysFromNow(days: number): Date {
+  return new Date(Date.now() + days * 86_400_000);
+}
+
+function cycle(templateId: string, overrides: Partial<CreateAssessmentCycleDto> = {}) {
   return {
     name: 'Q1 2026 Cycle',
     frequency: 'QUARTERLY',
-    period: 'Q1',
-    year: 2026,
-    startDate: date('2026-01-01'),
-    endDate: date('2026-03-31'),
-    submissionStartDate: date('2026-03-31'),
-    submissionEndDate: date('2026-04-10'),
-    reviewStartDate: date('2026-04-11'),
-    reviewEndDate: date('2026-04-20'),
-    regionId,
+    startDate: daysFromNow(10),
+    endDate: daysFromNow(20),
+    assessmentTemplateId: templateId,
+    targetRoles: [RoleNames.PM],
     ...overrides,
   } satisfies CreateAssessmentCycleDto;
 }
 
 describe('AssessmentCycleService', () => {
-  it('creates quarterly, annual, and special cycles', async () => {
-    const { region, actor } = await seedActor();
+  beforeEach(() => {
+    BackgroundJobService.clearRecordedEvents();
+  });
 
-    const quarterlyCycle = await AssessmentCycleService.createAssessmentCycle(
-      quarterly(region.id),
-      actor.id,
-    );
-    const annualCycle = await AssessmentCycleService.createAssessmentCycle(
-      {
-        ...quarterly(region.id),
-        name: 'Annual 2026 Cycle',
-        frequency: 'ANNUAL',
-        period: 'ANNUAL',
-        startDate: date('2026-01-01'),
-        endDate: date('2026-12-31'),
-        submissionStartDate: date('2026-12-31'),
-        submissionEndDate: date('2027-01-10'),
-        reviewStartDate: date('2027-01-11'),
-        reviewEndDate: date('2027-01-20'),
-      },
-      actor.id,
-    );
-    const specialCycle = await AssessmentCycleService.createAssessmentCycle(
-      {
-        ...quarterly(region.id),
-        name: 'Special 2027 Cycle',
-        frequency: 'SPECIAL',
-        period: 'SPECIAL',
-        year: 2027,
-        startDate: date('2027-02-01'),
-        endDate: date('2027-02-10'),
-        submissionStartDate: date('2027-02-10'),
-        submissionEndDate: date('2027-02-12'),
-        reviewStartDate: date('2027-02-13'),
-        reviewEndDate: date('2027-02-20'),
-      },
+  it('creates a draft cycle with the default region and emits a domain event', async () => {
+    const { region, actor, template } = await seedContext();
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id),
       actor.id,
     );
 
-    expect(quarterlyCycle.status).toBe('DRAFT');
-    expect(annualCycle.period).toBe('ANNUAL');
-    expect(specialCycle.frequency).toBe('SPECIAL');
+    expect(created.status).toBe('DRAFT');
+    expect(created.regionId).toBe(region.id);
+    expect(created.assessmentTemplateId).toBe(template.id);
+    expect(created.targetRoles).toEqual([RoleNames.PM]);
+    expect(BackgroundJobService.recordedEvents()[0]?.event).toBe(
+      JobEvents.ASSESSMENT_CYCLE_CREATED,
+    );
+    expect(
+      BackgroundJobService.recordedEvents().some((event) => event.event === JobEvents.SEND_EMAIL),
+    ).toBe(false);
   });
 
-  it('rejects invalid annual and quarterly date/period combinations', async () => {
-    const { region, actor } = await seedActor();
+  it('emails targeted users when a cycle is published', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const pm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'pm-assigned',
+      firstName: 'Pat',
+    });
+    await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'ba-not-assigned',
+      firstName: 'Bea',
+    });
 
-    await expect(
-      AssessmentCycleService.createAssessmentCycle(
-        quarterly(region.id, { frequency: 'ANNUAL', period: 'ANNUAL' }),
-        actor.id,
-      ),
-    ).rejects.toMatchObject({ statusCode: 422 });
+    const draft = await AssessmentCycleService.createAssessmentCycle(cycle(template.id), actor.id);
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
 
-    await expect(
-      AssessmentCycleService.createAssessmentCycle(
-        quarterly(region.id, {
-          period: 'Q2',
-          startDate: date('2026-01-01'),
-          endDate: date('2026-03-31'),
-        }),
-        actor.id,
-      ),
-    ).rejects.toMatchObject({ statusCode: 422 });
-  });
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
 
-  it.each([
-    ['startDate before endDate', { startDate: date('2026-04-01') }],
-    ['submissionStartDate on or after endDate', { submissionStartDate: date('2026-03-30') }],
-    ['submissionStartDate before submissionEndDate', { submissionEndDate: date('2026-03-31') }],
-    ['reviewStartDate after submissionEndDate', { reviewStartDate: date('2026-04-10') }],
-    ['reviewStartDate before reviewEndDate', { reviewEndDate: date('2026-04-11') }],
-  ])('rejects invalid ordering: %s', async (_caseName, overrides) => {
-    const { region, actor } = await seedActor();
-    await expect(
-      AssessmentCycleService.createAssessmentCycle(quarterly(region.id, overrides), actor.id),
-    ).rejects.toMatchObject({ statusCode: 422 });
-  });
-
-  it('rejects duplicate cycles for the same region, year, frequency, and period', async () => {
-    const { region, actor } = await seedActor();
-    await AssessmentCycleService.createAssessmentCycle(quarterly(region.id), actor.id);
-
-    await expect(
-      AssessmentCycleService.createAssessmentCycle(quarterly(region.id), actor.id),
-    ).rejects.toMatchObject({
-      statusCode: 409,
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({
+      type: 'assessment_assigned',
+      to: pm.email,
+      firstName: 'Pat',
+      cycleName: 'Q1 2026 Cycle',
     });
   });
 
-  it('enforces status updates and transitions', async () => {
-    const { region, actor } = await seedActor();
-    const draft = await AssessmentCycleService.createAssessmentCycle(quarterly(region.id), actor.id);
+  it('rejects invalid dates, inactive templates, and non-assessable target roles', async () => {
+    const { actor, template } = await seedContext();
+    const inactive = await prisma.assessmentTemplate.create({
+      data: {
+        name: 'Inactive Template',
+        isActive: false,
+        sections: {
+          create: {
+            title: 'Inactive Section',
+            order: 1,
+            questions: {
+              create: {
+                questionText: 'Inactive question',
+                questionType: 'TEXT',
+                order: 1,
+              },
+            },
+          },
+        },
+      },
+    });
 
-    const updatedDraft = await AssessmentCycleService.updateAssessmentCycle(
-      draft.id,
-      { name: 'Updated Q1 Cycle' },
+    await expect(
+      AssessmentCycleService.createAssessmentCycle(
+        cycle(template.id, { startDate: daysFromNow(30), endDate: daysFromNow(20) }),
+        actor.id,
+      ),
+    ).rejects.toThrow('Start date must be before end date.');
+
+    await expect(
+      AssessmentCycleService.createAssessmentCycle(cycle(inactive.id), actor.id),
+    ).rejects.toThrow('Assessment template not found or inactive.');
+
+    await expect(
+      AssessmentCycleService.createAssessmentCycle(
+        { ...cycle(template.id), targetRoles: [RoleNames.ADMIN] as never },
+        actor.id,
+      ),
+    ).rejects.toThrow('Target roles must contain only valid assessment-taking roles.');
+  });
+
+  it('publishes draft cycles to scheduled or active based on dates', async () => {
+    const { actor, template } = await seedContext();
+    const future = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        startDate: new Date(Date.now() + 86_400_000),
+        endDate: new Date(Date.now() + 172_800_000),
+      }),
       actor.id,
     );
-    expect(updatedDraft.name).toBe('Updated Q1 Cycle');
+    const current = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Current Cycle',
+        targetRoles: [RoleNames.LCI],
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      }),
+      actor.id,
+    );
 
-    const active = await AssessmentCycleService.activateAssessmentCycle(draft.id, actor.id);
-    expect(active.status).toBe('ACTIVE');
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(future.id, actor.id),
+    ).resolves.toHaveProperty('status', 'SCHEDULED');
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(current.id, actor.id),
+    ).resolves.toHaveProperty('status', 'ACTIVE');
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(current.id, actor.id),
+    ).rejects.toThrow('Only draft cycles can be published.');
+  });
+
+  it('allows overlapping drafts but rejects publishing overlap for the same template region and target role', async () => {
+    const { actor, template } = await seedContext();
+    const first = await AssessmentCycleService.createAssessmentCycle(cycle(template.id), actor.id);
+    await AssessmentCycleService.publishAssessmentCycle(first.id, actor.id);
+
+    const overlap = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Overlap',
+        startDate: daysFromNow(15),
+        endDate: daysFromNow(25),
+      }),
+      actor.id,
+    );
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(overlap.id, actor.id),
+    ).rejects.toThrow(
+      'An overlapping assessment cycle already exists for one or more target roles.',
+    );
+  });
+
+  it('restricts active updates and completes only under-review cycles', async () => {
+    const { actor, template } = await seedContext();
+    const active = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      }),
+      actor.id,
+    );
+    const published = await AssessmentCycleService.publishAssessmentCycle(active.id, actor.id);
 
     await expect(
       AssessmentCycleService.updateAssessmentCycle(
-        active.id,
-        { startDate: date('2026-01-02') },
+        published.id,
+        { targetRoles: [RoleNames.LCI] },
         actor.id,
       ),
-    ).rejects.toMatchObject({ statusCode: 422 });
-
-    const inReview = await AssessmentCycleService.startAssessmentCycleReview(active.id, actor.id);
-    expect(inReview.status).toBe('IN_REVIEW');
-
-    const closed = await AssessmentCycleService.closeAssessmentCycle(inReview.id, actor.id);
-    expect(closed.status).toBe('CLOSED');
+    ).rejects.toThrow('ACTIVE cycles cannot update targetRoles');
 
     await expect(
-      AssessmentCycleService.updateAssessmentCycle(closed.id, { name: 'Nope' }, actor.id),
-    ).rejects.toMatchObject({ statusCode: 422 });
-  });
+      AssessmentCycleService.completeAssessmentCycle(published.id, actor.id),
+    ).rejects.toThrow('Only under-review cycles can be completed.');
 
-  it('rejects starting review before submissionEndDate has passed', async () => {
-    const { region, actor } = await seedActor();
-    const draft = await AssessmentCycleService.createAssessmentCycle(
-      quarterly(region.id, {
-        name: 'Future Special',
-        frequency: 'SPECIAL',
-        period: 'SPECIAL',
-        year: 2099,
-        startDate: date('2099-01-01'),
-        endDate: date('2099-01-31'),
-        submissionStartDate: date('2099-01-31'),
-        submissionEndDate: date('2099-02-10'),
-        reviewStartDate: date('2099-02-11'),
-        reviewEndDate: date('2099-02-20'),
-      }),
-      actor.id,
-    );
-    const active = await AssessmentCycleService.activateAssessmentCycle(draft.id, actor.id);
-
-    await expect(
-      AssessmentCycleService.startAssessmentCycleReview(active.id, actor.id),
-    ).rejects.toMatchObject({ statusCode: 422 });
-  });
-
-  it('rejects overlapping active cycles and supports cancellation/deletion rules', async () => {
-    const { region, actor } = await seedActor();
-    const first = await AssessmentCycleService.createAssessmentCycle(quarterly(region.id), actor.id);
-    await AssessmentCycleService.activateAssessmentCycle(first.id, actor.id);
-
-    const second = await prisma.assessmentCycle.create({
-      data: {
-        ...quarterly(region.id, { period: 'SPECIAL', frequency: 'SPECIAL' }),
-        createdById: actor.id,
-      },
+    await prisma.assessmentCycle.update({
+      where: { id: published.id },
+      data: { status: 'UNDER_REVIEW' },
     });
     await expect(
-      AssessmentCycleService.activateAssessmentCycle(second.id, actor.id),
-    ).rejects.toMatchObject({ statusCode: 409 });
+      AssessmentCycleService.completeAssessmentCycle(published.id, actor.id),
+    ).resolves.toHaveProperty('status', 'COMPLETED');
+  });
 
-    const cancellable = await AssessmentCycleService.createAssessmentCycle(
-      quarterly(region.id, {
-        name: 'Q2 Cycle',
-        period: 'Q2',
-        startDate: date('2026-04-01'),
-        endDate: date('2026-06-30'),
-        submissionStartDate: date('2026-06-30'),
-        submissionEndDate: date('2026-07-10'),
-        reviewStartDate: date('2026-07-11'),
-        reviewEndDate: date('2026-07-20'),
+  it('automatically completes under-review cycles after the review period ends', async () => {
+    const { actor, template } = await seedContext();
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        startDate: daysFromNow(-5),
+        endDate: daysFromNow(-1),
       }),
       actor.id,
     );
-    expect(
-      (await AssessmentCycleService.cancelAssessmentCycle(cancellable.id, actor.id)).status,
-    ).toBe('CANCELLED');
-    expect(
-      (await AssessmentCycleService.deleteAssessmentCycle(cancellable.id, actor.id)).deletedAt,
-    ).toBeInstanceOf(Date);
+    await prisma.assessmentCycle.update({
+      where: { id: created.id },
+      data: { status: 'UNDER_REVIEW' },
+    });
+
+    await AssessmentCycleService.getAssessmentCycles({});
+
+    await expect(
+      prisma.assessmentCycle.findUnique({ where: { id: created.id } }),
+    ).resolves.toMatchObject({
+      status: 'COMPLETED',
+    });
+  });
+
+  it('sends reminders only to active targeted users who have not started an attempt', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const pendingPm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'pending-pm',
+      firstName: 'Pending',
+    });
+    const startedPm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'started-pm',
+      firstName: 'Started',
+    });
+    await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'pending-ba',
+      firstName: 'Ignored',
+    });
+    const active = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(2),
+      }),
+      actor.id,
+    );
+    const published = await AssessmentCycleService.publishAssessmentCycle(active.id, actor.id);
+    await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: published.id,
+        userId: startedPm.id,
+      },
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(AssessmentCycleService.sendPendingAssessmentReminders()).resolves.toEqual({
+      cycles: 1,
+      sent: 1,
+    });
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({
+      type: 'assessment_reminder',
+      to: pendingPm.email,
+      firstName: 'Pending',
+      cycleName: 'Q1 2026 Cycle',
+    });
+  });
+
+  it('cancels draft scheduled or active cycles and rejects normal updates after cancellation', async () => {
+    const { actor, template } = await seedContext();
+    const draft = await AssessmentCycleService.createAssessmentCycle(cycle(template.id), actor.id);
+
+    const cancelled = await AssessmentCycleService.cancelAssessmentCycle(
+      draft.id,
+      { cancellationReason: 'No longer needed' },
+      actor.id,
+    );
+
+    expect(cancelled.status).toBe('CANCELLED');
+    expect(cancelled.cancellationReason).toBe('No longer needed');
+    await expect(
+      AssessmentCycleService.updateAssessmentCycle(cancelled.id, { name: 'Nope' }, actor.id),
+    ).rejects.toThrow('Cancelled cycles cannot be updated.');
   });
 });

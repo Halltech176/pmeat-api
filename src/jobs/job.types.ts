@@ -14,9 +14,8 @@ export const JobEvents = {
   USER_DELETED: 'USER_DELETED',
   ASSESSMENT_CYCLE_CREATED: 'ASSESSMENT_CYCLE_CREATED',
   ASSESSMENT_CYCLE_UPDATED: 'ASSESSMENT_CYCLE_UPDATED',
-  ASSESSMENT_CYCLE_ACTIVATED: 'ASSESSMENT_CYCLE_ACTIVATED',
-  ASSESSMENT_CYCLE_REVIEW_STARTED: 'ASSESSMENT_CYCLE_REVIEW_STARTED',
-  ASSESSMENT_CYCLE_CLOSED: 'ASSESSMENT_CYCLE_CLOSED',
+  ASSESSMENT_CYCLE_PUBLISHED: 'ASSESSMENT_CYCLE_PUBLISHED',
+  ASSESSMENT_CYCLE_COMPLETED: 'ASSESSMENT_CYCLE_COMPLETED',
   ASSESSMENT_CYCLE_CANCELLED: 'ASSESSMENT_CYCLE_CANCELLED',
   ASSESSMENT_CYCLE_DELETED: 'ASSESSMENT_CYCLE_DELETED',
   TOKEN_REFRESHED: 'TOKEN_REFRESHED',
@@ -49,12 +48,18 @@ export interface EmailJobData {
     | 'password_reset'
     | 'password_changed'
     | 'account_suspended'
-    | 'account_reactivated';
+    | 'account_reactivated'
+    | 'assessment_assigned'
+    | 'assessment_reminder';
   to: string;
   firstName: string;
   token?: string;
   resetUrl?: string;
   inviteUrl?: string;
+  assessmentUrl?: string;
+  cycleName?: string;
+  startDate?: string;
+  endDate?: string;
 }
 export interface AuditJobData {
   actorId?: string;

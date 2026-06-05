@@ -1,7 +1,11 @@
-import { ConflictError, NotFoundError } from '../../common/errors/http.errors';
+import { RoleName } from '../../common/constants/app.constants';
+import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
+import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
+import { RegionService } from '../regions/region.service';
 import {
+  CancelAssessmentCycleDto,
   CreateAssessmentCycleDto,
   IAssessmentCycle,
   UpdateAssessmentCycleDto,
@@ -9,25 +13,60 @@ import {
 import { AssessmentCyclePolicy } from './assessment-cycles.policy';
 import { AssessmentCycleRepository, isUniqueConstraintError } from './assessment-cycles.repository';
 
+type ActorScope = {
+  actorId: string;
+  actorRoles?: RoleName[];
+  regionId?: string | null;
+};
+
+type CycleEmailRecipient = {
+  id: string;
+  email: string;
+  firstName: string;
+};
+
 async function getExisting(id: string): Promise<IAssessmentCycle> {
+  await AssessmentCycleRepository.syncPublishedStatuses();
   const cycle = await AssessmentCycleRepository.findById(id);
-  if (!cycle) throw NotFoundError('Assessment cycle not found');
+  if (!cycle) throw NotFoundError('Assessment cycle not found.');
   return cycle;
+}
+
+async function requiredDefaultRegionId(): Promise<string> {
+  const region = await RegionService.getDefaultRegion();
+  if (!region) throw NotFoundError('Default region not found.');
+  return region.id;
+}
+
+async function assertTemplateActive(assessmentTemplateId: string): Promise<void> {
+  const template = await AssessmentCycleRepository.findTemplateById(assessmentTemplateId);
+  if (!template || !template.isActive) {
+    throw NotFoundError('Assessment template not found or inactive.');
+  }
+  if (
+    !template.sections?.length ||
+    template.sections.some((section) => section.questions.length === 0)
+  ) {
+    throw UnprocessableError(
+      'Assessment template must have at least one section and one question before use.',
+    );
+  }
 }
 
 async function assertNoOverlap(cycle: {
   id?: string;
   regionId: string;
+  assessmentTemplateId: string;
+  targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
 }): Promise<void> {
-  const overlap = await AssessmentCycleRepository.findOverlapping(
-    cycle.regionId,
-    cycle.startDate,
-    cycle.endDate,
-    cycle.id,
-  );
-  if (overlap) throw ConflictError('An ACTIVE or IN_REVIEW cycle overlaps this date range');
+  const overlap = await AssessmentCycleRepository.findOverlapping(cycle);
+  if (overlap) {
+    throw ConflictError(
+      'An overlapping assessment cycle already exists for one or more target roles.',
+    );
+  }
 }
 
 async function emitCycleEvent(
@@ -42,31 +81,95 @@ async function emitCycleEvent(
     entityId,
     oldValue,
     newValue,
+    metadata: { entityType: 'assessmentCycle' },
+  });
+}
+
+function assessmentUrl(cycleId: string): string {
+  return `${appConfig.frontendUrl}/assessments?cycleId=${encodeURIComponent(cycleId)}`;
+}
+
+function dateText(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+async function emitCycleEmail(
+  type: 'assessment_assigned' | 'assessment_reminder',
+  cycle: IAssessmentCycle,
+  recipient: CycleEmailRecipient,
+): Promise<void> {
+  await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+    userId: recipient.id,
+    email: recipient.email,
+    firstName: recipient.firstName,
     metadata: {
-      entityType: 'assessmentCycle',
+      email: {
+        type,
+        to: recipient.email,
+        firstName: recipient.firstName,
+        assessmentUrl: assessmentUrl(cycle.id),
+        cycleName: cycle.name,
+        startDate: dateText(cycle.startDate),
+        endDate: dateText(cycle.endDate),
+      },
     },
   });
 }
 
+async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
+  const users = await AssessmentCycleRepository.findTargetUsers(cycle);
+  for (const user of users) await emitCycleEmail('assessment_assigned', cycle, user);
+  return users.length;
+}
+
+async function validateReadyForScheduling(cycle: {
+  id?: string;
+  regionId: string;
+  assessmentTemplateId: string;
+  targetRoles: RoleName[];
+  startDate: Date;
+  endDate: Date;
+}) {
+  AssessmentCyclePolicy.validateCycle(cycle);
+  AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
+  await assertTemplateActive(cycle.assessmentTemplateId);
+  await assertNoOverlap(cycle);
+}
+
+async function validateDraft(cycle: {
+  assessmentTemplateId: string;
+  targetRoles: RoleName[];
+  startDate: Date;
+  endDate: Date;
+}) {
+  AssessmentCyclePolicy.validateCycle(cycle);
+  AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
+  await assertTemplateActive(cycle.assessmentTemplateId);
+}
+
 export const AssessmentCycleService = {
   async createAssessmentCycle(dto: CreateAssessmentCycleDto, actorId: string) {
-    AssessmentCyclePolicy.validateCycle(dto);
-    await assertNoOverlap(dto);
+    const regionId = await requiredDefaultRegionId();
+    await validateDraft(dto);
+
     try {
-      const cycle = await AssessmentCycleRepository.create({ ...dto, createdById: actorId });
+      const cycle = await AssessmentCycleRepository.create({
+        ...dto,
+        regionId,
+        createdById: actorId,
+      });
       await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CREATED, actorId, cycle.id, undefined, cycle);
       return cycle;
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        throw ConflictError(
-          'Assessment cycle already exists for this region, year, frequency, and period',
-        );
+        throw ConflictError('Assessment cycle already exists.');
       }
       throw error;
     }
   },
 
-  getAssessmentCycles(query: Record<string, unknown>) {
+  async getAssessmentCycles(query: Record<string, unknown>) {
+    await AssessmentCycleRepository.syncPublishedStatuses();
     return AssessmentCycleRepository.findAll(query);
   },
 
@@ -77,70 +180,105 @@ export const AssessmentCycleService = {
   async updateAssessmentCycle(id: string, dto: UpdateAssessmentCycleDto, actorId: string) {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertEditable(existing, dto);
-    AssessmentCyclePolicy.validateCycle(AssessmentCyclePolicy.mergeCycle(existing, dto));
+    const next = AssessmentCyclePolicy.mergeCycle(existing, dto);
+    AssessmentCyclePolicy.validateCycle(next);
+    if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
+    if (dto.assessmentTemplateId) await assertTemplateActive(dto.assessmentTemplateId);
+
+    if (
+      dto.startDate ||
+      dto.endDate ||
+      dto.assessmentTemplateId ||
+      dto.targetRoles ||
+      ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'].includes(existing.status)
+    ) {
+      if (existing.status !== 'DRAFT') {
+        await assertNoOverlap({
+          id: existing.id,
+          regionId: existing.regionId,
+          assessmentTemplateId: next.assessmentTemplateId,
+          targetRoles: next.targetRoles,
+          startDate: next.startDate,
+          endDate: next.endDate,
+        });
+      }
+    }
 
     try {
-      const updated = await AssessmentCycleRepository.update(id, dto);
-      if (!updated) throw NotFoundError('Assessment cycle not found');
+      const updated = await AssessmentCycleRepository.update(id, { ...dto, updatedById: actorId });
+      if (!updated) throw NotFoundError('Assessment cycle not found.');
       await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_UPDATED, actorId, id, existing, updated);
       return updated;
     } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        throw ConflictError(
-          'Assessment cycle already exists for this region, year, frequency, and period',
-        );
-      }
+      if (isUniqueConstraintError(error)) throw ConflictError('Assessment cycle already exists.');
       throw error;
     }
   },
 
+  async publishAssessmentCycle(id: string, actorId: string) {
+    const existing = await getExisting(id);
+    AssessmentCyclePolicy.assertPublishable(existing);
+    await validateReadyForScheduling(existing);
+
+    const status = AssessmentCyclePolicy.publishedStatus(existing);
+    const published = await AssessmentCycleRepository.publish(id, actorId, status);
+    if (!published) throw NotFoundError('Assessment cycle not found.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PUBLISHED, actorId, id, existing, published);
+    await notifyTargetUsers(published);
+    return published;
+  },
+
+  async cancelAssessmentCycle(id: string, dto: CancelAssessmentCycleDto, actorId: string) {
+    const existing = await getExisting(id);
+    AssessmentCyclePolicy.assertCancellable(existing);
+    const cancelled = await AssessmentCycleRepository.cancel(id, actorId, dto);
+    if (!cancelled) throw NotFoundError('Assessment cycle not found.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CANCELLED, actorId, id, existing, cancelled);
+    return cancelled;
+  },
+
+  async completeAssessmentCycle(id: string, actorId: string) {
+    const existing = await getExisting(id);
+    AssessmentCyclePolicy.assertCompletable(existing);
+    const completed = await AssessmentCycleRepository.complete(id, actorId);
+    if (!completed) throw NotFoundError('Assessment cycle not found.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_COMPLETED, actorId, id, existing, completed);
+    return completed;
+  },
+
   async deleteAssessmentCycle(id: string, actorId: string) {
     const existing = await getExisting(id);
-    AssessmentCyclePolicy.assertDeletable(existing);
+    if (existing.status !== 'DRAFT') {
+      throw UnprocessableError('Only draft cycles can be deleted.');
+    }
     const deleted = await AssessmentCycleRepository.softDelete(id);
-    if (!deleted) throw NotFoundError('Assessment cycle not found');
+    if (!deleted) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_DELETED, actorId, id, existing, deleted);
     return deleted;
   },
 
-  async activateAssessmentCycle(id: string, actorId: string) {
-    const cycle = await getExisting(id);
-    AssessmentCyclePolicy.assertCanActivate(cycle);
-    await assertNoOverlap(cycle);
-    const updated = await AssessmentCycleRepository.updateStatus(id, 'ACTIVE');
-    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_ACTIVATED, actorId, id, cycle, updated);
-    return updated;
+  async getActiveAssessmentCyclesForUser(scope: ActorScope) {
+    await AssessmentCycleRepository.syncPublishedStatuses();
+    if (!scope.regionId) return { data: [], meta: { total: 0 } };
+    const roles = scope.actorRoles ?? [];
+    const data = await AssessmentCycleRepository.findActiveForUser({
+      regionId: scope.regionId,
+      roles,
+    });
+    return { data, meta: { total: data.length } };
   },
 
-  async startAssessmentCycleReview(id: string, actorId: string) {
-    const cycle = await getExisting(id);
-    AssessmentCyclePolicy.assertCanStartReview(cycle);
-    const updated = await AssessmentCycleRepository.updateStatus(id, 'IN_REVIEW');
-    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_REVIEW_STARTED, actorId, id, cycle, updated);
-    return updated;
-  },
-
-  async closeAssessmentCycle(id: string, actorId: string) {
-    const cycle = await getExisting(id);
-    AssessmentCyclePolicy.assertCanClose(cycle);
-    const updated = await AssessmentCycleRepository.updateStatus(id, 'CLOSED');
-    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CLOSED, actorId, id, cycle, updated);
-    return updated;
-  },
-
-  async cancelAssessmentCycle(id: string, actorId: string) {
-    const cycle = await getExisting(id);
-    AssessmentCyclePolicy.assertCanCancel(cycle);
-    const updated = await AssessmentCycleRepository.updateStatus(id, 'CANCELLED');
-    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CANCELLED, actorId, id, cycle, updated);
-    return updated;
-  },
-
-  getCurrentActiveAssessmentCycle(regionId: string) {
-    return AssessmentCycleRepository.findCurrentActive(regionId);
-  },
-
-  getCurrentInReviewAssessmentCycle(regionId: string) {
-    return AssessmentCycleRepository.findCurrentInReview(regionId);
+  async sendPendingAssessmentReminders(now = new Date()) {
+    await AssessmentCycleRepository.syncPublishedStatuses(now);
+    const cycles = await AssessmentCycleRepository.findActiveCyclesForReminders(now);
+    let sent = 0;
+    for (const cycle of cycles) {
+      const users = await AssessmentCycleRepository.findUsersWithoutAttempt(cycle);
+      for (const user of users) {
+        await emitCycleEmail('assessment_reminder', cycle, user);
+        sent += 1;
+      }
+    }
+    return { cycles: cycles.length, sent };
   },
 };

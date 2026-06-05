@@ -48,7 +48,7 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
       return { audit: data as AuditJobData };
 
     case JobEvents.SEND_EMAIL:
-      return { email: data as EmailJobData };
+      return { email: (data.metadata?.email ?? data) as EmailJobData };
 
     case JobEvents.SEND_NOTIFICATION:
       return { notification: data.metadata ?? { data } };
@@ -245,14 +245,11 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
     case JobEvents.ASSESSMENT_CYCLE_UPDATED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_UPDATED);
 
-    case JobEvents.ASSESSMENT_CYCLE_ACTIVATED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_ACTIVATED);
+    case JobEvents.ASSESSMENT_CYCLE_PUBLISHED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_PUBLISHED);
 
-    case JobEvents.ASSESSMENT_CYCLE_REVIEW_STARTED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_REVIEW_STARTED);
-
-    case JobEvents.ASSESSMENT_CYCLE_CLOSED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CLOSED);
+    case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_COMPLETED);
 
     case JobEvents.ASSESSMENT_CYCLE_CANCELLED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CANCELLED);

@@ -23,6 +23,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
   password_changed: { subject: `${appConfig.name} password changed` },
   account_suspended: { subject: `${appConfig.name} account suspended` },
   account_reactivated: { subject: `${appConfig.name} account reactivated` },
+  assessment_assigned: { subject: `New assessment assigned in ${appConfig.name}` },
+  assessment_reminder: { subject: `${appConfig.name} assessment reminder` },
 };
 
 const templateCache = new Map<string, string>();
@@ -81,6 +83,10 @@ function contextFrom(data: EmailJobData): TemplateContext {
     dashboardUrl: appConfig.frontendUrl,
     inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token),
     resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token),
+    assessmentUrl: data.assessmentUrl ?? `${appConfig.frontendUrl}/assessments`,
+    cycleName: data.cycleName,
+    startDate: data.startDate,
+    endDate: data.endDate,
   };
 }
 

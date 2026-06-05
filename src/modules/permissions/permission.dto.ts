@@ -57,6 +57,41 @@ export const DefaultPermissions: PermissionDefinition[] = [
   { action: 'assessment.update', description: 'Update assessments', module: 'assessment' },
   { action: 'assessment.delete', description: 'Delete assessments', module: 'assessment' },
   {
+    action: 'assessmentTemplate.create',
+    description: 'Create assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
+    action: 'assessmentTemplate.read',
+    description: 'Read assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
+    action: 'assessmentTemplate.update',
+    description: 'Update assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
+    action: 'assessmentTemplate.delete',
+    description: 'Delete assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
+    action: 'assessmentTemplate.activate',
+    description: 'Activate assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
+    action: 'assessmentTemplate.deactivate',
+    description: 'Deactivate assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
+    action: 'assessmentTemplate.clone',
+    description: 'Clone assessment templates',
+    module: 'assessmentTemplate',
+  },
+  {
     action: 'assessmentCycle.create',
     description: 'Create assessment cycles',
     module: 'assessmentCycle',
@@ -87,8 +122,28 @@ export const DefaultPermissions: PermissionDefinition[] = [
     module: 'assessmentCycle',
   },
   {
-    action: 'assessmentCycle.close',
-    description: 'Close assessment cycles',
+    action: 'assessmentCycle.complete',
+    description: 'Complete assessment cycles',
     module: 'assessmentCycle',
+  },
+  {
+    action: 'assessmentAttempt.create',
+    description: 'Start assessment attempts',
+    module: 'assessmentAttempt',
+  },
+  {
+    action: 'assessmentAttempt.read',
+    description: 'Read assessment attempts',
+    module: 'assessmentAttempt',
+  },
+  {
+    action: 'assessmentAttempt.update',
+    description: 'Update assessment attempt responses',
+    module: 'assessmentAttempt',
+  },
+  {
+    action: 'assessmentAttempt.submit',
+    description: 'Submit assessment attempts',
+    module: 'assessmentAttempt',
   },
 ];

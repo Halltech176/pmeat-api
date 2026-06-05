@@ -4,6 +4,7 @@ import { RoleNames } from '../../common/constants/app.constants';
 import { prisma } from '../../database/prisma';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
+import { PermissionRepository } from '../permissions/permission.repository';
 import { RoleRepository } from '../roles/role.repository';
 import { UserRepository } from './user.repository';
 import { createTestUser, getAuthToken } from '../../../tests/helpers/auth.helper';
@@ -57,7 +58,11 @@ describe('User routes supervisor assignment', () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
     const supervisorRole = await RoleRepository.findByName(RoleNames.SUPERVISOR);
-    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const usersRead = await PermissionRepository.findByAction('users.read');
+    const pmRole = await RoleRepository.create({
+      name: RoleNames.PM,
+      permissions: usersRead ? [usersRead.id] : [],
+    });
     const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
     const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
     const otherSupervisor = await UserRepository.create({

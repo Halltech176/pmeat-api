@@ -1,0 +1,338 @@
+import { RoleNames } from '../../../common/constants/app.constants';
+import { prisma } from '../../../database/prisma';
+import { AssessmentTemplateService } from '../assessment-template.service';
+import { CreateAssessmentTemplateDto } from '../assessment-template.dto';
+
+let sequence = 0;
+
+function payload(overrides: Partial<CreateAssessmentTemplateDto> = {}) {
+  return {
+    name: `PM Assessment Template ${Date.now()}-${sequence}`,
+    description: 'Template for PM assessments',
+    sections: [
+      {
+        title: 'Delivery',
+        description: 'Delivery performance',
+        order: 1,
+        questions: [
+          {
+            questionText: 'How well did the user deliver?',
+            description: 'Scored delivery question',
+            helpText: 'Use the full reporting period.',
+            questionType: 'RATING',
+            isRequired: true,
+            requiresNarrative: true,
+            order: 1,
+            minScore: 1,
+            maxScore: 5,
+            options: [],
+          },
+          {
+            questionText: 'Add delivery comments',
+            questionType: 'TEXT',
+            isRequired: false,
+            requiresNarrative: true,
+            order: 2,
+            options: [],
+          },
+        ],
+      },
+    ],
+    ...overrides,
+  } satisfies CreateAssessmentTemplateDto;
+}
+
+async function actor() {
+  sequence += 1;
+  return prisma.user.create({
+    data: {
+      firstName: 'Template',
+      lastName: 'Admin',
+      email: `template-admin-${Date.now()}-${sequence}@test.com`,
+      status: 'active',
+    },
+  });
+}
+
+async function cycleContext(templateId: string, status: 'DRAFT' | 'SCHEDULED' | 'ACTIVE' = 'DRAFT') {
+  sequence += 1;
+  const suffix = `${Date.now()}-${sequence}`;
+  const region = await prisma.region.create({
+    data: { name: `Template Region ${suffix}`, code: `TR${suffix}`, isDefault: true },
+  });
+  const createdBy = await actor();
+  return prisma.assessmentCycle.create({
+    data: {
+      name: `Template Cycle ${suffix}`,
+      frequency: 'QUARTERLY',
+      startDate: new Date(Date.now() + 86_400_000),
+      endDate: new Date(Date.now() + 172_800_000),
+      assessmentTemplateId: templateId,
+      targetRoles: [RoleNames.PM],
+      status,
+      regionId: region.id,
+      createdById: createdBy.id,
+    },
+  });
+}
+
+describe('AssessmentTemplateService', () => {
+  it('creates a template with nested sections and questions', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+
+    expect(created.createdById).toBe(admin.id);
+    expect(created.sections).toHaveLength(1);
+    expect(created.sections[0].questions).toHaveLength(2);
+    expect(created.sections[0].questions[0].questionType).toBe('RATING');
+    expect(created.isActive).toBe(true);
+  });
+
+  it('creates empty templates as inactive until structure is added and activated', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(
+      { name: 'Empty Draft Template', description: 'Draft template', sections: [] },
+      admin.id,
+    );
+
+    expect(created.isActive).toBe(false);
+    await expect(AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id)).rejects.toThrow(
+      'Assessment template must have at least one section and one question before activation.',
+    );
+
+    const structured = await AssessmentTemplateService.updateAssessmentTemplate(
+      created.id,
+      { sections: payload().sections },
+      admin.id,
+    );
+    expect(structured.isActive).toBe(true);
+  });
+
+  it('rejects duplicate template names', async () => {
+    const admin = await actor();
+    const dto = payload({ name: 'Unique Template Name' });
+    await AssessmentTemplateService.createAssessmentTemplate(dto, admin.id);
+
+    await expect(
+      AssessmentTemplateService.createAssessmentTemplate({ ...dto }, admin.id),
+    ).rejects.toThrow('Assessment template name already exists.');
+  });
+
+  it('updates metadata and structure before the template is used', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+
+    const updated = await AssessmentTemplateService.updateAssessmentTemplate(
+      created.id,
+      {
+        name: 'Updated Template',
+        sections: [
+          {
+            title: 'Quality',
+            order: 1,
+            questions: [
+              {
+                questionText: 'Was the work complete?',
+                questionType: 'SINGLE_CHOICE',
+                isRequired: true,
+                requiresNarrative: true,
+                order: 1,
+                options: [
+                  { label: 'Yes', value: 'yes', score: 1, order: 1 },
+                  { label: 'No', value: 'no', score: 0, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      admin.id,
+    );
+
+    expect(updated.name).toBe('Updated Template');
+    expect(updated.sections[0].title).toBe('Quality');
+    expect(updated.sections[0].questions[0].questionType).toBe('SINGLE_CHOICE');
+  });
+
+  it('allows reusing the same template across multiple cycles', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    await cycleContext(created.id, 'DRAFT');
+    await cycleContext(created.id, 'DRAFT');
+
+    const count = await prisma.assessmentCycle.count({
+      where: { assessmentTemplateId: created.id, deletedAt: null },
+    });
+    expect(count).toBe(2);
+  });
+
+  it('allows metadata updates but blocks structural changes once referenced by a cycle', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    await cycleContext(created.id);
+
+    const metadataUpdated = await AssessmentTemplateService.updateAssessmentTemplate(
+      created.id,
+      {
+        name: 'Locked Template Renamed',
+        description: 'Locked template description',
+        sections: [
+          {
+            id: created.sections[0].id,
+            title: 'Delivery Metadata Only',
+            description: 'Updated section description',
+            order: created.sections[0].order,
+            questions: created.sections[0].questions.map((question) => ({
+              id: question.id,
+              questionText: question.questionText,
+              description: 'Updated question description',
+              helpText: 'Updated help text',
+              questionType: question.questionType,
+              isRequired: question.isRequired,
+              requiresNarrative: question.requiresNarrative,
+              order: question.order,
+              minScore: question.minScore ?? undefined,
+              maxScore: question.maxScore ?? undefined,
+              options: question.options,
+            })),
+          },
+        ],
+      },
+      admin.id,
+    );
+
+    expect(metadataUpdated.name).toBe('Locked Template Renamed');
+    expect(metadataUpdated.sections[0].title).toBe('Delivery Metadata Only');
+    expect(metadataUpdated.sections[0].questions[0].description).toBe('Updated question description');
+    expect(metadataUpdated.sections[0].questions[0].helpText).toBe('Updated help text');
+
+    await expect(
+      AssessmentTemplateService.updateAssessmentTemplate(
+        created.id,
+        {
+          sections: [
+            {
+              title: 'Locked',
+              order: 1,
+              questions: [
+                {
+                  questionText: 'This should not be saved',
+                  questionType: 'TEXT',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 1,
+                  options: [],
+                },
+              ],
+            },
+          ],
+        },
+        admin.id,
+      ),
+    ).rejects.toThrow(
+      'This template is already used by one or more assessment cycles. Create a clone to make structural changes.',
+    );
+
+    await expect(AssessmentTemplateService.deleteAssessmentTemplate(created.id, admin.id)).rejects.toThrow(
+      'Assessment template cannot be deleted',
+    );
+
+    await expect(
+      AssessmentTemplateService.updateAssessmentTemplate(created.id, { description: 'Still editable' }, admin.id),
+    ).resolves.toHaveProperty('description', 'Still editable');
+  });
+
+  it('blocks deactivation for active or scheduled cycles', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    await cycleContext(created.id, 'SCHEDULED');
+
+    await expect(AssessmentTemplateService.deactivateAssessmentTemplate(created.id, admin.id)).rejects.toThrow(
+      'Assessment template cannot be deactivated',
+    );
+  });
+
+  it('soft deletes unused templates', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    await AssessmentTemplateService.deleteAssessmentTemplate(created.id, admin.id);
+
+    await expect(AssessmentTemplateService.getAssessmentTemplateById(created.id)).rejects.toThrow(
+      'Assessment template not found.',
+    );
+  });
+
+  it('clones templates with new record IDs and no inherited cycle relationships', async () => {
+    const admin = await actor();
+    const original = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    await cycleContext(original.id);
+
+    const clone = await AssessmentTemplateService.cloneAssessmentTemplate(original.id, admin.id);
+
+    expect(clone.id).not.toBe(original.id);
+    expect(clone.name).toBe(`${original.name} (Copy)`);
+    expect(clone.sections).toHaveLength(original.sections.length);
+    expect(clone.sections[0].id).not.toBe(original.sections[0].id);
+    expect(clone.sections[0].order).toBe(original.sections[0].order);
+    expect(clone.sections[0].questions[0].id).not.toBe(original.sections[0].questions[0].id);
+    expect(clone.sections[0].questions[0].questionType).toBe(
+      original.sections[0].questions[0].questionType,
+    );
+    expect(clone.sections[0].questions[0].isRequired).toBe(
+      original.sections[0].questions[0].isRequired,
+    );
+    expect(clone.sections[0].questions[0].minScore).toBe(original.sections[0].questions[0].minScore);
+    expect(clone.isActive).toBe(false);
+
+    await expect(
+      prisma.assessmentCycle.count({ where: { assessmentTemplateId: clone.id } }),
+    ).resolves.toBe(0);
+
+    const modifiedClone = await AssessmentTemplateService.updateAssessmentTemplate(
+      clone.id,
+      {
+        sections: [
+          {
+            title: 'Clone Delivery',
+            order: 1,
+            questions: [
+              ...clone.sections[0].questions.map((question) => ({
+                questionText: question.questionText,
+                description: question.description,
+                helpText: question.helpText,
+                questionType: question.questionType,
+                isRequired: question.isRequired,
+                requiresNarrative: question.requiresNarrative,
+                order: question.order,
+                minScore: question.minScore ?? undefined,
+                maxScore: question.maxScore ?? undefined,
+                options: question.options.map((option) => ({
+                  label: option.label,
+                  value: option.value,
+                  score: option.score,
+                  order: option.order,
+                })),
+              })),
+              {
+                questionText: 'New clone-only question',
+                questionType: 'SINGLE_CHOICE',
+                isRequired: true,
+                requiresNarrative: true,
+                order: 3,
+                options: [
+                  { label: 'Yes', value: 'yes', score: 1, order: 1 },
+                  { label: 'No', value: 'no', score: 0, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      admin.id,
+    );
+    const unchangedOriginal = await AssessmentTemplateService.getAssessmentTemplateById(original.id);
+
+    expect(modifiedClone.sections[0].questions).toHaveLength(3);
+    expect(unchangedOriginal.sections[0].questions).toHaveLength(2);
+  });
+});

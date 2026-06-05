@@ -20,23 +20,29 @@ enum RoleName {
 
 enum CycleFrequency {
   QUARTERLY
+  HALF_YEARLY
   ANNUAL
-  SPECIAL
-}
-
-enum CyclePeriod {
-  Q1
-  Q2
-  Q3
-  Q4
-  ANNUAL
-  SPECIAL
+  AD_HOC
 }
 
 enum CycleStatus {
   DRAFT
+  SCHEDULED
   ACTIVE
-  IN_REVIEW
-  CLOSED
+  UNDER_REVIEW
+  COMPLETED
   CANCELLED
+}
+
+enum AssessmentQuestionType {
+  RATING
+  TEXT
+  BOOLEAN
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+}
+
+enum AssessmentAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
 }

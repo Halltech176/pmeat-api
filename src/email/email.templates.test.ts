@@ -7,6 +7,10 @@ describe('Email templates', () => {
     to: 'user@test.com',
     firstName: 'Ada',
     token: 'raw-token',
+    assessmentUrl: `${appConfig.frontendUrl}/assessments?cycleId=cycle-1`,
+    cycleName: 'Q1 2026 Cycle',
+    startDate: '2026-01-01',
+    endDate: '2026-01-31',
   };
 
   it.each<EmailJobData['type']>([
@@ -16,6 +20,8 @@ describe('Email templates', () => {
     'password_changed',
     'account_suspended',
     'account_reactivated',
+    'assessment_assigned',
+    'assessment_reminder',
   ])('renders %s email consistently', (type) => {
     const rendered = renderEmailTemplate({ ...base, type });
 
@@ -35,5 +41,15 @@ describe('Email templates', () => {
     expect(reset.html).toContain(`${appConfig.frontendUrl}/reset-password?token=raw-token`);
     expect(welcome.html).toContain(`href="${appConfig.frontendUrl}"`);
     expect(reactivated.html).toContain(`href="${appConfig.frontendUrl}"`);
+  });
+
+  it('renders assessment links and cycle details', () => {
+    const assigned = renderEmailTemplate({ ...base, type: 'assessment_assigned' });
+    const reminder = renderEmailTemplate({ ...base, type: 'assessment_reminder' });
+
+    expect(assigned.html).toContain(base.assessmentUrl);
+    expect(assigned.html).toContain('Q1 2026 Cycle');
+    expect(reminder.html).toContain(base.assessmentUrl);
+    expect(reminder.html).toContain('2026-01-31');
   });
 });

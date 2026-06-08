@@ -7,6 +7,12 @@ import { createTestUser, getAuthToken } from '../../../../tests/helpers/auth.hel
 const app = createApp();
 let sequence = 0;
 
+function choiceQuestionOptions(payload: Record<string, any>) {
+  return payload.assessmentCycle.assessmentTemplate.sections[0].questions.find(
+    (question: Record<string, any>) => question.questionType === 'SINGLE_CHOICE',
+  ).options as Array<Record<string, unknown>>;
+}
+
 async function context() {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}`;
@@ -100,6 +106,9 @@ describe('AssessmentAttempt routes', () => {
       .expect(201);
     const attemptId = started.body.data.id;
     expect(started.body.data.status).toBe('IN_PROGRESS');
+    expect(choiceQuestionOptions(started.body.data).every((option) => !('score' in option))).toBe(
+      true,
+    );
 
     await request(app)
       .post('/api/v1/assessment-attempts/start')
@@ -144,7 +153,7 @@ describe('AssessmentAttempt routes', () => {
       .expect(422)
       .expect((res) => expect(res.body.error.message).toBe('Required questions are missing.'));
 
-    await request(app)
+    const saved = await request(app)
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
@@ -157,6 +166,15 @@ describe('AssessmentAttempt routes', () => {
         ],
       })
       .expect(200);
+    const savedChoiceResponse = saved.body.data.responses.find(
+      (response: Record<string, any>) => response.selectedOptionValue === 'B',
+    );
+    expect(savedChoiceResponse).toBeTruthy();
+    expect(
+      savedChoiceResponse.question.options.every(
+        (option: Record<string, unknown>) => !('score' in option),
+      ),
+    ).toBe(true);
 
     await request(app)
       .post(`/api/v1/assessment-attempts/${attemptId}/submit`)

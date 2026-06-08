@@ -54,6 +54,12 @@ export const AuthController = {
       ),
     }),
   ),
+  acceptInviteWithSocial: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Your invitation has been accepted. Welcome to PMEAT.',
+      data: await AuthService.acceptInviteWithSocial(req.body, ip(req), ua(req)),
+    }),
+  ),
   me: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Your profile was retrieved successfully.',

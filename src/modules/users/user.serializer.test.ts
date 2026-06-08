@@ -9,6 +9,11 @@ describe('serializeUser', () => {
       inviteToken: 'hashed-invite-token',
       inviteTokenExpiresAt: new Date(),
       resetPasswordToken: 'hashed-reset-token',
+      failedLoginAttempts: 2,
+      lockedUntil: new Date(),
+      lastFailedLoginAt: new Date(),
+      socialAuthProvider: 'GOOGLE',
+      deletedAt: null,
       regionId: 'region-id',
       region: {
         id: 'region-id',
@@ -45,6 +50,11 @@ describe('serializeUser', () => {
     expect(serialized).not.toHaveProperty('inviteToken');
     expect(serialized).not.toHaveProperty('inviteTokenExpiresAt');
     expect(serialized).not.toHaveProperty('resetPasswordToken');
+    expect(serialized).not.toHaveProperty('failedLoginAttempts');
+    expect(serialized).not.toHaveProperty('lockedUntil');
+    expect(serialized).not.toHaveProperty('lastFailedLoginAt');
+    expect(serialized).not.toHaveProperty('socialAuthProvider');
+    expect(serialized).not.toHaveProperty('deletedAt');
     expect(serialized).not.toHaveProperty('regionId');
     expect(serialized).not.toHaveProperty('region');
     expect(serialized).not.toHaveProperty('supervisorId');

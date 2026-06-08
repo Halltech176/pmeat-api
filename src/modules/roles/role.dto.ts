@@ -67,6 +67,13 @@ export const DefaultRoles: RoleDefinition[] = [
       'assessmentCycle.publish',
       'assessmentCycle.cancel',
       'assessmentCycle.complete',
+      'assessmentAttempt.create',
+      'assessmentAttempt.read',
+      'assessmentAttempt.update',
+      'assessmentAttempt.submit',
+      'assessmentAttempt.review',
+      'assessmentAttempt.aggregate',
+      'assessmentAttempt.progress',
     ],
   },
   {
@@ -80,6 +87,10 @@ export const DefaultRoles: RoleDefinition[] = [
       'audit.read',
       'assessment.read',
       'assessment.update',
+      'assessmentAttempt.read',
+      'assessmentAttempt.review',
+      'assessmentAttempt.aggregate',
+      'assessmentAttempt.progress',
     ],
   },
   {
@@ -90,11 +101,25 @@ export const DefaultRoles: RoleDefinition[] = [
   {
     name: RoleNames.BA,
     description: 'Business associate',
-    permissions: ['users.read', 'assessment.read'],
+    permissions: [
+      'users.read',
+      'assessment.read',
+      'assessmentAttempt.create',
+      'assessmentAttempt.read',
+      'assessmentAttempt.update',
+      'assessmentAttempt.submit',
+    ],
   },
   {
     name: RoleNames.LCI,
     description: 'Local Community Institution',
-    permissions: ['users.read'],
+    permissions: [
+      'users.read',
+      'assessment.read',
+      'assessmentAttempt.create',
+      'assessmentAttempt.read',
+      'assessmentAttempt.update',
+      'assessmentAttempt.submit',
+    ],
   },
 ];

@@ -18,6 +18,8 @@ export const createUserSchema = z.object({
   password: passwordSchema.optional(),
   phoneNumber: phoneSchema.optional(),
   roles: z.array(uuidSchema).optional(),
+  regionId: uuidSchema.optional(),
+  supervisorId: uuidSchema.optional(),
   status: z.enum(['active', 'invited', 'suspended', 'deleted']).optional(),
 });
 
@@ -36,6 +38,9 @@ const onboardUserBaseSchema = createUserSchema.omit({
 
 export const onboardUserSchema = onboardUserBaseSchema.extend({
   roleIds: z.array(uuidSchema).min(1),
+  regionId: uuidSchema.optional(),
+  supervisorId: uuidSchema.optional(),
+  pmId: uuidSchema.optional(),
   frontendUrl: urlSchema.optional(),
 });
 

@@ -73,8 +73,12 @@ export const UserController = {
   onboard: asyncWrapper(async (req: Request, res: Response) => {
     const user = await UserService.onboardUser(
       req.body,
-      req.currentUser?.id.toString() ?? '',
-      req.currentUserRole ?? RoleNames.ADMIN,
+      {
+        actorId: req.currentUser?.id.toString() ?? '',
+        actorRole: req.currentUserRole ?? RoleNames.ADMIN,
+        actorRoles: req.currentUserRoleNames,
+        actorRegionId: req.currentUser?.regionId,
+      },
     );
 
     return ApiResponse.created(res, {
@@ -85,8 +89,12 @@ export const UserController = {
   bulkOnboard: asyncWrapper(async (req: Request, res: Response) => {
     const users = await UserService.bulkOnboardUsers(
       req.body,
-      req.currentUser?.id.toString() ?? '',
-      req.currentUserRole ?? RoleNames.ADMIN,
+      {
+        actorId: req.currentUser?.id.toString() ?? '',
+        actorRole: req.currentUserRole ?? RoleNames.ADMIN,
+        actorRoles: req.currentUserRoleNames,
+        actorRegionId: req.currentUser?.regionId,
+      },
     );
 
     return ApiResponse.created(res, {

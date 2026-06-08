@@ -12,7 +12,6 @@ interface EmailPayload {
 }
 
 let smtpTransporter: Transporter | undefined;
-let gmailTransporter: Transporter | undefined;
 
 function getSmtpTransporter(): Transporter {
   if (!smtpTransporter) {
@@ -28,20 +27,6 @@ function getSmtpTransporter(): Transporter {
   }
 
   return smtpTransporter;
-}
-
-function getGmailTransporter(): Transporter {
-  if (!gmailTransporter) {
-    gmailTransporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: emailConfig.gmail.user,
-        pass: emailConfig.gmail.appPassword,
-      },
-    });
-  }
-
-  return gmailTransporter;
 }
 
 function payloadFrom(data: EmailJobData, rendered: RenderedEmail): EmailPayload {
@@ -61,17 +46,8 @@ async function sendWithSmtp(payload: EmailPayload): Promise<void> {
   });
 }
 
-async function sendWithGmail(payload: EmailPayload): Promise<void> {
-  await getGmailTransporter().sendMail({
-    from: emailConfig.from,
-    to: payload.to,
-    subject: payload.subject,
-    html: payload.html,
-  });
-}
-
 async function postJson(
-  provider: 'resend' | 'brevo',
+  provider: 'zepto',
   url: string,
   headers: Record<string, string>,
   body: Record<string, unknown>,
@@ -92,50 +68,28 @@ async function postJson(
   }
 }
 
-async function sendWithResend(payload: EmailPayload): Promise<void> {
+async function sendWithZepto(payload: EmailPayload): Promise<void> {
   await postJson(
-    'resend',
-    'https://api.resend.com/emails',
-    { Authorization: `Bearer ${emailConfig.resend.apiKey}` },
+    'zepto',
+    'https://api.zeptomail.com/v1.1/email',
+    { Authorization: `Zoho-enczapikey ${emailConfig.zepto.apiKey ?? ''}` },
     {
-      from: emailConfig.from,
-      to: [payload.to],
+      from: { address: emailConfig.from },
+      to: [{ email_address: { address: payload.to } }],
       subject: payload.subject,
-      html: payload.html,
-    },
-  );
-}
-
-async function sendWithBrevo(payload: EmailPayload): Promise<void> {
-  await postJson(
-    'brevo',
-    'https://api.brevo.com/v3/smtp/email',
-    { 'api-key': emailConfig.brevo.apiKey ?? '' },
-    {
-      sender: { email: emailConfig.from },
-      to: [{ email: payload.to }],
-      subject: payload.subject,
-      htmlContent: payload.html,
+      htmlbody: payload.html,
     },
   );
 }
 
 async function dispatchEmail(payload: EmailPayload): Promise<void> {
   switch (emailConfig.provider) {
-    case 'smtp':
+    case 'mailtrap':
       await sendWithSmtp(payload);
       return;
 
-    case 'gmail':
-      await sendWithGmail(payload);
-      return;
-
-    case 'resend':
-      await sendWithResend(payload);
-      return;
-
-    case 'brevo':
-      await sendWithBrevo(payload);
+    case 'zepto':
+      await sendWithZepto(payload);
       return;
 
     case 'mock':

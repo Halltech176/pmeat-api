@@ -21,5 +21,9 @@ export const AuditActions = {
   ASSESSMENT_CYCLE_COMPLETED: 'assessment_cycle.completed',
   ASSESSMENT_CYCLE_CANCELLED: 'assessment_cycle.cancelled',
   ASSESSMENT_CYCLE_DELETED: 'assessment_cycle.deleted',
+  ASSESSMENT_ATTEMPT_STARTED: 'assessment_attempt.started',
+  ASSESSMENT_ATTEMPT_UPDATED: 'assessment_attempt.updated',
+  ASSESSMENT_ATTEMPT_SUBMITTED: 'assessment_attempt.submitted',
+  ASSESSMENT_ATTEMPT_REVIEWED: 'assessment_attempt.reviewed',
 } as const;
 export type AuditAction = (typeof AuditActions)[keyof typeof AuditActions];

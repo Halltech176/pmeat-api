@@ -1,5 +1,10 @@
-import { UserStatus } from '../../common/constants/app.constants';
-import { BadRequestError, ConflictError, NotFoundError } from '../../common/errors/http.errors';
+import { RoleName, RoleNames, UserStatus } from '../../common/constants/app.constants';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../common/errors/http.errors';
 import { DateUtil, TokenHashUtil } from '../../common/utils/app.utils';
 import { jwtConfig } from '../../config';
 import { RoleRepository } from '../roles/role.repository';
@@ -16,6 +21,8 @@ import {
 } from './user.dto';
 import { UserAccessScope, UserPolicy } from './user.policy';
 import { serializeUser } from './user.serializer';
+
+const stakeholderRoles = new Set<string>([RoleNames.BA, RoleNames.LCI]);
 
 async function defaultRegionId(): Promise<string | undefined> {
   const region = await RegionService.getDefaultRegion();
@@ -94,6 +101,62 @@ async function assertBulkOnboardValid(users: BulkOnboardUsersDto): Promise<strin
   return roleIds;
 }
 
+type OnboardingScope = {
+  actorId: string;
+  actorRole: string;
+  actorRoles?: string[];
+  actorRegionId?: string | null;
+};
+
+type RoleLike = { id: string; name: RoleName };
+
+function roleNames(roles: RoleLike[]): RoleName[] {
+  return roles.map((role) => role.name);
+}
+
+function assertRoleSpecificOnboarding(
+  dto: OnboardUserDto,
+  roles: RoleLike[],
+  scope: OnboardingScope,
+): void {
+  const names = new Set(roleNames(roles));
+  const isAdmin = scope.actorRoles?.includes(RoleNames.ADMIN) || scope.actorRole === RoleNames.ADMIN;
+  const isSupervisor =
+    scope.actorRoles?.includes(RoleNames.SUPERVISOR) || scope.actorRole === RoleNames.SUPERVISOR;
+  const isPm = scope.actorRoles?.includes(RoleNames.PM) || scope.actorRole === RoleNames.PM;
+
+  if (isAdmin) return;
+
+  if (isSupervisor) {
+    if (names.has(RoleNames.ADMIN) || names.has(RoleNames.SUPERVISOR)) {
+      throw ForbiddenError('Supervisors can only onboard PM, BA, or LCI users');
+    }
+    if (dto.regionId && scope.actorRegionId && dto.regionId !== scope.actorRegionId) {
+      throw ForbiddenError('Supervisors can only onboard users in their region');
+    }
+    return;
+  }
+
+  if (isPm) {
+    if (![...names].every((name) => stakeholderRoles.has(name))) {
+      throw ForbiddenError('PMs can only invite BA or LCI stakeholders');
+    }
+    if (dto.regionId && scope.actorRegionId && dto.regionId !== scope.actorRegionId) {
+      throw ForbiddenError('PMs can only invite stakeholders in their region');
+    }
+    return;
+  }
+
+  throw ForbiddenError('Onboarder role cannot onboard users');
+}
+
+async function resolveOnboardRegionId(dto: OnboardUserDto, scope: OnboardingScope): Promise<string> {
+  if (scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN)) {
+    return dto.regionId ?? (await requiredDefaultRegionId());
+  }
+  return scope.actorRegionId ?? dto.regionId ?? (await requiredDefaultRegionId());
+}
+
 export const UserService = {
   async createUser(dto: CreateUserDto, actorId?: string, actorRole?: string) {
     if (await UserRepository.findByEmail(dto.email))
@@ -106,7 +169,7 @@ export const UserService = {
     const user = await UserRepository.create({
       ...dto,
       status: dto.status ?? UserStatus.ACTIVE,
-      regionId: await defaultRegionId(),
+      regionId: dto.regionId ?? (await defaultRegionId()),
     });
 
     await BackgroundJobService.emit(JobEvents.USER_ONBOARDED, {
@@ -122,32 +185,51 @@ export const UserService = {
     return serializeUser(created ?? user);
   },
 
-  async onboardUser(dto: OnboardUserDto, onboardedById: string, onboardedByRole: string) {
-    UserPolicy.assertCanOnboard(onboardedByRole);
+  async onboardUser(dto: OnboardUserDto, scope: OnboardingScope) {
+    UserPolicy.assertCanOnboard(scope.actorRole);
     if (await UserRepository.findByEmail(dto.email))
       throw ConflictError('Email already registered');
     const existingRoles = await Promise.all(dto.roleIds.map((id) => RoleRepository.findById(id)));
     if (existingRoles.some((role) => !role))
       throw BadRequestError('One or more roles do not exist');
+    const roles = existingRoles.filter(Boolean) as RoleLike[];
+    assertRoleSpecificOnboarding(dto, roles, scope);
+
+    const regionId = await resolveOnboardRegionId(dto, scope);
+    const pmId = scope.actorRole === RoleNames.PM ? scope.actorId : dto.pmId;
+    if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
+      const pm = await UserRepository.findById(pmId);
+      if (!pm) throw NotFoundError('PM not found');
+      UserPolicy.assertIsPm(pm);
+      UserPolicy.assertCanManagePm(pm, {
+        actorId: scope.actorId,
+        actorRoles: scope.actorRoles ?? [scope.actorRole],
+      });
+    }
 
     const token = TokenHashUtil.generate();
-    const { frontendUrl, ...userDto } = dto;
+    const { frontendUrl, pmId: _pmId, ...userDto } = dto;
     const user = await UserRepository.create({
       ...userDto,
       roles: dto.roleIds,
       status: UserStatus.INVITED,
-      regionId: await defaultRegionId(),
-      onboardedBy: onboardedById,
-      onboardedByRole,
+      regionId,
+      supervisorId: dto.supervisorId,
+      onboardedBy: scope.actorId,
+      onboardedByRole: scope.actorRole,
     });
     await UserRepository.update(user.id, {
       inviteToken: token.hashed,
       inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
     });
 
+    if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
+      await UserRepository.createPmAssignment(pmId, user.id, scope.actorId);
+    }
+
     await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
-      actorId: onboardedById,
-      actorRole: onboardedByRole,
+      actorId: scope.actorId,
+      actorRole: scope.actorRole,
       userId: user.id,
       email: user.email,
       firstName: user.firstName,
@@ -161,52 +243,15 @@ export const UserService = {
 
   async bulkOnboardUsers(
     users: BulkOnboardUsersDto,
-    onboardedById: string,
-    onboardedByRole: string,
+    scope: OnboardingScope,
   ) {
-    UserPolicy.assertCanOnboard(onboardedByRole);
+    UserPolicy.assertCanOnboard(scope.actorRole);
     await assertBulkOnboardValid(users);
-    const regionId = await requiredDefaultRegionId();
-    const preparedUsers = users.map((dto) => {
-      const inviteToken = TokenHashUtil.generate();
-      const userDto = { ...dto };
-      delete userDto.frontendUrl;
-      return {
-        dto,
-        inviteToken,
-        createData: {
-          ...userDto,
-          roles: [...new Set(dto.roleIds)],
-          status: UserStatus.INVITED,
-          regionId,
-          onboardedBy: onboardedById,
-          onboardedByRole,
-          inviteToken: inviteToken.hashed,
-          inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
-        },
-      };
-    });
-
-    const createdUsers = await UserRepository.createMany(
-      preparedUsers.map((prepared) => prepared.createData),
-    );
-
-    for (const [index, user] of createdUsers.entries()) {
-      const prepared = preparedUsers[index];
-      await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
-        actorId: onboardedById,
-        actorRole: onboardedByRole,
-        userId: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        token: prepared?.inviteToken.raw,
-        inviteUrl: prepared
-          ? inviteUrl(prepared.dto.frontendUrl, prepared.inviteToken.raw)
-          : undefined,
-      });
+    const createdUsers = [];
+    for (const user of users) {
+      createdUsers.push(await this.onboardUser(user, scope));
     }
-
-    return createdUsers.map(serializeUser);
+    return createdUsers;
   },
 
   async getUserById(id: string, scope?: UserAccessScope) {

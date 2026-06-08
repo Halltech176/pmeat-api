@@ -14,7 +14,16 @@ interface UserLike extends Record<string, unknown> {
   roles?: unknown;
 }
 
-const hiddenUserResponseFields = ['regionId', 'region', 'supervisorId'];
+const hiddenUserResponseFields = [
+  'regionId',
+  'region',
+  'supervisorId',
+  'failedLoginAttempts',
+  'lockedUntil',
+  'lastFailedLoginAt',
+  'socialAuthProvider',
+  'deletedAt',
+];
 
 function roleNameFrom(role: RoleLike): string {
   if (typeof role === 'string') return role;

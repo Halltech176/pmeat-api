@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 import { descriptionSchema, labelSchema } from '../../common/validation/common.schemas';
 
-export const QuestionTypes = ['RATING', 'TEXT', 'SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
+export const QuestionTypes = ['RATING', 'TEXT', 'BOOLEAN', 'SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
 const OptionQuestionTypes = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
 
 const orderSchema = z.coerce.number().int().positive();

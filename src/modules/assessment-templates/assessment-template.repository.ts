@@ -133,7 +133,10 @@ export const AssessmentTemplateRepository = {
       prisma.assessmentTemplate.count({ where: { ...where, deletedAt: null } }),
     ]);
 
-    return { data: data as IAssessmentTemplate[], meta: QueryBuilder.withTotals(query.meta, total) };
+    return {
+      data: data as IAssessmentTemplate[],
+      meta: QueryBuilder.withTotals(query.meta, total),
+    };
   },
 
   create(data: CreateTemplateData): Promise<IAssessmentTemplate> {
@@ -368,7 +371,11 @@ export const AssessmentTemplateRepository = {
     });
   },
 
-  deleteSection(sectionId: string, updatedById: string, isActive: boolean): Promise<IAssessmentTemplate | null> {
+  deleteSection(
+    sectionId: string,
+    updatedById: string,
+    isActive: boolean,
+  ): Promise<IAssessmentTemplate | null> {
     return prisma.$transaction(async (tx) => {
       const section = await tx.assessmentTemplateSection.findUnique({
         where: { id: sectionId },
@@ -389,10 +396,7 @@ export const AssessmentTemplateRepository = {
     });
   },
 
-  addQuestion(
-    sectionId: string,
-    data: CreateQuestionsData,
-  ): Promise<IAssessmentTemplate | null> {
+  addQuestion(sectionId: string, data: CreateQuestionsData): Promise<IAssessmentTemplate | null> {
     return prisma.$transaction(async (tx) => {
       const section = await tx.assessmentTemplateSection.findUnique({
         where: { id: sectionId },
@@ -471,7 +475,11 @@ export const AssessmentTemplateRepository = {
     });
   },
 
-  deleteQuestion(questionId: string, updatedById: string, isActive: boolean): Promise<IAssessmentTemplate | null> {
+  deleteQuestion(
+    questionId: string,
+    updatedById: string,
+    isActive: boolean,
+  ): Promise<IAssessmentTemplate | null> {
     return prisma.$transaction(async (tx) => {
       const question = await tx.assessmentTemplateQuestion.findUnique({
         where: { id: questionId },

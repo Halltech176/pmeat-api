@@ -113,10 +113,27 @@ describe('AssessmentAttempt routes', () => {
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
-        responses: [
-          { questionId: questions[0].id, ratingValue: 4 },
-          { questionId: questions[1].id, textValue: 'I followed up after review meetings.' },
-        ],
+        response: {
+          questionId: questions[0].id,
+          ratingValue: 4,
+          narrativeEvidence: 'The PM followed up after review meetings with documented action items.',
+        },
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.responses).toHaveLength(1);
+        expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED');
+      });
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          questionId: questions[1].id,
+          textValue: 'I followed up after review meetings.',
+          narrativeEvidence: 'The response references the review meeting follow-up and action ownership.',
+        },
       })
       .expect(200)
       .expect((res) => expect(res.body.data.responses).toHaveLength(2));
@@ -131,7 +148,13 @@ describe('AssessmentAttempt routes', () => {
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
-        responses: [{ questionId: questions[2].id, selectedOptionValue: 'B' }],
+        responses: [
+          {
+            questionId: questions[2].id,
+            selectedOptionValue: 'B',
+            narrativeEvidence: 'The selected option is supported by evidence from the cycle review notes.',
+          },
+        ],
       })
       .expect(200);
 
@@ -199,6 +222,66 @@ describe('AssessmentAttempt routes', () => {
       .send({ responses: [{ questionId: questions[0].id, textValue: 'Wrong type' }] })
       .expect(422)
       .expect((res) => expect(res.body.error.message).toBe('Invalid response type for question.'));
+  });
+
+  it('requires AI follow-up before moving to the next main question', async () => {
+    const { pm, cycle, questions } = await context();
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+    const started = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    const first = await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          questionId: questions[0].id,
+          ratingValue: 1,
+          narrativeEvidence: 'Too short but valid evidence text.',
+        },
+      })
+      .expect(200);
+
+    expect(first.body.data.responses[0].aiValidationStatus).toBe('NEEDS_FOLLOW_UP');
+    expect(first.body.data.responses[0].aiFollowUpQuestions).toHaveLength(1);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          questionId: questions[1].id,
+          textValue: 'Trying to skip ahead.',
+          narrativeEvidence: 'Trying to skip ahead without answering AI follow-up.',
+        },
+      })
+      .expect(422)
+      .expect((res) =>
+        expect(res.body.error.message).toBe('Answer the current assessment question before moving forward.'),
+      );
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          questionId: questions[0].id,
+          ratingValue: 1,
+          narrativeEvidence: 'The rating is based on missed follow-up after review meetings.',
+        },
+        aiFollowUpAnswers: [
+          {
+            question: first.body.data.responses[0].aiFollowUpQuestions[0],
+            answer:
+              'The PM missed three agreed action items after the February review meeting, which delayed partner confirmation.',
+          },
+        ],
+      })
+      .expect(200)
+      .expect((res) => expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED'));
   });
 
   it('prevents normal users from viewing another user attempt through self routes', async () => {

@@ -11,6 +11,9 @@ describe('Email templates', () => {
     cycleName: 'Q1 2026 Cycle',
     startDate: '2026-01-01',
     endDate: '2026-01-31',
+    pmName: 'Pat Manager',
+    reviewerName: 'Sam Supervisor',
+    reviewStatus: 'APPROVED',
   };
 
   it.each<EmailJobData['type']>([
@@ -22,6 +25,8 @@ describe('Email templates', () => {
     'account_reactivated',
     'assessment_assigned',
     'assessment_reminder',
+    'feedback_submitted',
+    'feedback_reviewed',
   ])('renders %s email consistently', (type) => {
     const rendered = renderEmailTemplate({ ...base, type });
 

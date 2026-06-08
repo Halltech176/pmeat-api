@@ -11,6 +11,10 @@ model User {
   onboardedById               String?    @map("onboarded_by_id") @db.Uuid
   onboardedByRole             String?    @map("onboarded_by_role")
   supervisorId                String?    @map("supervisor_id") @db.Uuid
+  failedLoginAttempts         Int        @default(0) @map("failed_login_attempts")
+  lockedUntil                 DateTime?  @map("locked_until")
+  lastFailedLoginAt           DateTime?  @map("last_failed_login_at")
+  socialAuthProvider          SocialAuthProvider? @map("social_auth_provider")
   lastLoginAt                 DateTime?  @map("last_login_at")
   deletedAt                   DateTime?  @map("deleted_at")
   resetPasswordToken          String?    @map("reset_password_token")
@@ -38,10 +42,13 @@ model User {
   createdAssessmentTemplates AssessmentTemplate[] @relation("AssessmentTemplateCreatedBy")
   updatedAssessmentTemplates AssessmentTemplate[] @relation("AssessmentTemplateUpdatedBy")
   assessmentAttempts    AssessmentAttempt[]
+  targetedAssessmentAttempts AssessmentAttempt[] @relation("AttemptTargetPm")
+  reviewedAssessmentAttempts AssessmentAttempt[] @relation("AttemptReviewedBy")
 
   @@index([status, createdAt])
   @@index([regionId, status])
   @@index([supervisorId, status])
+  @@index([lockedUntil])
   @@index([deletedAt])
   @@index([firstName, lastName])
   @@index([email, deletedAt])

@@ -142,7 +142,18 @@ model AssessmentAttempt {
   id                String                  @id @default(uuid()) @db.Uuid
   assessmentCycleId String                  @map("assessment_cycle_id") @db.Uuid
   userId            String                  @map("user_id") @db.Uuid
+  targetPmId        String?                 @map("target_pm_id") @db.Uuid
   status            AssessmentAttemptStatus @default(IN_PROGRESS)
+  reviewStatus      SupervisorReviewStatus  @default(PENDING) @map("review_status")
+  reviewedById      String?                 @map("reviewed_by_id") @db.Uuid
+  supervisorReviewNotes String?             @map("supervisor_review_notes")
+  reviewedAt        DateTime?               @map("reviewed_at")
+  totalScore        Float?                  @map("total_score")
+  averageScore      Float?                  @map("average_score")
+  maxScore          Float?                  @map("max_score")
+  aiValidationStatus AiValidationStatus     @default(NOT_RUN) @map("ai_validation_status")
+  aiValidationSummary String?               @map("ai_validation_summary")
+  aiFollowUpQuestions String[]              @default([]) @map("ai_follow_up_questions")
   startedAt         DateTime                @default(now()) @map("started_at")
   submittedAt       DateTime?               @map("submitted_at")
   createdAt         DateTime                @default(now()) @map("created_at")
@@ -150,12 +161,17 @@ model AssessmentAttempt {
 
   assessmentCycle AssessmentCycle       @relation(fields: [assessmentCycleId], references: [id], onDelete: Cascade)
   user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetPm        User?                 @relation("AttemptTargetPm", fields: [targetPmId], references: [id], onDelete: Cascade)
+  reviewedBy      User?                 @relation("AttemptReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
   responses       AssessmentResponse[]
 
-  @@unique([userId, assessmentCycleId])
+  @@unique([userId, assessmentCycleId, targetPmId])
   @@index([assessmentCycleId])
   @@index([userId])
+  @@index([targetPmId])
+  @@index([reviewedById])
   @@index([status])
+  @@index([reviewStatus])
   @@index([submittedAt])
   @@map("assessment_attempts")
 }
@@ -169,6 +185,12 @@ model AssessmentResponse {
   booleanValue        Boolean? @map("boolean_value")
   selectedOptionValue String?  @map("selected_option_value")
   selectedOptionValues String[] @default([]) @map("selected_option_values")
+  narrativeEvidence   String?  @map("narrative_evidence")
+  aiValidationStatus  AiValidationStatus @default(NOT_RUN) @map("ai_validation_status")
+  aiValidationSummary String?  @map("ai_validation_summary")
+  aiFollowUpQuestions String[] @default([]) @map("ai_follow_up_questions")
+  aiFollowUpAnswers   Json?    @map("ai_follow_up_answers")
+  aiFollowUpCount     Int      @default(0) @map("ai_follow_up_count")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 

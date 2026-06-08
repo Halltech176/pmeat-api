@@ -46,3 +46,20 @@ enum AssessmentAttemptStatus {
   IN_PROGRESS
   SUBMITTED
 }
+
+enum SocialAuthProvider {
+  GOOGLE
+  LINKEDIN
+}
+
+enum AiValidationStatus {
+  NOT_RUN
+  PASSED
+  NEEDS_FOLLOW_UP
+}
+
+enum SupervisorReviewStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+}

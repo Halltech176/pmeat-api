@@ -2,6 +2,7 @@ import { TokenHashUtil } from '@/common/utils/app.utils';
 import { BackgroundJobService } from '@/jobs/background-job.service';
 import { JobEvents } from '@/jobs/job.types';
 import { AuthService } from '@/modules/auth/auth.service';
+import { SocialAuthService } from '@/modules/auth/social-auth.service';
 import { prisma } from '@/database/prisma';
 import { UserRepository } from '@/modules/users/user.repository';
 
@@ -198,5 +199,62 @@ describe('AuthService', () => {
     await expect(AuthService.resetPassword('missing', 'Password2!')).rejects.toThrow(
       'Invalid or expired token',
     );
+  });
+
+  it('accepts an invite with a verified social identity', async () => {
+    const token = TokenHashUtil.generate();
+    const user = await UserRepository.create({
+      firstName: 'Invited',
+      lastName: 'User',
+      email: 'social@test.com',
+      status: 'invited',
+      inviteToken: token.hashed,
+      inviteTokenExpiresAt: new Date(Date.now() + 10000),
+    });
+    jest.spyOn(SocialAuthService, 'verifyInviteToken').mockResolvedValueOnce({
+      provider: 'GOOGLE',
+      email: 'social@test.com',
+      firstName: 'Google',
+      lastName: 'Profile',
+    });
+
+    const result = await AuthService.acceptInviteWithSocial({
+      token: token.raw,
+      provider: 'GOOGLE',
+      idToken: 'verified.google.id.token',
+    });
+
+    expect(result.tokens.accessToken).toBeTruthy();
+    expect(result.user.firstName).toBe('Google');
+    expect(result.user.lastName).toBe('Profile');
+    const updated = await prisma.user.findUnique({ where: { id: user.id } });
+    expect(updated?.status).toBe('active');
+    expect(updated?.socialAuthProvider).toBe('GOOGLE');
+  });
+
+  it('rejects social invite acceptance when verified email does not match invite', async () => {
+    const token = TokenHashUtil.generate();
+    await UserRepository.create({
+      firstName: 'Invited',
+      lastName: 'User',
+      email: 'social@test.com',
+      status: 'invited',
+      inviteToken: token.hashed,
+      inviteTokenExpiresAt: new Date(Date.now() + 10000),
+    });
+    jest.spyOn(SocialAuthService, 'verifyInviteToken').mockResolvedValueOnce({
+      provider: 'LINKEDIN',
+      email: 'different@test.com',
+      firstName: 'LinkedIn',
+      lastName: 'Profile',
+    });
+
+    await expect(
+      AuthService.acceptInviteWithSocial({
+        token: token.raw,
+        provider: 'LINKEDIN',
+        idToken: 'verified.linkedin.id.token',
+      }),
+    ).rejects.toThrow('Social account email must match the invited email');
   });
 });

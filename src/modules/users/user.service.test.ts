@@ -46,8 +46,7 @@ describe('UserService', () => {
     await expect(
       UserService.onboardUser(
         { firstName: 'Ben', lastName: 'User', email: 'b@test.com', roleIds: [role.id.toString()] },
-        actor.id.toString(),
-        RoleNames.ADMIN,
+        { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
       ),
     ).resolves.not.toHaveProperty('regionId');
     expect(BackgroundJobService.recordedEvents()).toEqual(
@@ -71,8 +70,7 @@ describe('UserService', () => {
         roleIds: [role.id.toString()],
         frontendUrl: 'https://portal.example.com/app/',
       },
-      actor.id.toString(),
-      RoleNames.ADMIN,
+      { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
     );
     expect(BackgroundJobService.recordedEvents()).toEqual(
       expect.arrayContaining([
@@ -91,8 +89,7 @@ describe('UserService', () => {
     await expect(
       UserService.onboardUser(
         { firstName: 'Cal', lastName: 'User', email: 'c@test.com', roleIds: [role.id.toString()] },
-        actor.id.toString(),
-        RoleNames.BA,
+        { actorId: actor.id.toString(), actorRole: RoleNames.BA, actorRoles: [RoleNames.BA] },
       ),
     ).rejects.toThrow('Onboarder role cannot onboard users');
   });

@@ -206,6 +206,41 @@ export const AssessmentCycleRepository = {
     });
   },
 
+  async findPendingFeedbackAssignments(
+    cycle: Pick<IAssessmentCycle, 'id' | 'regionId' | 'targetRoles'>,
+  ) {
+    const assignments = await prisma.pmAssignment.findMany({
+      where: {
+        pm: { deletedAt: null, status: 'active', regionId: cycle.regionId },
+        assignee: {
+          deletedAt: null,
+          status: 'active',
+          regionId: cycle.regionId,
+          roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+        },
+      },
+      include: {
+        pm: { select: { id: true, firstName: true, lastName: true } },
+        assignee: { select: { id: true, firstName: true, email: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const attempts = await prisma.assessmentAttempt.findMany({
+      where: {
+        assessmentCycleId: cycle.id,
+        targetPmId: { not: null },
+        userId: { in: assignments.map((assignment) => assignment.assigneeId) },
+      },
+      select: { userId: true, targetPmId: true },
+    });
+    const completed = new Set(
+      attempts.map((attempt) => `${attempt.userId}:${attempt.targetPmId ?? ''}`),
+    );
+    return assignments.filter(
+      (assignment) => !completed.has(`${assignment.assigneeId}:${assignment.pmId}`),
+    );
+  },
+
   findActiveCyclesForReminders(now = new Date()) {
     return prisma.assessmentCycle.findMany({
       where: {

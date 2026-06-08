@@ -42,6 +42,27 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
       metadata: data.metadata,
     },
   });
+  const assessmentAttemptAudit = (action: string): DomainSideEffects => ({
+    audit: {
+      actorId: data.actorId,
+      actorRole: data.actorRole,
+      action,
+      entityType: 'assessmentAttempt',
+      entityId,
+      oldValue: data.oldValue,
+      newValue: data.newValue,
+      metadata: data.metadata,
+    },
+    notification: {
+      type: event,
+      entityType: 'assessmentAttempt',
+      entityId,
+      actorId: data.actorId,
+      userId: data.userId,
+      metadata: data.metadata,
+    },
+    email: data.metadata?.email as EmailJobData | undefined,
+  });
 
   switch (event) {
     case JobEvents.AUDIT_LOG:
@@ -256,6 +277,18 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
 
     case JobEvents.ASSESSMENT_CYCLE_DELETED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_DELETED);
+
+    case JobEvents.ASSESSMENT_ATTEMPT_STARTED:
+      return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_STARTED);
+
+    case JobEvents.ASSESSMENT_ATTEMPT_UPDATED:
+      return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_UPDATED);
+
+    case JobEvents.ASSESSMENT_ATTEMPT_SUBMITTED:
+      return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_SUBMITTED);
+
+    case JobEvents.ASSESSMENT_ATTEMPT_REVIEWED:
+      return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_REVIEWED);
 
     default:
       return {};

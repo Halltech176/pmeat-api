@@ -55,6 +55,23 @@ export const AssessmentAttemptController = {
       ),
     }),
   ),
+  review: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      data: serializeAssessmentAttempt(
+        await AssessmentAttemptService.reviewAssessmentAttempt(req.params.id, req.body, scope(req)),
+      ),
+    }),
+  ),
+  aggregation: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      data: await AssessmentAttemptService.getFeedbackAggregation(req.params.id, scope(req)),
+    }),
+  ),
+  progress: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      data: await AssessmentAttemptService.getCycleProgress(req.params.id, scope(req)),
+    }),
+  ),
 
   list: asyncWrapper(async (req: Request, res: Response) => {
     const result = await AssessmentAttemptService.getAssessmentAttempts(req.query, scope(req));

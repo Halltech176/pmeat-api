@@ -31,6 +31,11 @@ export const acceptInviteSchema = z.object({
   firstName: personNameSchema.optional(),
   lastName: personNameSchema.optional(),
 });
+export const socialAcceptInviteSchema = z.object({
+  token: z.string().min(1),
+  provider: z.enum(['GOOGLE', 'LINKEDIN']),
+  idToken: z.string().min(20),
+});
 
 export const authUserIdParamSchema = z.object({ id: uuidSchema });
 
@@ -51,6 +56,7 @@ export interface AuthTokens {
 
 export type RegisterDto = z.infer<typeof registerSchema>;
 export type LoginDto = z.infer<typeof loginSchema>;
+export type SocialAcceptInviteDto = z.infer<typeof socialAcceptInviteSchema>;
 
 export const AuthMessages = {
   PASSWORD_RESET_SENT: 'If the email exists, a reset link has been sent',

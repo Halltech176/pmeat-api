@@ -6,20 +6,23 @@ import {
   AssessmentResponseValueDto,
   IAssessmentAttempt,
   StartAssessmentAttemptDto,
+  SupervisorReviewDto,
 } from './assessment-attempt.dto';
 
+const attemptUserSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  regionId: true,
+  supervisorId: true,
+  roles: { include: { role: { select: { name: true } } } },
+} satisfies Prisma.UserSelect;
+
 const attemptInclude = {
-  user: {
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      email: true,
-      regionId: true,
-      supervisorId: true,
-      roles: { include: { role: { select: { name: true } } } },
-    },
-  },
+  user: { select: attemptUserSelect },
+  targetPm: { select: attemptUserSelect },
+  reviewedBy: { select: attemptUserSelect },
   assessmentCycle: {
     include: {
       assessmentTemplate: {
@@ -46,8 +49,10 @@ const attemptInclude = {
           questionText: true,
           questionType: true,
           isRequired: true,
+          requiresNarrative: true,
           minScore: true,
           maxScore: true,
+          options: { select: { value: true, score: true } },
         },
       },
     },
@@ -74,7 +79,9 @@ function buildWhere(params: Record<string, unknown>): AttemptWhere {
     where.assessmentCycleId = params.assessmentCycleId;
   }
   if (typeof params.userId === 'string') where.userId = params.userId;
+  if (typeof params.targetPmId === 'string') where.targetPmId = params.targetPmId;
   if (typeof params.status === 'string') where.status = params.status as never;
+  if (typeof params.reviewStatus === 'string') where.reviewStatus = params.reviewStatus as never;
   if (typeof params.regionId === 'string') userWhere.regionId = params.regionId;
   if (typeof params.supervisorId === 'string') userWhere.supervisorId = params.supervisorId;
   if (typeof params.role === 'string') {
@@ -105,8 +112,19 @@ export const AssessmentAttemptRepository = {
   },
 
   findAttemptByCycleAndUser(assessmentCycleId: string, userId: string) {
-    return prisma.assessmentAttempt.findUnique({
-      where: { userId_assessmentCycleId: { userId, assessmentCycleId } },
+    return prisma.assessmentAttempt.findFirst({
+      where: { userId, assessmentCycleId, targetPmId: null },
+      include: attemptInclude,
+    }) as Promise<IAssessmentAttempt | null>;
+  },
+
+  findAttemptByCycleUserAndTarget(
+    assessmentCycleId: string,
+    userId: string,
+    targetPmId?: string | null,
+  ) {
+    return prisma.assessmentAttempt.findFirst({
+      where: { userId, assessmentCycleId, targetPmId: targetPmId ?? null },
       include: attemptInclude,
     }) as Promise<IAssessmentAttempt | null>;
   },
@@ -120,53 +138,117 @@ export const AssessmentAttemptRepository = {
 
   createAttempt(dto: StartAssessmentAttemptDto, userId: string) {
     return prisma.assessmentAttempt.create({
-      data: { assessmentCycleId: dto.assessmentCycleId, userId },
+      data: { assessmentCycleId: dto.assessmentCycleId, userId, targetPmId: dto.targetPmId },
       include: attemptInclude,
     }) as Promise<IAssessmentAttempt>;
   },
 
-  async upsertResponses(attemptId: string, responses: AssessmentResponseValueDto[]) {
-    return prisma.$transaction(async (tx) => {
-      for (const response of responses) {
-        await tx.assessmentResponse.upsert({
-          where: {
-            assessmentAttemptId_questionId: {
-              assessmentAttemptId: attemptId,
-              questionId: response.questionId,
-            },
-          },
-          update: {
-            ratingValue: response.ratingValue ?? null,
-            textValue: response.textValue ?? null,
-            booleanValue: response.booleanValue ?? null,
-            selectedOptionValue: response.selectedOptionValue ?? null,
-            selectedOptionValues: response.selectedOptionValues ?? [],
-          },
-          create: {
-            assessmentAttemptId: attemptId,
-            questionId: response.questionId,
-            ratingValue: response.ratingValue ?? null,
-            textValue: response.textValue ?? null,
-            booleanValue: response.booleanValue ?? null,
-            selectedOptionValue: response.selectedOptionValue ?? null,
-            selectedOptionValues: response.selectedOptionValues ?? [],
-          },
-        });
-      }
+  async upsertResponse(
+    attemptId: string,
+    response: AssessmentResponseValueDto,
+    ai: {
+      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
+      aiValidationSummary: string;
+      aiFollowUpQuestions: string[];
+      aiFollowUpAnswers?: unknown;
+      aiFollowUpCount: number;
+    },
+  ) {
+    await prisma.assessmentResponse.upsert({
+      where: {
+        assessmentAttemptId_questionId: {
+          assessmentAttemptId: attemptId,
+          questionId: response.questionId,
+        },
+      },
+      update: {
+        ratingValue: response.ratingValue ?? null,
+        textValue: response.textValue ?? null,
+        booleanValue: response.booleanValue ?? null,
+        selectedOptionValue: response.selectedOptionValue ?? null,
+        selectedOptionValues: response.selectedOptionValues ?? [],
+        narrativeEvidence: response.narrativeEvidence ?? null,
+        ...ai,
+        aiFollowUpAnswers: ai.aiFollowUpAnswers as never,
+      },
+      create: {
+        assessmentAttemptId: attemptId,
+        questionId: response.questionId,
+        ratingValue: response.ratingValue ?? null,
+        textValue: response.textValue ?? null,
+        booleanValue: response.booleanValue ?? null,
+        selectedOptionValue: response.selectedOptionValue ?? null,
+        selectedOptionValues: response.selectedOptionValues ?? [],
+        narrativeEvidence: response.narrativeEvidence ?? null,
+        ...ai,
+        aiFollowUpAnswers: ai.aiFollowUpAnswers as never,
+      },
+    });
 
-      return tx.assessmentAttempt.findUnique({
-        where: { id: attemptId },
-        include: attemptInclude,
-      }) as Promise<IAssessmentAttempt>;
+    return prisma.assessmentAttempt.findUnique({
+      where: { id: attemptId },
+      include: attemptInclude,
+    }) as Promise<IAssessmentAttempt>;
+  },
+
+  submitAttempt(
+    attemptId: string,
+    score: {
+      totalScore: number;
+      averageScore: number;
+      maxScore: number;
+      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
+      aiValidationSummary: string;
+      aiFollowUpQuestions: string[];
+    },
+  ) {
+    return prisma.assessmentAttempt.update({
+      where: { id: attemptId },
+      data: { status: 'SUBMITTED', submittedAt: new Date(), ...score },
+      include: attemptInclude,
+    }) as Promise<IAssessmentAttempt>;
+  },
+
+  reviewAttempt(attemptId: string, reviewerId: string, dto: SupervisorReviewDto) {
+    return prisma.assessmentAttempt.update({
+      where: { id: attemptId },
+      data: {
+        reviewStatus: dto.reviewStatus,
+        supervisorReviewNotes: dto.notes,
+        reviewedById: reviewerId,
+        reviewedAt: new Date(),
+      },
+      include: attemptInclude,
+    }) as Promise<IAssessmentAttempt>;
+  },
+
+  findSubmittedFeedbackByCycle(assessmentCycleId: string) {
+    return prisma.assessmentAttempt.findMany({
+      where: { assessmentCycleId, status: 'SUBMITTED', targetPmId: { not: null } },
+      select: {
+        id: true,
+        targetPmId: true,
+        totalScore: true,
+        averageScore: true,
+        maxScore: true,
+        targetPm: { select: attemptUserSelect },
+      },
+      orderBy: { submittedAt: 'desc' },
     });
   },
 
-  submitAttempt(attemptId: string) {
-    return prisma.assessmentAttempt.update({
-      where: { id: attemptId },
-      data: { status: 'SUBMITTED', submittedAt: new Date() },
-      include: attemptInclude,
-    }) as Promise<IAssessmentAttempt>;
+  findProgressAttemptsByCycle(assessmentCycleId: string) {
+    return prisma.assessmentAttempt.findMany({
+      where: { assessmentCycleId },
+      select: {
+        id: true,
+        status: true,
+        reviewStatus: true,
+        userId: true,
+        targetPmId: true,
+        targetPm: { select: { supervisorId: true } },
+      },
+    });
   },
 
   async findAll(params: Record<string, unknown>) {
@@ -175,7 +257,9 @@ export const AssessmentAttemptRepository = {
       allowedFilterFields: [
         'assessmentCycleId',
         'userId',
+        'targetPmId',
         'status',
+        'reviewStatus',
         'role',
         'regionId',
         'submittedFrom',

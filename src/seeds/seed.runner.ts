@@ -4,7 +4,8 @@ import { seedAdmin } from './admin.seed';
 import { seedPermissions } from './permission.seed';
 import { seedRegions } from './region.seed';
 import { seedRoles } from './role.seed';
-export type SeedTarget = 'regions' | 'permissions' | 'roles' | 'admin' | 'all';
+import { seedAssessmentTemplates } from './assessment-template.seed';
+export type SeedTarget = 'regions' | 'permissions' | 'roles' | 'admin' | 'assessment-templates' | 'all';
 export async function runSeeds(target: SeedTarget = 'all'): Promise<void> {
   await connectDatabase();
   try {
@@ -20,6 +21,9 @@ export async function runSeeds(target: SeedTarget = 'all'): Promise<void> {
         await seedRoles();
       }
       await seedAdmin();
+    }
+    if (target === 'assessment-templates' || target === 'all') {
+      await seedAssessmentTemplates();
     }
   } catch (err) {
     logger.error({ err }, 'Seed failed');

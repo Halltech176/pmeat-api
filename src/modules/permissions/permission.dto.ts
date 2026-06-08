@@ -146,4 +146,19 @@ export const DefaultPermissions: PermissionDefinition[] = [
     description: 'Submit assessment attempts',
     module: 'assessmentAttempt',
   },
+  {
+    action: 'assessmentAttempt.review',
+    description: 'Review submitted stakeholder feedback',
+    module: 'assessmentAttempt',
+  },
+  {
+    action: 'assessmentAttempt.aggregate',
+    description: 'View aggregated feedback scores',
+    module: 'assessmentAttempt',
+  },
+  {
+    action: 'assessmentAttempt.progress',
+    description: 'View cycle feedback progress',
+    module: 'assessmentAttempt',
+  },
 ];

@@ -278,6 +278,11 @@ export const AssessmentCycleService = {
         await emitCycleEmail('assessment_reminder', cycle, user);
         sent += 1;
       }
+      const pendingFeedback = await AssessmentCycleRepository.findPendingFeedbackAssignments(cycle);
+      for (const assignment of pendingFeedback) {
+        await emitCycleEmail('assessment_reminder', cycle, assignment.assignee);
+        sent += 1;
+      }
     }
     return { cycles: cycles.length, sent };
   },

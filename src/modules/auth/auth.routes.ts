@@ -9,8 +9,8 @@ import {
   forgotPasswordSchema,
   loginSchema,
   refreshTokenSchema,
-  registerSchema,
   resetPasswordSchema,
+  socialAcceptInviteSchema,
 } from './auth.dto';
 const authRateLimiter = rateLimit({
   windowMs: appConfig.rateLimit.windowMs,
@@ -20,12 +20,6 @@ const authRateLimiter = rateLimit({
 });
 export const authRoutes = Router();
 
-authRoutes.post(
-  '/register',
-  authRateLimiter,
-  validateRequest({ body: registerSchema }),
-  AuthController.register,
-);
 authRoutes.post(
   '/login',
   authRateLimiter,
@@ -59,5 +53,11 @@ authRoutes.post(
   '/accept-invite',
   validateRequest({ body: acceptInviteSchema }),
   AuthController.acceptInvite,
+);
+authRoutes.post(
+  '/accept-invite/social',
+  authRateLimiter,
+  validateRequest({ body: socialAcceptInviteSchema }),
+  AuthController.acceptInviteWithSocial,
 );
 authRoutes.get('/me', authenticate, AuthController.me);

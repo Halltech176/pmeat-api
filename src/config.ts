@@ -23,19 +23,20 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   PASSWORD_RESET_TOKEN_EXPIRES_IN: z.string().default('1h'),
   INVITE_TOKEN_EXPIRES_IN: z.string().default('72h'),
+  MAX_FAILED_LOGIN_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().positive().default(15),
 
   REDIS_URL: z.string().min(1),
 
-  EMAIL_PROVIDER: z.enum(['smtp', 'gmail', 'resend', 'brevo', 'mock']).default('smtp'),
+  EMAIL_PROVIDER: z.enum(['mailtrap', 'zepto', 'mock']).default('mailtrap'),
   EMAIL_FROM: z.string().email(),
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().int().positive().optional(),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  GMAIL_USER: z.string().email().optional(),
-  GMAIL_APP_PASSWORD: z.string().optional(),
-  RESEND_API_KEY: z.string().optional(),
-  BREVO_API_KEY: z.string().optional(),
+  MAILTRAP_HOST: z.string().optional(),
+  MAILTRAP_PORT: z.coerce.number().int().positive().optional(),
+  MAILTRAP_USER: z.string().optional(),
+  MAILTRAP_PASS: z.string().optional(),
+  ZEPTO_API_KEY: z.string().optional(),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
+  LINKEDIN_OAUTH_CLIENT_ID: z.string().optional(),
 
   DEFAULT_REGION_CODE: z.string().default('AFRICA'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -71,10 +72,8 @@ export const env = parsed.data;
 export type Env = typeof env;
 
 const providerRequiredEnv: Partial<Record<Env['EMAIL_PROVIDER'], (keyof Env)[]>> = {
-  smtp: ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'],
-  gmail: ['GMAIL_USER', 'GMAIL_APP_PASSWORD'],
-  resend: ['RESEND_API_KEY'],
-  brevo: ['BREVO_API_KEY'],
+  mailtrap: ['MAILTRAP_HOST', 'MAILTRAP_PORT', 'MAILTRAP_USER', 'MAILTRAP_PASS'],
+  zepto: ['ZEPTO_API_KEY'],
 };
 
 const missingEmailConfig = (providerRequiredEnv[env.EMAIL_PROVIDER] ?? []).filter(
@@ -114,6 +113,10 @@ export const appConfig = {
     max: env.RATE_LIMIT_MAX,
     authMax: env.AUTH_RATE_LIMIT_MAX,
   },
+  loginLockout: {
+    maxFailedAttempts: env.MAX_FAILED_LOGIN_ATTEMPTS,
+    lockoutMinutes: env.LOGIN_LOCKOUT_MINUTES,
+  },
 };
 
 export const databaseConfig = {
@@ -139,21 +142,19 @@ export const emailConfig = {
   provider: env.EMAIL_PROVIDER,
   from: env.EMAIL_FROM,
   smtp: {
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    user: env.SMTP_USER,
-    pass: env.SMTP_PASS,
+    host: env.MAILTRAP_HOST,
+    port: env.MAILTRAP_PORT,
+    user: env.MAILTRAP_USER,
+    pass: env.MAILTRAP_PASS,
   },
-  gmail: {
-    user: env.GMAIL_USER,
-    appPassword: env.GMAIL_APP_PASSWORD,
+  zepto: {
+    apiKey: env.ZEPTO_API_KEY,
   },
-  resend: {
-    apiKey: env.RESEND_API_KEY,
-  },
-  brevo: {
-    apiKey: env.BREVO_API_KEY,
-  },
+};
+
+export const socialAuthConfig = {
+  googleClientId: env.GOOGLE_OAUTH_CLIENT_ID,
+  linkedInClientId: env.LINKEDIN_OAUTH_CLIENT_ID,
 };
 
 const logTransports = env.LOG_TRANSPORTS.split(',')

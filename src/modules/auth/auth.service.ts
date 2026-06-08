@@ -1,14 +1,15 @@
 import { UserStatus } from '../../common/constants/app.constants';
 import { BadRequestError, ConflictError, UnauthorizedError } from '../../common/errors/http.errors';
 import { DateUtil, PasswordUtil, TokenHashUtil, TokenUtil } from '../../common/utils/app.utils';
-import { jwtConfig } from '../../config';
+import { appConfig, jwtConfig } from '../../config';
 import { prisma } from '../../database/prisma';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from '../users/user.repository';
 import { serializeUser, SerializedUser } from '../users/user.serializer';
-import { AuthMessages, LoginDto, RegisterDto } from './auth.dto';
+import { AuthMessages, LoginDto, RegisterDto, SocialAcceptInviteDto } from './auth.dto';
 import { AuthRepository } from './auth.repository';
+import { SocialAuthService } from './social-auth.service';
 
 async function publicUser(userId: string): Promise<SerializedUser> {
   const user = await UserRepository.findById(userId);
@@ -25,6 +26,26 @@ async function issueTokens(userId: string, role: string, ipAddress?: string, use
   const refreshToken = TokenUtil.generateRefreshToken(userId, role);
   await AuthRepository.createRefreshToken(userId, refreshToken, ipAddress, userAgent);
   return { accessToken, refreshToken };
+}
+
+function lockoutUntil(): Date {
+  return new Date(Date.now() + appConfig.loginLockout.lockoutMinutes * 60 * 1000);
+}
+
+async function recordFailedLogin(user: {
+  id: string;
+  failedLoginAttempts?: number | null;
+}): Promise<void> {
+  const failedLoginAttempts = (user.failedLoginAttempts ?? 0) + 1;
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      failedLoginAttempts,
+      lastFailedLoginAt: new Date(),
+      lockedUntil:
+        failedLoginAttempts >= appConfig.loginLockout.maxFailedAttempts ? lockoutUntil() : null,
+    },
+  });
 }
 
 export const AuthService = {
@@ -50,13 +71,27 @@ export const AuthService = {
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
     const user = await prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
 
-    if (!user?.password || !(await PasswordUtil.compare(dto.password, user.password)))
+    if (user?.lockedUntil && user.lockedUntil > new Date()) {
+      throw UnauthorizedError('Account temporarily locked. Reset your password to regain access.');
+    }
+
+    if (!user?.password || !(await PasswordUtil.compare(dto.password, user.password))) {
+      if (user) await recordFailedLogin(user);
       throw UnauthorizedError('Invalid email or password');
+    }
     if (user.status === UserStatus.INVITED)
       throw UnauthorizedError('Please accept your invitation first');
     if (user.status === UserStatus.SUSPENDED) throw UnauthorizedError('Account suspended');
 
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastLoginAt: new Date(),
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastFailedLoginAt: null,
+      },
+    });
 
     const responseUser = await publicUser(user.id);
     const tokens = await issueTokens(user.id, primaryRole(responseUser), ipAddress, userAgent);
@@ -127,6 +162,9 @@ export const AuthService = {
         password: await PasswordUtil.hash(newPassword),
         resetPasswordToken: null,
         resetPasswordTokenExpiresAt: null,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastFailedLoginAt: null,
       },
     });
 
@@ -173,6 +211,52 @@ export const AuthService = {
       userId: user.id,
       email: user.email,
       firstName: dto.firstName ?? user.firstName,
+    });
+
+    return { user: responseUser, tokens };
+  },
+
+  async acceptInviteWithSocial(dto: SocialAcceptInviteDto, ipAddress?: string, userAgent?: string) {
+    const socialProfile = await SocialAuthService.verifyInviteToken(dto.provider, dto.idToken);
+    const hashed = TokenHashUtil.hash(dto.token);
+    const user = await prisma.user.findFirst({
+      where: {
+        inviteToken: hashed,
+        inviteTokenExpiresAt: { gt: new Date() },
+        status: UserStatus.INVITED,
+      },
+    });
+    if (!user) throw BadRequestError('Invalid or expired invite token');
+    if (user.email.toLowerCase() !== socialProfile.email) {
+      throw BadRequestError('Social account email must match the invited email');
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        firstName: socialProfile.firstName ?? user.firstName,
+        lastName: socialProfile.lastName ?? user.lastName,
+        status: UserStatus.ACTIVE,
+        socialAuthProvider: dto.provider,
+        inviteToken: null,
+        inviteTokenExpiresAt: null,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastFailedLoginAt: null,
+        lastLoginAt: new Date(),
+      },
+    });
+
+    const responseUser = await publicUser(user.id);
+    const tokens = await issueTokens(user.id, primaryRole(responseUser), ipAddress, userAgent);
+
+    await BackgroundJobService.emit(JobEvents.INVITE_ACCEPTED, {
+      userId: user.id,
+      email: user.email,
+      firstName: socialProfile.firstName ?? user.firstName,
+      ipAddress,
+      userAgent,
+      newValue: { provider: dto.provider },
     });
 
     return { user: responseUser, tokens };

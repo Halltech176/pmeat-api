@@ -1,5 +1,6 @@
-import { RoleName } from '../../common/constants/app.constants';
+import { RoleName, RoleNames } from '../../common/constants/app.constants';
 import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
+import { logger } from '../../common/logging/logger';
 import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
@@ -23,6 +24,10 @@ type CycleEmailRecipient = {
   id: string;
   email: string;
   firstName: string;
+  pmId?: string;
+  pmName?: string;
+  roleLabel: string;
+  assessmentKind: string;
 };
 
 async function getExisting(id: string): Promise<IAssessmentCycle> {
@@ -85,12 +90,43 @@ async function emitCycleEvent(
   });
 }
 
-function assessmentUrl(cycleId: string): string {
-  return `${appConfig.frontendUrl}/assessments?cycleId=${encodeURIComponent(cycleId)}`;
+function assessmentUrl(cycleId: string, targetPmId?: string): string {
+  const url = `${appConfig.frontendUrl}/assessments?cycleId=${encodeURIComponent(cycleId)}`;
+  return targetPmId ? `${url}&targetPmId=${encodeURIComponent(targetPmId)}` : url;
 }
 
 function dateText(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+function cycleNotificationTitle(
+  type: 'assessment_assigned' | 'assessment_reminder',
+  recipient: CycleEmailRecipient,
+): string {
+  if (recipient.pmName) {
+    return type === 'assessment_reminder'
+      ? 'PM feedback reminder'
+      : 'PM feedback assessment ready';
+  }
+  return type === 'assessment_reminder'
+    ? 'PM self-assessment reminder'
+    : 'PM self-assessment ready';
+}
+
+function cycleNotificationMessage(
+  type: 'assessment_assigned' | 'assessment_reminder',
+  cycle: IAssessmentCycle,
+  recipient: CycleEmailRecipient,
+): string {
+  const endDate = dateText(cycle.endDate);
+  if (recipient.pmName) {
+    return type === 'assessment_reminder'
+      ? `Reminder: ${cycle.name} closes on ${endDate}. Submit your ${recipient.roleLabel} feedback for ${recipient.pmName} before the window closes.`
+      : `${cycle.name} is active and ready for your ${recipient.roleLabel} feedback. Submit feedback for ${recipient.pmName} before ${endDate}.`;
+  }
+  return type === 'assessment_reminder'
+    ? `Reminder: ${cycle.name} closes on ${endDate}. Complete your PM self-assessment before the window closes.`
+    : `${cycle.name} is active and ready for your PM self-assessment. Complete it before ${endDate}.`;
 }
 
 async function emitCycleEmail(
@@ -98,6 +134,24 @@ async function emitCycleEmail(
   cycle: IAssessmentCycle,
   recipient: CycleEmailRecipient,
 ): Promise<void> {
+  const url = assessmentUrl(cycle.id, recipient.pmId);
+  logger.info(
+    {
+      event: 'assessment_cycle_email_emit_started',
+      cycleId: cycle.id,
+      cycleName: cycle.name,
+      emailType: type,
+      recipientId: recipient.id,
+      recipientEmail: recipient.email,
+      recipientFirstName: recipient.firstName,
+      roleLabel: recipient.roleLabel,
+      assessmentKind: recipient.assessmentKind,
+      pmId: recipient.pmId,
+      pmName: recipient.pmName,
+      assessmentUrl: url,
+    },
+    'Emitting assessment cycle email and notification jobs',
+  );
   await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
     userId: recipient.id,
     email: recipient.email,
@@ -107,19 +161,155 @@ async function emitCycleEmail(
         type,
         to: recipient.email,
         firstName: recipient.firstName,
-        assessmentUrl: assessmentUrl(cycle.id),
+        assessmentUrl: url,
         cycleName: cycle.name,
         startDate: dateText(cycle.startDate),
         endDate: dateText(cycle.endDate),
+        assessmentKind: recipient.assessmentKind,
+        roleLabel: recipient.roleLabel,
+        pmName: recipient.pmName,
       },
     },
   });
+  await BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
+    metadata: {
+      userId: recipient.id,
+      type,
+      title: cycleNotificationTitle(type, recipient),
+      message: cycleNotificationMessage(type, cycle, recipient),
+      entityType: 'assessmentCycle',
+      entityId: cycle.id,
+      actionUrl: url,
+      metadata: {
+        cycleName: cycle.name,
+        pmId: recipient.pmId,
+        pmName: recipient.pmName,
+        roleLabel: recipient.roleLabel,
+        assessmentKind: recipient.assessmentKind,
+      },
+    },
+  });
+  logger.info(
+    {
+      event: 'assessment_cycle_email_emit_completed',
+      cycleId: cycle.id,
+      emailType: type,
+      recipientId: recipient.id,
+      recipientEmail: recipient.email,
+      pmId: recipient.pmId,
+    },
+    'Assessment cycle email and notification jobs emitted',
+  );
+}
+
+function userFullName(user: { firstName: string; lastName?: string | null }) {
+  return [user.firstName, user.lastName].filter(Boolean).join(' ');
+}
+
+function stakeholderRoles(roles: RoleName[]): RoleName[] {
+  return roles.filter((role) => role === RoleNames.BA || role === RoleNames.LCI);
 }
 
 async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
-  const users = await AssessmentCycleRepository.findTargetUsers(cycle);
-  for (const user of users) await emitCycleEmail('assessment_assigned', cycle, user);
-  return users.length;
+  let sent = 0;
+  logger.info(
+    {
+      event: 'assessment_cycle_target_notification_started',
+      cycleId: cycle.id,
+      cycleName: cycle.name,
+      status: cycle.status,
+      regionId: cycle.regionId,
+      targetRoles: cycle.targetRoles,
+      startDate: cycle.startDate,
+      endDate: cycle.endDate,
+    },
+    'Resolving assessment cycle notification recipients',
+  );
+  if (cycle.targetRoles.includes(RoleNames.PM)) {
+    const users = await AssessmentCycleRepository.findTargetUsers({
+      ...cycle,
+      targetRoles: [RoleNames.PM],
+    });
+    logger.info(
+      {
+        event: 'assessment_cycle_pm_recipients_resolved',
+        cycleId: cycle.id,
+        count: users.length,
+        recipients: users.map((user) => ({
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+        })),
+      },
+      'Resolved PM self-assessment recipients',
+    );
+    for (const user of users) {
+      await emitCycleEmail('assessment_assigned', cycle, {
+        ...user,
+        roleLabel: 'PM',
+        assessmentKind: 'PM self-assessment available',
+      });
+      sent += 1;
+    }
+  }
+
+  const feedbackRoles = stakeholderRoles(cycle.targetRoles);
+  if (feedbackRoles.length > 0) {
+    const assignments = await AssessmentCycleRepository.findPendingFeedbackAssignments({
+      ...cycle,
+      targetRoles: feedbackRoles,
+    });
+    logger.info(
+      {
+        event: 'assessment_cycle_feedback_recipients_resolved',
+        cycleId: cycle.id,
+        feedbackRoles,
+        count: assignments.length,
+        assignments: assignments.map((assignment) => ({
+          assigneeId: assignment.assignee.id,
+          assigneeEmail: assignment.assignee.email,
+          assigneeFirstName: assignment.assignee.firstName,
+          pmId: assignment.pm.id,
+          pmName: userFullName(assignment.pm),
+        })),
+      },
+      'Resolved stakeholder feedback recipients',
+    );
+    for (const assignment of assignments) {
+      await emitCycleEmail('assessment_assigned', cycle, {
+        ...assignment.assignee,
+        pmId: assignment.pm.id,
+        pmName: userFullName(assignment.pm),
+        roleLabel: feedbackRoles.join('/'),
+        assessmentKind: 'PM feedback assessment available',
+      });
+      sent += 1;
+    }
+  }
+  logger.info(
+    {
+      event: 'assessment_cycle_target_notification_completed',
+      cycleId: cycle.id,
+      sent,
+    },
+    'Assessment cycle notification recipient processing completed',
+  );
+  if (sent === 0) {
+    logger.warn(
+      {
+        event: 'assessment_cycle_no_notification_recipients',
+        cycleId: cycle.id,
+        cycleName: cycle.name,
+        status: cycle.status,
+        regionId: cycle.regionId,
+        targetRoles: cycle.targetRoles,
+        reason:
+          'No active users matched the PM target role or no active BA/LCI PM assignments matched the stakeholder target roles.',
+      },
+      'Assessment cycle published without notification recipients',
+    );
+  }
+  return sent;
 }
 
 async function validateReadyForScheduling(cycle: {
@@ -224,7 +414,17 @@ export const AssessmentCycleService = {
     const published = await AssessmentCycleRepository.publish(id, actorId, status);
     if (!published) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PUBLISHED, actorId, id, existing, published);
-    await notifyTargetUsers(published);
+    const notifiedCount = await notifyTargetUsers(published);
+    logger.info(
+      {
+        event: 'assessment_cycle_published_notifications_dispatched',
+        cycleId: published.id,
+        cycleName: published.name,
+        status: published.status,
+        notifiedCount,
+      },
+      'Assessment cycle publish notifications dispatched',
+    );
     return published;
   },
 
@@ -273,15 +473,36 @@ export const AssessmentCycleService = {
     const cycles = await AssessmentCycleRepository.findActiveCyclesForReminders(now);
     let sent = 0;
     for (const cycle of cycles) {
-      const users = await AssessmentCycleRepository.findUsersWithoutAttempt(cycle);
-      for (const user of users) {
-        await emitCycleEmail('assessment_reminder', cycle, user);
-        sent += 1;
+      if (cycle.targetRoles.includes(RoleNames.PM)) {
+        const users = await AssessmentCycleRepository.findUsersWithoutAttempt({
+          ...cycle,
+          targetRoles: [RoleNames.PM],
+        });
+        for (const user of users) {
+          await emitCycleEmail('assessment_reminder', cycle, {
+            ...user,
+            roleLabel: 'PM',
+            assessmentKind: 'PM self-assessment reminder',
+          });
+          sent += 1;
+        }
       }
-      const pendingFeedback = await AssessmentCycleRepository.findPendingFeedbackAssignments(cycle);
-      for (const assignment of pendingFeedback) {
-        await emitCycleEmail('assessment_reminder', cycle, assignment.assignee);
-        sent += 1;
+      const feedbackRoles = stakeholderRoles(cycle.targetRoles);
+      if (feedbackRoles.length > 0) {
+        const pendingFeedback = await AssessmentCycleRepository.findPendingFeedbackAssignments({
+          ...cycle,
+          targetRoles: feedbackRoles,
+        });
+        for (const assignment of pendingFeedback) {
+          await emitCycleEmail('assessment_reminder', cycle, {
+            ...assignment.assignee,
+            pmId: assignment.pm.id,
+            pmName: userFullName(assignment.pm),
+            roleLabel: feedbackRoles.join('/'),
+            assessmentKind: 'PM feedback assessment reminder',
+          });
+          sent += 1;
+        }
       }
     }
     return { cycles: cycles.length, sent };

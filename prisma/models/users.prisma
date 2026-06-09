@@ -5,6 +5,8 @@ model User {
   email                       String     @unique
   password                    String?
   phoneNumber                 String?    @map("phone_number")
+  organizationName            String?    @map("organization_name")
+  location                    String?
   avatar                      String?
   status                      UserStatus @default(active)
   regionId                    String?    @map("region_id") @db.Uuid

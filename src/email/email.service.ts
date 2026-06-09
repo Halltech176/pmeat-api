@@ -38,12 +38,32 @@ function payloadFrom(data: EmailJobData, rendered: RenderedEmail): EmailPayload 
 }
 
 async function sendWithSmtp(payload: EmailPayload): Promise<void> {
+  logger.info(
+    {
+      event: 'email_smtp_send_started',
+      provider: emailConfig.provider,
+      host: emailConfig.smtp.host,
+      port: emailConfig.smtp.port,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'Sending email through SMTP provider',
+  );
   await getSmtpTransporter().sendMail({
     from: emailConfig.from,
     to: payload.to,
     subject: payload.subject,
     html: payload.html,
   });
+  logger.info(
+    {
+      event: 'email_smtp_send_completed',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'SMTP provider accepted email',
+  );
 }
 
 async function postJson(
@@ -69,6 +89,15 @@ async function postJson(
 }
 
 async function sendWithZepto(payload: EmailPayload): Promise<void> {
+  logger.info(
+    {
+      event: 'email_zepto_send_started',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'Sending email through Zepto',
+  );
   await postJson(
     'zepto',
     'https://api.zeptomail.com/v1.1/email',
@@ -79,6 +108,15 @@ async function sendWithZepto(payload: EmailPayload): Promise<void> {
       subject: payload.subject,
       htmlbody: payload.html,
     },
+  );
+  logger.info(
+    {
+      event: 'email_zepto_send_completed',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'Zepto accepted email',
   );
 }
 
@@ -102,10 +140,39 @@ export const EmailService = {
   async send(data: EmailJobData): Promise<void> {
     const rendered = renderEmailTemplate(data);
     const payload = payloadFrom(data, rendered);
-    await dispatchEmail(payload);
+    logger.info(
+      {
+        event: 'email_dispatch_started',
+        to: data.to,
+        type: data.type,
+        subject: payload.subject,
+        provider: emailConfig.provider,
+        cycleName: data.cycleName,
+        assessmentUrl: data.assessmentUrl,
+        pmName: data.pmName,
+      },
+      'Dispatching email',
+    );
+    try {
+      await dispatchEmail(payload);
+    } catch (err) {
+      logger.error(
+        {
+          event: 'email_dispatch_failed',
+          err,
+          to: data.to,
+          type: data.type,
+          subject: payload.subject,
+          provider: emailConfig.provider,
+        },
+        'Email dispatch failed',
+      );
+      throw err;
+    }
 
     logger.info(
       {
+        event: 'email_dispatch_completed',
         to: data.to,
         type: data.type,
         subject: payload.subject,

@@ -24,7 +24,10 @@
         <div class="content">
           <h1>Assessment reminder</h1>
           <p>Hello {{firstName}},</p>
-          <p>This is a reminder to start {{cycleName}}.</p>
+          <p>This is a reminder to complete {{cycleName}} as {{roleLabel}}.</p>
+          {{#pmName}}
+          <p>This feedback is for {{pmName}}.</p>
+          {{/pmName}}
           <p>The assessment window closes on {{endDate}}.</p>
           <a class="button" href="{{assessmentUrl}}">Start assessment</a>
           <p class="muted">You will continue receiving reminders until you start the assessment or the assessment window closes.</p>

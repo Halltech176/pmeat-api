@@ -50,7 +50,7 @@ describe('query utilities', () => {
         sort: 'amount,createdAt',
         order: 'asc,desc',
         fields: 'email,firstName,password',
-        status: 'active,invited',
+        status: 'active,pending',
         amountGte: '100',
         from: '2026-01-01',
         to: '2026-01-31',
@@ -61,7 +61,7 @@ describe('query utilities', () => {
     expect(built.skip).toBe(10);
     expect(built.limit).toBe(10);
     expect(built.sort).toEqual({ amount: 1, createdAt: -1 });
-    expect(built.filter.status).toEqual({ in: ['active', 'invited'] });
+    expect(built.filter.status).toEqual({ in: ['active', 'pending'] });
     expect(built.filter.amount).toEqual({ gte: 100 });
     expect(built.filter.createdAt).toEqual({ gte: expect.any(Date), lte: expect.any(Date) });
     expect(built.filter.OR).toEqual([

@@ -51,6 +51,8 @@ export const DefaultPermissions: PermissionDefinition[] = [
   { action: 'roles.manage', description: 'Manage roles', module: 'roles' },
   { action: 'permissions.manage', description: 'Manage permissions', module: 'permissions' },
   { action: 'audit.read', description: 'Read audit logs', module: 'audit' },
+  { action: 'notifications.read', description: 'Read in-app notifications', module: 'notifications' },
+  { action: 'notifications.update', description: 'Update in-app notifications', module: 'notifications' },
   { action: 'regions.manage', description: 'Manage regions', module: 'regions' },
   { action: 'assessment.create', description: 'Create assessments', module: 'assessment' },
   { action: 'assessment.read', description: 'Read assessments', module: 'assessment' },

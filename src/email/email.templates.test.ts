@@ -11,6 +11,8 @@ describe('Email templates', () => {
     cycleName: 'Q1 2026 Cycle',
     startDate: '2026-01-01',
     endDate: '2026-01-31',
+    assessmentKind: 'PM feedback assessment available',
+    roleLabel: 'BA',
     pmName: 'Pat Manager',
     reviewerName: 'Sam Supervisor',
     reviewStatus: 'APPROVED',
@@ -25,6 +27,7 @@ describe('Email templates', () => {
     'account_reactivated',
     'assessment_assigned',
     'assessment_reminder',
+    'assessment_started',
     'feedback_submitted',
     'feedback_reviewed',
   ])('renders %s email consistently', (type) => {

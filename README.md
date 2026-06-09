@@ -181,7 +181,7 @@ Current models:
 
 Current enums:
 
-- `UserStatus`: `active`, `invited`, `suspended`, `deleted`
+- `UserStatus`: `active`, `pending`, `inactive`, `suspended`, `deleted`
 - `RegionStatus`: `active`, `inactive`
 - `RoleName`: `ADMIN`, `SUPERVISOR`, `PM`, `PARTNER`, `LCI`
 

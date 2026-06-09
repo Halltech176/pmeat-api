@@ -140,7 +140,71 @@ describe('AssessmentCycleService', () => {
       to: pm.email,
       firstName: 'Pat',
       cycleName: 'Q1 2026 Cycle',
+      assessmentKind: 'PM self-assessment available',
+      roleLabel: 'PM',
     });
+  });
+
+  it('emails BA and LCI users per assigned PM when stakeholder feedback cycles are published', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const lciRole = await seedRole(RoleNames.LCI);
+    const pm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'feedback-pm',
+      firstName: 'Pat',
+    });
+    const ba = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'feedback-ba',
+      firstName: 'Bea',
+    });
+    const lci = await seedTargetUser({
+      roleId: lciRole.id,
+      regionId: region.id,
+      suffix: 'feedback-lci',
+      firstName: 'Lee',
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pm.id, assigneeId: ba.id },
+        { pmId: pm.id, assigneeId: lci.id },
+      ],
+    });
+
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, { targetRoles: [RoleNames.BA, RoleNames.LCI] }),
+      actor.id,
+    );
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+
+    expect(emails).toHaveLength(2);
+    expect(emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'assessment_assigned',
+          to: ba.email,
+          pmName: 'Pat User',
+          assessmentKind: 'PM feedback assessment available',
+          roleLabel: 'BA/LCI',
+          assessmentUrl: expect.stringContaining(`targetPmId=${pm.id}`),
+        }),
+        expect.objectContaining({
+          type: 'assessment_assigned',
+          to: lci.email,
+          pmName: 'Pat User',
+          assessmentUrl: expect.stringContaining(`targetPmId=${pm.id}`),
+        }),
+      ]),
+    );
   });
 
   it('rejects invalid dates, inactive templates, and non-assessable target roles', async () => {
@@ -343,6 +407,8 @@ describe('AssessmentCycleService', () => {
       to: pendingPm.email,
       firstName: 'Pending',
       cycleName: 'Q1 2026 Cycle',
+      assessmentKind: 'PM self-assessment reminder',
+      roleLabel: 'PM',
     });
   });
 

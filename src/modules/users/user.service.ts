@@ -35,6 +35,11 @@ async function requiredDefaultRegionId(): Promise<string> {
   return regionId;
 }
 
+async function assertActiveRegion(regionId: string): Promise<void> {
+  const region = await RegionService.getRegionById(regionId);
+  if (region.status !== 'active') throw NotFoundError('Region not found');
+}
+
 function serializePmAssignment(assignment: {
   id: string;
   pm: unknown;
@@ -114,6 +119,10 @@ function roleNames(roles: RoleLike[]): RoleName[] {
   return roles.map((role) => role.name);
 }
 
+function hasOnboardRole(roles: RoleLike[], roleName: RoleName): boolean {
+  return roles.some((role) => role.name === roleName);
+}
+
 function assertRoleSpecificOnboarding(
   dto: OnboardUserDto,
   roles: RoleLike[],
@@ -151,16 +160,74 @@ function assertRoleSpecificOnboarding(
 }
 
 async function resolveOnboardRegionId(dto: OnboardUserDto, scope: OnboardingScope): Promise<string> {
-  if (scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN)) {
-    return dto.regionId ?? (await requiredDefaultRegionId());
+  if (dto.regionId) await assertActiveRegion(dto.regionId);
+  const isAdmin = scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN);
+  if (isAdmin) return dto.regionId ?? (await requiredDefaultRegionId());
+  if (scope.actorRegionId) return scope.actorRegionId;
+  return dto.regionId ?? (await requiredDefaultRegionId());
+}
+
+async function resolveOnboardSupervisorId(
+  dto: OnboardUserDto,
+  roles: RoleLike[],
+  scope: OnboardingScope,
+): Promise<string | undefined> {
+  const names = new Set(roleNames(roles));
+  if (!names.has(RoleNames.PM)) return dto.supervisorId;
+
+  const isAdmin = scope.actorRoles?.includes(RoleNames.ADMIN) || scope.actorRole === RoleNames.ADMIN;
+  const isSupervisor =
+    scope.actorRoles?.includes(RoleNames.SUPERVISOR) || scope.actorRole === RoleNames.SUPERVISOR;
+  const supervisorId = isSupervisor && !isAdmin ? scope.actorId : dto.supervisorId;
+  if (!supervisorId) throw BadRequestError('supervisorId is required when onboarding a PM');
+
+  const supervisor = await UserRepository.findById(supervisorId);
+  if (!supervisor) throw NotFoundError('Supervisor not found');
+  UserPolicy.assertCanAssignSupervisor({ id: 'new-pm', roles }, supervisor);
+
+  return supervisorId;
+}
+
+async function resolveInitialLciAssignments(
+  dto: OnboardUserDto,
+  roles: RoleLike[],
+  regionId: string,
+) {
+  const isPmOnboard = hasOnboardRole(roles, RoleNames.PM);
+  const lciIds = [...new Set(dto.lciIds ?? [])];
+
+  if (!isPmOnboard) {
+    if (lciIds.length > 0) throw BadRequestError('lciIds can only be provided when onboarding a PM');
+    return [];
   }
-  return scope.actorRegionId ?? dto.regionId ?? (await requiredDefaultRegionId());
+
+  if (lciIds.length === 0) {
+    throw BadRequestError('At least one LCI is required when onboarding a PM');
+  }
+
+  const lcis = await Promise.all(lciIds.map((id) => UserRepository.findById(id)));
+  if (lcis.some((lci) => !lci)) throw NotFoundError('LCI not found');
+
+  for (const lci of lcis) {
+    if (!UserPolicy.hasRole(lci!, RoleNames.LCI)) {
+      throw BadRequestError('lciIds must belong to LCI users');
+    }
+    if (lci!.status !== UserStatus.ACTIVE) {
+      throw BadRequestError('lciIds must belong to active LCI users');
+    }
+    if (lci!.regionId !== regionId) {
+      throw BadRequestError('LCI users must belong to the PM region');
+    }
+  }
+
+  return lcis.filter(Boolean);
 }
 
 export const UserService = {
   async createUser(dto: CreateUserDto, actorId?: string, actorRole?: string) {
     if (await UserRepository.findByEmail(dto.email))
       throw ConflictError('Email already registered');
+    if (dto.regionId) await assertActiveRegion(dto.regionId);
     if (dto.roles?.length) {
       const existingRoles = await Promise.all(dto.roles.map((id) => RoleRepository.findById(id)));
       if (existingRoles.some((role) => !role))
@@ -196,6 +263,8 @@ export const UserService = {
     assertRoleSpecificOnboarding(dto, roles, scope);
 
     const regionId = await resolveOnboardRegionId(dto, scope);
+    const supervisorId = await resolveOnboardSupervisorId(dto, roles, scope);
+    const initialLcis = await resolveInitialLciAssignments(dto, roles, regionId);
     const pmId = scope.actorRole === RoleNames.PM ? scope.actorId : dto.pmId;
     if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
       const pm = await UserRepository.findById(pmId);
@@ -208,13 +277,13 @@ export const UserService = {
     }
 
     const token = TokenHashUtil.generate();
-    const { frontendUrl, pmId: _pmId, ...userDto } = dto;
+    const { frontendUrl, pmId: _pmId, lciIds: _lciIds, ...userDto } = dto;
     const user = await UserRepository.create({
       ...userDto,
       roles: dto.roleIds,
-      status: UserStatus.INVITED,
+      status: UserStatus.PENDING,
       regionId,
-      supervisorId: dto.supervisorId,
+      supervisorId,
       onboardedBy: scope.actorId,
       onboardedByRole: scope.actorRole,
     });
@@ -225,6 +294,10 @@ export const UserService = {
 
     if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
       await UserRepository.createPmAssignment(pmId, user.id, scope.actorId);
+    }
+
+    for (const lci of initialLcis) {
+      await UserRepository.createPmAssignment(user.id, lci!.id, scope.actorId);
     }
 
     await BackgroundJobService.emit(JobEvents.INVITE_SENT, {

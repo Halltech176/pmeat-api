@@ -45,7 +45,9 @@ function serializeResponse(response: unknown) {
   const source = response as Record<string, unknown>;
   return {
     ...source,
-    question: source.question ? serializeQuestion(source.question as Record<string, unknown>) : source.question,
+    question: source.question
+      ? serializeQuestion(source.question as Record<string, unknown>)
+      : source.question,
   };
 }
 
@@ -59,7 +61,9 @@ export function serializeAssessmentAttempt(
     ...attempt,
     user: attempt.user ? (serializeUser(attempt.user) as never) : attempt.user,
     targetPm: attempt.targetPm ? (serializeUser(attempt.targetPm) as never) : attempt.targetPm,
-    reviewedBy: attempt.reviewedBy ? (serializeUser(attempt.reviewedBy) as never) : attempt.reviewedBy,
+    reviewedBy: attempt.reviewedBy
+      ? (serializeUser(attempt.reviewedBy) as never)
+      : attempt.reviewedBy,
     assessmentCycle: serializeAssessmentCycle(attempt.assessmentCycle) as never,
     responses: attempt.responses?.map((response) => serializeResponse(response) as never),
   };

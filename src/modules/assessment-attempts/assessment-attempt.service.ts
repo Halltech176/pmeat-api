@@ -349,16 +349,17 @@ function questionScorePercent(response: AssessmentResponseValueDto, question: Qu
   return Number(((score / max) * 100).toFixed(2));
 }
 
-function narrativeQualityScore(response: AssessmentResponseValueDto, followUps: AiFollowUpAnswerDto[]): number {
+function narrativeQualityScore(
+  response: AssessmentResponseValueDto,
+  followUps: AiFollowUpAnswerDto[],
+): number {
   const narrative = response.narrativeEvidence ?? response.textValue ?? '';
   const narrativeScore = Math.min(100, narrative.trim().length * 2);
   const followUpScore = Math.min(
     100,
     followUps.reduce((sum, item) => sum + item.answer.trim().length, 0),
   );
-  return followUps.length > 0
-    ? Math.round((narrativeScore + followUpScore) / 2)
-    : narrativeScore;
+  return followUps.length > 0 ? Math.round((narrativeScore + followUpScore) / 2) : narrativeScore;
 }
 
 function followUpQuestion(question: Question, count: number): string {
@@ -381,9 +382,10 @@ function mockAiValidateQuestion(
   if (!needsFollowUp || exhaustedFollowUps) {
     return {
       aiValidationStatus: 'PASSED' as const,
-      aiValidationSummary: exhaustedFollowUps && needsFollowUp
-        ? 'Mock AI accepted this response after the maximum follow-up attempts were reached.'
-        : 'Mock AI validation passed for this question.',
+      aiValidationSummary:
+        exhaustedFollowUps && needsFollowUp
+          ? 'Mock AI accepted this response after the maximum follow-up attempts were reached.'
+          : 'Mock AI validation passed for this question.',
       aiFollowUpQuestions: [] as string[],
       aiFollowUpAnswers: answeredFollowUps,
       aiFollowUpCount: answeredFollowUps.length,
@@ -457,6 +459,25 @@ function userFullName(user?: { firstName?: string; lastName?: string } | null): 
   return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'there';
 }
 
+async function supervisorEmailForAttempt(
+  attempt: IAssessmentAttempt,
+  type: 'assessment_started' | 'feedback_submitted',
+) {
+  const supervisedUser = attempt.targetPm ?? attempt.user;
+  const supervisorId = supervisedUser?.supervisorId;
+  if (!supervisorId) return undefined;
+  const supervisor = await UserRepository.findById(supervisorId);
+  if (!supervisor?.email) return undefined;
+  return {
+    userId: supervisor.id,
+    type,
+    to: supervisor.email,
+    firstName: supervisor.firstName,
+    pmName: userFullName(supervisedUser),
+    submitterName: userFullName(attempt.user),
+  };
+}
+
 function cycleDateText(date?: Date | null): string | undefined {
   return date?.toISOString().slice(0, 10);
 }
@@ -480,19 +501,20 @@ function aggregateFeedbackRows(rows: SubmittedFeedbackRow[], scope: ActorScope) 
 
   for (const row of rows) {
     if (!row.targetPmId) continue;
-    if (scope.actorRoles?.includes(RoleNames.SUPERVISOR) && row.targetPm?.supervisorId !== scope.actorId) {
+    if (
+      scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
+      row.targetPm?.supervisorId !== scope.actorId
+    ) {
       continue;
     }
-    const current =
-      grouped.get(row.targetPmId) ??
-      {
-        targetPmId: row.targetPmId,
-        targetPmName: userFullName(row.targetPm),
-        submittedFeedbackCount: 0,
-        totalScore: 0,
-        maxScore: 0,
-        averageScoreTotal: 0,
-      };
+    const current = grouped.get(row.targetPmId) ?? {
+      targetPmId: row.targetPmId,
+      targetPmName: userFullName(row.targetPm),
+      submittedFeedbackCount: 0,
+      totalScore: 0,
+      maxScore: 0,
+      averageScoreTotal: 0,
+    };
     current.submittedFeedbackCount += 1;
     current.totalScore += row.totalScore ?? 0;
     current.maxScore += row.maxScore ?? 0;
@@ -517,7 +539,10 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
   const counts = new Map<string, { status: string; reviewStatus: string; count: number }>();
   let totalAttempts = 0;
   for (const row of rows) {
-    if (scope.actorRoles?.includes(RoleNames.SUPERVISOR) && row.targetPm?.supervisorId !== scope.actorId) {
+    if (
+      scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
+      row.targetPm?.supervisorId !== scope.actorId
+    ) {
       continue;
     }
     totalAttempts += 1;
@@ -533,20 +558,58 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
   return { totalAttempts, breakdown: [...counts.values()] };
 }
 
+type AttemptNotificationEmail = {
+  type: 'assessment_started' | 'feedback_submitted' | 'feedback_reviewed';
+  userId?: string;
+  to: string;
+  firstName: string;
+  pmName?: string;
+  submitterName?: string;
+  reviewerName?: string;
+  reviewStatus?: string;
+};
+
+function attemptNotificationTitle(email: AttemptNotificationEmail): string {
+  if (email.type === 'assessment_started') return 'Assessment attempt started';
+  if (email.type === 'feedback_submitted') return 'Assessment submitted for review';
+  return 'Supervisor review completed';
+}
+
+function readableReviewStatus(status?: string): string {
+  if (!status) return 'completed';
+  return status.toLowerCase().replace(/_/g, ' ');
+}
+
+function attemptNotificationMessage(
+  email: AttemptNotificationEmail,
+  attempt: IAssessmentAttempt,
+): string {
+  const cycleName = attempt.assessmentCycle?.name ?? 'this assessment cycle';
+  const pmName = email.pmName ?? userFullName(attempt.targetPm ?? attempt.user);
+  const submitterName = email.submitterName ?? userFullName(attempt.user);
+  if (email.type === 'assessment_started') {
+    return `${submitterName} started ${cycleName} for ${pmName}. Review action is not needed until the attempt is submitted and the cycle moves to review.`;
+  }
+  if (email.type === 'feedback_submitted') {
+    return `${submitterName} submitted ${cycleName} for ${pmName}. You can review it when the assessment cycle is under review.`;
+  }
+  const reviewer = email.reviewerName ?? 'the supervisor';
+  const status = readableReviewStatus(email.reviewStatus);
+  return `${reviewer} marked your ${cycleName} feedback for ${pmName} as ${status}. Open the assessment to see the review details.`;
+}
+
 async function emitAttemptEvent(
-  event: 'ASSESSMENT_ATTEMPT_STARTED' | 'ASSESSMENT_ATTEMPT_UPDATED' | 'ASSESSMENT_ATTEMPT_SUBMITTED' | 'ASSESSMENT_ATTEMPT_REVIEWED',
+  event:
+    | 'ASSESSMENT_ATTEMPT_STARTED'
+    | 'ASSESSMENT_ATTEMPT_UPDATED'
+    | 'ASSESSMENT_ATTEMPT_SUBMITTED'
+    | 'ASSESSMENT_ATTEMPT_REVIEWED',
   attempt: IAssessmentAttempt,
   scope: ActorScope,
   newValue?: unknown,
-  email?: {
-    type: 'feedback_submitted' | 'feedback_reviewed';
-    to: string;
-    firstName: string;
-    pmName?: string;
-    reviewerName?: string;
-    reviewStatus?: string;
-  },
+  email?: AttemptNotificationEmail,
 ): Promise<void> {
+  const url = assessmentUrl(attempt.assessmentCycleId, attempt.id);
   await BackgroundJobService.emit(JobEvents[event], {
     actorId: scope.actorId,
     actorRole: scope.actorRoles?.[0],
@@ -561,7 +624,7 @@ async function emitAttemptEvent(
       email: email
         ? {
             ...email,
-            assessmentUrl: assessmentUrl(attempt.assessmentCycleId, attempt.id),
+            assessmentUrl: url,
             cycleName: attempt.assessmentCycle?.name,
             startDate: cycleDateText(attempt.assessmentCycle?.startDate),
             endDate: cycleDateText(attempt.assessmentCycle?.endDate),
@@ -569,6 +632,26 @@ async function emitAttemptEvent(
         : undefined,
     },
   });
+  if (email) {
+    await BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
+      metadata: {
+        userId: email.userId ?? attempt.userId,
+        actorId: scope.actorId,
+        type: email.type,
+        title: attemptNotificationTitle(email),
+        message: attemptNotificationMessage(email, attempt),
+        entityType: 'assessmentAttempt',
+        entityId: attempt.id,
+        actionUrl: url,
+        metadata: {
+          assessmentCycleId: attempt.assessmentCycleId,
+          targetPmId: attempt.targetPmId,
+          reviewStatus: email.reviewStatus,
+          pmName: email.pmName,
+        },
+      },
+    });
+  }
 }
 
 export const AssessmentAttemptService = {
@@ -590,10 +673,17 @@ export const AssessmentAttemptService = {
 
     try {
       const created = await AssessmentAttemptRepository.createAttempt(dto, scope.actorId);
-      await emitAttemptEvent('ASSESSMENT_ATTEMPT_STARTED', created, scope, {
-        assessmentCycleId: dto.assessmentCycleId,
-        targetPmId: dto.targetPmId,
-      });
+      const supervisorEmail = await supervisorEmailForAttempt(created, 'assessment_started');
+      await emitAttemptEvent(
+        'ASSESSMENT_ATTEMPT_STARTED',
+        created,
+        scope,
+        {
+          assessmentCycleId: dto.assessmentCycleId,
+          targetPmId: dto.targetPmId,
+        },
+        supervisorEmail,
+      );
       return created;
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -643,10 +733,13 @@ export const AssessmentAttemptService = {
       existing?.aiValidationStatus === 'NEEDS_FOLLOW_UP' &&
       (dto.aiFollowUpAnswers?.length ?? 0) <= (existing.aiFollowUpCount ?? 0)
     ) {
-      throw UnprocessableError('Answer the AI follow-up question before resubmitting this response.', {
-        followUpQuestion: existing.aiFollowUpQuestions?.[0],
-        aiFollowUpCount: existing.aiFollowUpCount,
-      });
+      throw UnprocessableError(
+        'Answer the AI follow-up question before resubmitting this response.',
+        {
+          followUpQuestion: existing.aiFollowUpQuestions?.[0],
+          aiFollowUpCount: existing.aiFollowUpCount,
+        },
+      );
     }
 
     const ai = mockAiValidateQuestion(response, question, dto.aiFollowUpAnswers ?? []);
@@ -715,26 +808,14 @@ export const AssessmentAttemptService = {
     const score = buildSubmissionScore(responses, questionMap, scope);
 
     const submitted = await AssessmentAttemptRepository.submitAttempt(id, score);
-    let supervisorEmail:
-      | {
-          type: 'feedback_submitted';
-          to: string;
-          firstName: string;
-          pmName?: string;
-        }
-      | undefined;
-    if (submitted.targetPm?.supervisorId) {
-      const supervisor = await UserRepository.findById(submitted.targetPm.supervisorId);
-      if (supervisor?.email) {
-        supervisorEmail = {
-          type: 'feedback_submitted',
-          to: supervisor.email,
-          firstName: supervisor.firstName,
-          pmName: userFullName(submitted.targetPm),
-        };
-      }
-    }
-    await emitAttemptEvent('ASSESSMENT_ATTEMPT_SUBMITTED', submitted, scope, score, supervisorEmail);
+    const supervisorEmail = await supervisorEmailForAttempt(submitted, 'feedback_submitted');
+    await emitAttemptEvent(
+      'ASSESSMENT_ATTEMPT_SUBMITTED',
+      submitted,
+      scope,
+      score,
+      supervisorEmail,
+    );
     return submitted;
   },
 
@@ -755,25 +836,37 @@ export const AssessmentAttemptService = {
     if (attempt.status !== 'SUBMITTED') {
       throw UnprocessableError('Only submitted feedback can be reviewed.');
     }
+    if (attempt.assessmentCycle?.status !== 'UNDER_REVIEW') {
+      throw UnprocessableError(
+        'Supervisor review is available only after the assessment cycle closes.',
+      );
+    }
+    const supervisedUser = attempt.targetPm ?? attempt.user;
     if (!scope.actorRoles?.includes(RoleNames.ADMIN)) {
       if (
         !scope.actorRoles?.includes(RoleNames.SUPERVISOR) ||
-        attempt.targetPm?.supervisorId !== scope.actorId
+        supervisedUser?.supervisorId !== scope.actorId
       ) {
         throw ForbiddenError('Only the PM supervisor can review this feedback.');
       }
     }
     const reviewed = await AssessmentAttemptRepository.reviewAttempt(id, scope.actorId, dto);
-    await emitAttemptEvent('ASSESSMENT_ATTEMPT_REVIEWED', reviewed, scope, dto, reviewed.user?.email
-      ? {
-          type: 'feedback_reviewed',
-          to: reviewed.user.email,
-          firstName: reviewed.user.firstName,
-          pmName: userFullName(reviewed.targetPm),
-          reviewerName: userFullName(reviewed.reviewedBy),
-          reviewStatus: reviewed.reviewStatus,
-        }
-      : undefined);
+    await emitAttemptEvent(
+      'ASSESSMENT_ATTEMPT_REVIEWED',
+      reviewed,
+      scope,
+      dto,
+      reviewed.user?.email
+        ? {
+            type: 'feedback_reviewed',
+            to: reviewed.user.email,
+            firstName: reviewed.user.firstName,
+            pmName: userFullName(reviewed.targetPm ?? reviewed.user),
+            reviewerName: userFullName(reviewed.reviewedBy),
+            reviewStatus: reviewed.reviewStatus,
+          }
+        : undefined,
+    );
     return reviewed;
   },
 

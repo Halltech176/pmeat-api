@@ -17,6 +17,7 @@ import { assessmentRoutes } from './modules/assessment/assessment.routes';
 import { assessmentCycleRoutes } from './modules/assessment-cycles/assessment-cycles.routes';
 import { assessmentTemplateRoutes } from './modules/assessment-templates/assessment-template.routes';
 import { assessmentAttemptRoutes } from './modules/assessment-attempts/assessment-attempt.routes';
+import { notificationRoutes } from './modules/notifications/notification.routes';
 // PLOP_ROUTE_IMPORT
 
 function serviceInfo() {
@@ -85,6 +86,7 @@ export function createApp(): Application {
   app.use(prefix + '/assessment-templates', assessmentTemplateRoutes);
   app.use(prefix + '/assessment-cycles', assessmentCycleRoutes);
   app.use(prefix + '/assessment-attempts', assessmentAttemptRoutes);
+  app.use(prefix + '/notifications', notificationRoutes);
   // PLOP_ROUTE_REGISTRATION
   app.use(notFoundMiddleware);
   app.use(globalErrorMiddleware);

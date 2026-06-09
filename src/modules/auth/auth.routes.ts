@@ -11,6 +11,7 @@ import {
   refreshTokenSchema,
   resetPasswordSchema,
   socialAcceptInviteSchema,
+  socialLoginSchema,
 } from './auth.dto';
 const authRateLimiter = rateLimit({
   windowMs: appConfig.rateLimit.windowMs,
@@ -25,6 +26,12 @@ authRoutes.post(
   authRateLimiter,
   validateRequest({ body: loginSchema }),
   AuthController.login,
+);
+authRoutes.post(
+  '/login/social',
+  authRateLimiter,
+  validateRequest({ body: socialLoginSchema }),
+  AuthController.socialLogin,
 );
 authRoutes.post(
   '/logout',

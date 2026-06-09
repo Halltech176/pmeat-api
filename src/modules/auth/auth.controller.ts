@@ -17,6 +17,12 @@ export const AuthController = {
       data: await AuthService.login(req.body, ip(req), ua(req)),
     }),
   ),
+  socialLogin: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'You have signed in successfully.',
+      data: await AuthService.socialLogin(req.body, ip(req), ua(req)),
+    }),
+  ),
   logout: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'You have signed out successfully.',

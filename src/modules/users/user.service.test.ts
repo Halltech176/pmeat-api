@@ -1,6 +1,7 @@
 import { RoleNames } from '@/common/constants/app.constants';
 import { BackgroundJobService } from '@/jobs/background-job.service';
 import { JobEvents } from '@/jobs/job.types';
+import { prisma } from '@/database/prisma';
 import { RoleRepository } from '@/modules/roles/role.repository';
 import { UserRepository } from '@/modules/users/user.repository';
 import { UserService } from '@/modules/users/user.service';
@@ -94,6 +95,175 @@ describe('UserService', () => {
     ).rejects.toThrow('Onboarder role cannot onboard users');
   });
 
+  it('lets PMs onboard BA and LCI stakeholders with optional organization details', async () => {
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const defaultRegion = await prisma.region.findFirstOrThrow({ where: { isDefault: true } });
+    const pm = await UserRepository.create({
+      firstName: 'Pam',
+      lastName: 'Manager',
+      email: 'pm-onboards-stakeholders@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      regionId: defaultRegion.id,
+    });
+    const pmScope = {
+      actorId: pm.id,
+      actorRole: RoleNames.PM,
+      actorRoles: [RoleNames.PM],
+      actorRegionId: defaultRegion.id,
+    };
+
+    const ba = await UserService.onboardUser(
+      {
+        firstName: 'Bea',
+        lastName: 'Associate',
+        email: 'pm-onboarded-ba@test.com',
+        roleIds: [baRole.id],
+        organizationName: 'Qeola Partners',
+        location: 'Lagos',
+      },
+      pmScope,
+    );
+    const lci = await UserService.onboardUser(
+      {
+        firstName: 'Lee',
+        lastName: 'Institution',
+        email: 'pm-onboarded-lci@test.com',
+        roleIds: [lciRole.id],
+        organizationName: 'LCI Cooperative',
+        location: 'Ibadan',
+      },
+      pmScope,
+    );
+
+    expect(ba).toMatchObject({
+      email: 'pm-onboarded-ba@test.com',
+      roles: [RoleNames.BA],
+      organizationName: 'Qeola Partners',
+      location: 'Lagos',
+    });
+    expect(lci).toMatchObject({
+      email: 'pm-onboarded-lci@test.com',
+      roles: [RoleNames.LCI],
+      organizationName: 'LCI Cooperative',
+      location: 'Ibadan',
+    });
+    await expect(UserRepository.findPmAssignment(pm.id, ba.id.toString())).resolves.toMatchObject({
+      pmId: pm.id,
+      assigneeId: ba.id,
+    });
+    await expect(UserRepository.findPmAssignment(pm.id, lci.id.toString())).resolves.toMatchObject({
+      pmId: pm.id,
+      assigneeId: lci.id,
+    });
+  });
+
+  it('validates onboarding regions and requires supervisors for admin-onboarded PMs', async () => {
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const defaultRegion = await prisma.region.findFirstOrThrow({ where: { isDefault: true } });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'pm-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+    });
+    const supervisor = await UserRepository.create({
+      firstName: 'Sue',
+      lastName: 'Supervisor',
+      email: 'pm-onboard-supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const lci = await UserRepository.create({
+      firstName: 'Lee',
+      lastName: 'Initiative',
+      email: 'initial-lci@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [lciRole.id],
+      regionId: defaultRegion.id,
+    });
+    const inactiveRegion = await prisma.region.create({
+      data: { name: 'Inactive', code: 'INACTIVE', status: 'inactive' },
+    });
+    const adminScope = {
+      actorId: admin.id.toString(),
+      actorRole: RoleNames.ADMIN,
+      actorRoles: [RoleNames.ADMIN],
+    };
+
+    await expect(
+      UserService.onboardUser(
+        {
+          firstName: 'Pam',
+          lastName: 'Manager',
+          email: 'pm-no-supervisor@test.com',
+          roleIds: [pmRole.id.toString()],
+        },
+        adminScope,
+      ),
+    ).rejects.toThrow('supervisorId is required when onboarding a PM');
+
+    await expect(
+      UserService.onboardUser(
+        {
+          firstName: 'Pam',
+          lastName: 'Manager',
+          email: 'pm-no-lci@test.com',
+          roleIds: [pmRole.id.toString()],
+          supervisorId: supervisor.id,
+        },
+        adminScope,
+      ),
+    ).rejects.toThrow('At least one LCI is required when onboarding a PM');
+
+    await expect(
+      UserService.onboardUser(
+        {
+          firstName: 'Pam',
+          lastName: 'Manager',
+          email: 'pm-inactive-region@test.com',
+          roleIds: [pmRole.id.toString()],
+          regionId: inactiveRegion.id,
+          supervisorId: supervisor.id,
+          lciIds: [lci.id],
+        },
+        adminScope,
+      ),
+    ).rejects.toThrow('Region not found');
+
+    await UserService.onboardUser(
+      {
+        firstName: 'Pam',
+        lastName: 'Manager',
+        email: 'pm-with-supervisor@test.com',
+        roleIds: [pmRole.id.toString()],
+        supervisorId: supervisor.id,
+        lciIds: [lci.id],
+      },
+      adminScope,
+    );
+
+    const onboarded = await UserRepository.findByEmail('pm-with-supervisor@test.com');
+    expect(onboarded?.supervisorId).toBe(supervisor.id);
+    await expect(
+      UserRepository.findPmAssignment(onboarded!.id, lci.id),
+    ).resolves.toMatchObject({
+      pmId: onboarded!.id,
+      assigneeId: lci.id,
+    });
+  });
+
   it('updates users through a user-updated domain event', async () => {
     const user = await UserService.createUser({
       firstName: 'Ada',
@@ -157,7 +327,7 @@ describe('UserService', () => {
 
     await expect(UserService.suspendUser(user.id.toString())).resolves.toHaveProperty(
       'status',
-      'suspended',
+      'inactive',
     );
     await expect(UserService.reactivateUser(user.id.toString())).resolves.toHaveProperty(
       'status',

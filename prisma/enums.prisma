@@ -1,6 +1,7 @@
 enum UserStatus {
   active
-  invited
+  pending
+  inactive
   suspended
   deleted
 }

@@ -164,11 +164,21 @@ describe('User routes supervisor assignment', () => {
 });
 
 describe('User routes bulk onboarding', () => {
-  it('bulk onboards invited users with the default region and invite emails', async () => {
+  it('bulk onboards pending users with the default region and invite emails', async () => {
     const region = await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
     const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
     const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const lci = await UserRepository.create({
+      firstName: 'Initial',
+      lastName: 'Lci',
+      email: 'bulk-initial-lci@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+      regionId: region.id,
+    });
     BackgroundJobService.clearRecordedEvents();
 
     await request(app)
@@ -181,6 +191,8 @@ describe('User routes bulk onboarding', () => {
           email: 'bulk-one@test.com',
           phoneNumber: '+2348011111111',
           roleIds: [pmRole.id],
+          supervisorId: supervisor.id,
+          lciIds: [lci.id],
           frontendUrl: 'https://bulk.example.com',
         },
         {
@@ -205,7 +217,7 @@ describe('User routes bulk onboarding', () => {
       include: { roles: true },
     });
     expect(users).toHaveLength(2);
-    expect(users.every((user) => user.status === 'invited')).toBe(true);
+    expect(users.every((user) => user.status === 'pending')).toBe(true);
     expect(users.every((user) => user.regionId === region.id)).toBe(true);
     expect(users.every((user) => Boolean(user.inviteToken))).toBe(true);
 

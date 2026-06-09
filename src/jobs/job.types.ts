@@ -55,6 +55,7 @@ export interface EmailJobData {
     | 'account_reactivated'
     | 'assessment_assigned'
     | 'assessment_reminder'
+    | 'assessment_started'
     | 'feedback_submitted'
     | 'feedback_reviewed';
   to: string;
@@ -66,9 +67,22 @@ export interface EmailJobData {
   cycleName?: string;
   startDate?: string;
   endDate?: string;
+  assessmentKind?: string;
+  roleLabel?: string;
   pmName?: string;
   reviewerName?: string;
   reviewStatus?: string;
+}
+export interface NotificationJobData {
+  userId: string;
+  actorId?: string | null;
+  type: string;
+  title: string;
+  message: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  actionUrl?: string | null;
+  metadata?: Record<string, unknown>;
 }
 export interface AuditJobData {
   actorId?: string;

@@ -24,7 +24,7 @@ export const authenticate = asyncWrapper(
       throw UnauthorizedError('Invalid access token');
     }
     const user = await UserRepository.findById(decoded.sub);
-    if (!user || user.deletedAt || user.status === 'suspended')
+    if (!user || user.deletedAt || ['inactive', 'suspended'].includes(user.status))
       throw UnauthorizedError('User account is not accessible');
     req.currentUser = user;
     next();

@@ -100,7 +100,7 @@ describe('AuthService', () => {
     expect(result.user.onboardedById).toBe(admin.id);
   });
 
-  it('rejects bad passwords and suspended accounts', async () => {
+  it('rejects bad passwords and inactive accounts', async () => {
     await AuthService.register({
       firstName: 'Ada',
       lastName: 'User',
@@ -110,10 +110,10 @@ describe('AuthService', () => {
     await expect(AuthService.login({ email: 'a@test.com', password: 'bad' })).rejects.toThrow(
       'Invalid email or password',
     );
-    await prisma.user.update({ where: { email: 'a@test.com' }, data: { status: 'suspended' } });
+    await prisma.user.update({ where: { email: 'a@test.com' }, data: { status: 'inactive' } });
     await expect(
       AuthService.login({ email: 'a@test.com', password: 'Password1!' }),
-    ).rejects.toThrow('Account suspended');
+    ).rejects.toThrow('Account inactive');
   });
 
   it('logs out and refreshes tokens using hashed refresh-token storage', async () => {
@@ -207,11 +207,11 @@ describe('AuthService', () => {
       firstName: 'Invited',
       lastName: 'User',
       email: 'social@test.com',
-      status: 'invited',
+      status: 'pending',
       inviteToken: token.hashed,
       inviteTokenExpiresAt: new Date(Date.now() + 10000),
     });
-    jest.spyOn(SocialAuthService, 'verifyInviteToken').mockResolvedValueOnce({
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
       provider: 'GOOGLE',
       email: 'social@test.com',
       firstName: 'Google',
@@ -232,17 +232,137 @@ describe('AuthService', () => {
     expect(updated?.socialAuthProvider).toBe('GOOGLE');
   });
 
+  it('logs in with a linked social identity', async () => {
+    const user = await UserRepository.create({
+      firstName: 'Social',
+      lastName: 'User',
+      email: 'social-login@test.com',
+      status: 'active',
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        socialAuthProvider: 'GOOGLE',
+        failedLoginAttempts: 2,
+        lastFailedLoginAt: new Date(),
+      },
+    });
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
+      provider: 'GOOGLE',
+      email: 'social-login@test.com',
+      firstName: 'Google',
+      lastName: 'Profile',
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    const result = await AuthService.socialLogin(
+      {
+        provider: 'GOOGLE',
+        idToken: 'verified.google.id.token',
+      },
+      '127.0.0.1',
+      'jest',
+    );
+
+    expect(result.tokens.accessToken).toBeTruthy();
+    expect(result.tokens.refreshToken).toBeTruthy();
+    expect(result.user.email).toBe('social-login@test.com');
+    const updated = await prisma.user.findUnique({ where: { id: user.id } });
+    expect(updated?.failedLoginAttempts).toBe(0);
+    expect(updated?.lastFailedLoginAt).toBeNull();
+    expect(updated?.lastLoginAt).toBeTruthy();
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.USER_LOGGED_IN,
+          data: expect.objectContaining({
+            ipAddress: '127.0.0.1',
+            userAgent: 'jest',
+            newValue: { provider: 'GOOGLE' },
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects social login for unlinked pending inactive or mismatched provider users', async () => {
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
+      provider: 'GOOGLE',
+      email: 'password-only@test.com',
+    });
+    await UserRepository.create({
+      firstName: 'Password',
+      lastName: 'Only',
+      email: 'password-only@test.com',
+      password: 'Password1!',
+      status: 'active',
+    });
+    await expect(
+      AuthService.socialLogin({ provider: 'GOOGLE', idToken: 'verified.google.id.token' }),
+    ).rejects.toThrow('Social login is not enabled for this provider');
+
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
+      provider: 'GOOGLE',
+      email: 'pending-social@test.com',
+    });
+    await UserRepository.create({
+      firstName: 'Invited',
+      lastName: 'Social',
+      email: 'pending-social@test.com',
+      status: 'pending',
+    });
+    await expect(
+      AuthService.socialLogin({ provider: 'GOOGLE', idToken: 'verified.google.id.token' }),
+    ).rejects.toThrow('Please accept your invitation first');
+
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
+      provider: 'LINKEDIN',
+      email: 'mismatch-social@test.com',
+    });
+    const mismatch = await UserRepository.create({
+      firstName: 'Mismatch',
+      lastName: 'Social',
+      email: 'mismatch-social@test.com',
+      status: 'active',
+    });
+    await prisma.user.update({
+      where: { id: mismatch.id },
+      data: { socialAuthProvider: 'GOOGLE' },
+    });
+    await expect(
+      AuthService.socialLogin({ provider: 'LINKEDIN', idToken: 'verified.linkedin.id.token' }),
+    ).rejects.toThrow('Social login is not enabled for this provider');
+
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
+      provider: 'GOOGLE',
+      email: 'inactive-social@test.com',
+    });
+    const inactive = await UserRepository.create({
+      firstName: 'Inactive',
+      lastName: 'Social',
+      email: 'inactive-social@test.com',
+      status: 'inactive',
+    });
+    await prisma.user.update({
+      where: { id: inactive.id },
+      data: { socialAuthProvider: 'GOOGLE' },
+    });
+    await expect(
+      AuthService.socialLogin({ provider: 'GOOGLE', idToken: 'verified.google.id.token' }),
+    ).rejects.toThrow('Account inactive');
+  });
+
   it('rejects social invite acceptance when verified email does not match invite', async () => {
     const token = TokenHashUtil.generate();
     await UserRepository.create({
       firstName: 'Invited',
       lastName: 'User',
       email: 'social@test.com',
-      status: 'invited',
+      status: 'pending',
       inviteToken: token.hashed,
       inviteTokenExpiresAt: new Date(Date.now() + 10000),
     });
-    jest.spyOn(SocialAuthService, 'verifyInviteToken').mockResolvedValueOnce({
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
       provider: 'LINKEDIN',
       email: 'different@test.com',
       firstName: 'LinkedIn',

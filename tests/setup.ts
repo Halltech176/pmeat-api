@@ -24,6 +24,7 @@ afterAll(async () => {
 afterEach(async () => {
   await prisma.assessmentResponse.deleteMany();
   await prisma.assessmentAttempt.deleteMany();
+  await prisma.notification.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.pmAssignment.deleteMany();
   await prisma.userRole.deleteMany();

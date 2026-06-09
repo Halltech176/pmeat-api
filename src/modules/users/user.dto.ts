@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { UserStatusType } from '../../common/constants/app.constants';
-import { personNameSchema, phoneSchema, urlSchema } from '../../common/validation/common.schemas';
+import {
+  labelSchema,
+  personNameSchema,
+  phoneSchema,
+  urlSchema,
+} from '../../common/validation/common.schemas';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 
 const passwordSchema = z
@@ -17,16 +22,20 @@ export const createUserSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
   password: passwordSchema.optional(),
   phoneNumber: phoneSchema.optional(),
+  organizationName: labelSchema.optional(),
+  location: labelSchema.optional(),
   roles: z.array(uuidSchema).optional(),
   regionId: uuidSchema.optional(),
   supervisorId: uuidSchema.optional(),
-  status: z.enum(['active', 'invited', 'suspended', 'deleted']).optional(),
+  status: z.enum(['active', 'pending', 'inactive', 'suspended', 'deleted']).optional(),
 });
 
 export const updateUserSchema = z.object({
   firstName: personNameSchema.optional(),
   lastName: personNameSchema.optional(),
   phoneNumber: phoneSchema.optional(),
+  organizationName: labelSchema.optional(),
+  location: labelSchema.optional(),
   avatar: urlSchema.optional(),
 });
 
@@ -41,6 +50,7 @@ export const onboardUserSchema = onboardUserBaseSchema.extend({
   regionId: uuidSchema.optional(),
   supervisorId: uuidSchema.optional(),
   pmId: uuidSchema.optional(),
+  lciIds: z.array(uuidSchema).optional(),
   frontendUrl: urlSchema.optional(),
 });
 
@@ -66,6 +76,8 @@ export interface IUser {
   email: string;
   password?: string | null;
   phoneNumber?: string | null;
+  organizationName?: string | null;
+  location?: string | null;
   avatar?: string | null;
   status: UserStatusType;
   regionId?: string | null;
@@ -117,6 +129,8 @@ export const UserSearchableFields = [
   'lastName',
   'email',
   'phoneNumber',
+  'organizationName',
+  'location',
   'roles.name',
   'regionId.name',
   'regionId.code',
@@ -127,6 +141,8 @@ export const UserSelectableFields = [
   'lastName',
   'email',
   'phoneNumber',
+  'organizationName',
+  'location',
   'avatar',
   'status',
   'regionId',

@@ -7,7 +7,13 @@ import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from '../users/user.repository';
 import { serializeUser, SerializedUser } from '../users/user.serializer';
-import { AuthMessages, LoginDto, RegisterDto, SocialAcceptInviteDto } from './auth.dto';
+import {
+  AuthMessages,
+  LoginDto,
+  RegisterDto,
+  SocialAcceptInviteDto,
+  SocialLoginDto,
+} from './auth.dto';
 import { AuthRepository } from './auth.repository';
 import { SocialAuthService } from './social-auth.service';
 
@@ -30,6 +36,10 @@ async function issueTokens(userId: string, role: string, ipAddress?: string, use
 
 function lockoutUntil(): Date {
   return new Date(Date.now() + appConfig.loginLockout.lockoutMinutes * 60 * 1000);
+}
+
+function isBlockedStatus(status: string): boolean {
+  return [UserStatus.INACTIVE, UserStatus.SUSPENDED].includes(status as never);
 }
 
 async function recordFailedLogin(user: {
@@ -79,9 +89,9 @@ export const AuthService = {
       if (user) await recordFailedLogin(user);
       throw UnauthorizedError('Invalid email or password');
     }
-    if (user.status === UserStatus.INVITED)
+    if (user.status === UserStatus.PENDING)
       throw UnauthorizedError('Please accept your invitation first');
-    if (user.status === UserStatus.SUSPENDED) throw UnauthorizedError('Account suspended');
+    if (isBlockedStatus(user.status)) throw UnauthorizedError('Account inactive');
 
     await prisma.user.update({
       where: { id: user.id },
@@ -100,6 +110,46 @@ export const AuthService = {
       userId: user.id,
       ipAddress,
       userAgent,
+    });
+
+    return { user: responseUser, tokens };
+  },
+
+  async socialLogin(dto: SocialLoginDto, ipAddress?: string, userAgent?: string) {
+    const socialProfile = await SocialAuthService.verifyIdToken(dto.provider, dto.idToken);
+    const user = await prisma.user.findUnique({ where: { email: socialProfile.email } });
+
+    if (!user) throw UnauthorizedError('Invalid social login');
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw UnauthorizedError('Account temporarily locked. Reset your password to regain access.');
+    }
+    if (user.status === UserStatus.PENDING)
+      throw UnauthorizedError('Please accept your invitation first');
+    if (isBlockedStatus(user.status)) throw UnauthorizedError('Account inactive');
+    if (user.status === UserStatus.DELETED || user.deletedAt)
+      throw UnauthorizedError('Invalid social login');
+    if (user.socialAuthProvider !== dto.provider) {
+      throw UnauthorizedError('Social login is not enabled for this provider');
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastLoginAt: new Date(),
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastFailedLoginAt: null,
+      },
+    });
+
+    const responseUser = await publicUser(user.id);
+    const tokens = await issueTokens(user.id, primaryRole(responseUser), ipAddress, userAgent);
+
+    await BackgroundJobService.emit(JobEvents.USER_LOGGED_IN, {
+      userId: user.id,
+      ipAddress,
+      userAgent,
+      newValue: { provider: dto.provider },
     });
 
     return { user: responseUser, tokens };
@@ -187,7 +237,7 @@ export const AuthService = {
       where: {
         inviteToken: hashed,
         inviteTokenExpiresAt: { gt: new Date() },
-        status: UserStatus.INVITED,
+        status: UserStatus.PENDING,
       },
     });
     if (!user) throw BadRequestError('Invalid or expired invite token');
@@ -217,13 +267,13 @@ export const AuthService = {
   },
 
   async acceptInviteWithSocial(dto: SocialAcceptInviteDto, ipAddress?: string, userAgent?: string) {
-    const socialProfile = await SocialAuthService.verifyInviteToken(dto.provider, dto.idToken);
+    const socialProfile = await SocialAuthService.verifyIdToken(dto.provider, dto.idToken);
     const hashed = TokenHashUtil.hash(dto.token);
     const user = await prisma.user.findFirst({
       where: {
         inviteToken: hashed,
         inviteTokenExpiresAt: { gt: new Date() },
-        status: UserStatus.INVITED,
+        status: UserStatus.PENDING,
       },
     });
     if (!user) throw BadRequestError('Invalid or expired invite token');
@@ -266,3 +316,4 @@ export const AuthService = {
     return publicUser(userId);
   },
 };
+

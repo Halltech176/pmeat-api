@@ -1,12 +1,19 @@
 import { AuditActions } from '../common/constants/audit.actions';
 import { appConfig } from '../config';
 import { logger } from '../common/logging/logger';
-import { AuditJobData, DomainEventData, EmailJobData, JobEvent, JobEvents } from './job.types';
+import {
+  AuditJobData,
+  DomainEventData,
+  EmailJobData,
+  JobEvent,
+  JobEvents,
+  NotificationJobData,
+} from './job.types';
 
 interface DomainSideEffects {
   audit?: AuditJobData;
   email?: EmailJobData;
-  notification?: Record<string, unknown>;
+  notification?: NotificationJobData;
 }
 
 interface RecordedEvent {
@@ -21,48 +28,158 @@ function userEntity(data: DomainEventData): string | undefined {
   return data.entityId ?? data.userId ?? data.actorId;
 }
 
+function notificationFor(data: DomainEventData, input: Omit<NotificationJobData, 'userId'>): NotificationJobData | undefined {
+  const userId = data.userId ?? data.actorId;
+  if (!userId) return undefined;
+  return { userId, actorId: data.actorId, ...input };
+}
+
+function valueRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+function namedEntity(data: DomainEventData, fallback: string): string {
+  const next = valueRecord(data.newValue);
+  const previous = valueRecord(data.oldValue);
+  const name = next.name ?? previous.name;
+  return typeof name === 'string' && name.trim() ? name : fallback;
+}
+
+function cycleStatus(data: DomainEventData): string | undefined {
+  const status = valueRecord(data.newValue).status ?? valueRecord(data.oldValue).status;
+  return typeof status === 'string' ? status.toLowerCase().replace(/_/g, ' ') : undefined;
+}
+
+function cycleNotificationCopy(event: JobEvent, data: DomainEventData) {
+  const cycleName = namedEntity(data, 'This assessment cycle');
+  const status = cycleStatus(data);
+  switch (event) {
+    case JobEvents.ASSESSMENT_CYCLE_CREATED:
+      return {
+        title: 'Assessment cycle draft created',
+        message: `${cycleName} was created as a draft. Complete the setup and publish it when participants should be notified.`,
+      };
+    case JobEvents.ASSESSMENT_CYCLE_UPDATED:
+      return {
+        title: 'Assessment cycle updated',
+        message: status
+          ? `${cycleName} was updated and is currently ${status}. Review the cycle details before the next step.`
+          : `${cycleName} was updated. Review the cycle details before the next step.`,
+      };
+    case JobEvents.ASSESSMENT_CYCLE_PUBLISHED:
+      return {
+        title: 'Assessment cycle published',
+        message: status === 'active'
+          ? `${cycleName} is active. Eligible PMs, LCIs, and BAs are being notified to start their assessments.`
+          : `${cycleName} was published and is ${status ?? 'scheduled'}. Eligible participants will be notified when it becomes active.`,
+      };
+    case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
+      return {
+        title: 'Assessment cycle completed',
+        message: `${cycleName} is completed. Results, aggregation, and reporting are ready for permitted users.`,
+      };
+    case JobEvents.ASSESSMENT_CYCLE_CANCELLED:
+      return {
+        title: 'Assessment cycle cancelled',
+        message: `${cycleName} was cancelled. Participants should no longer submit responses for this cycle.`,
+      };
+    case JobEvents.ASSESSMENT_CYCLE_DELETED:
+      return {
+        title: 'Assessment cycle deleted',
+        message: `${cycleName} was deleted while still in draft, so participants were not notified.`,
+      };
+    default:
+      return {
+        title: 'Assessment cycle updated',
+        message: `${cycleName} changed. Review the cycle details for the next action.`,
+      };
+  }
+}
+
+function attemptNotificationCopy(event: JobEvent, data: DomainEventData) {
+  const metadata = data.metadata ?? {};
+  const email = metadata.email as EmailJobData | undefined;
+  const cycleName = email?.cycleName ?? 'this assessment cycle';
+  const pmName = email?.pmName ?? 'the PM';
+  switch (event) {
+    case JobEvents.ASSESSMENT_ATTEMPT_STARTED:
+      return {
+        title: 'Assessment attempt started',
+        message: `${cycleName} has been started for ${pmName}. The attempt can continue until it is submitted.`,
+      };
+    case JobEvents.ASSESSMENT_ATTEMPT_UPDATED:
+      return {
+        title: 'Assessment response saved',
+        message: `A response was saved for ${cycleName}. The respondent must answer any required AI follow-up before moving to the next question.`,
+      };
+    case JobEvents.ASSESSMENT_ATTEMPT_SUBMITTED:
+      return {
+        title: 'Assessment submitted',
+        message: `${cycleName} was submitted for ${pmName}. Supervisor review is available when the cycle is under review.`,
+      };
+    case JobEvents.ASSESSMENT_ATTEMPT_REVIEWED:
+      return {
+        title: 'Assessment review completed',
+        message: `${cycleName} feedback for ${pmName} has been reviewed. The respondent can now see the review outcome.`,
+      };
+    default:
+      return {
+        title: 'Assessment activity updated',
+        message: `${cycleName} changed for ${pmName}. Review the assessment details for the next action.`,
+      };
+  }
+}
+
 function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEffects {
   const entityId = userEntity(data);
-  const assessmentCycleAudit = (action: string): DomainSideEffects => ({
-    audit: {
-      actorId: data.actorId,
-      actorRole: data.actorRole,
-      action,
-      entityType: 'assessmentCycle',
-      entityId,
-      oldValue: data.oldValue,
-      newValue: data.newValue,
-      metadata: data.metadata,
-    },
-    notification: {
-      type: event,
-      entityType: 'assessmentCycle',
-      entityId,
-      actorId: data.actorId,
-      metadata: data.metadata,
-    },
-  });
-  const assessmentAttemptAudit = (action: string): DomainSideEffects => ({
-    audit: {
-      actorId: data.actorId,
-      actorRole: data.actorRole,
-      action,
-      entityType: 'assessmentAttempt',
-      entityId,
-      oldValue: data.oldValue,
-      newValue: data.newValue,
-      metadata: data.metadata,
-    },
-    notification: {
-      type: event,
-      entityType: 'assessmentAttempt',
-      entityId,
-      actorId: data.actorId,
-      userId: data.userId,
-      metadata: data.metadata,
-    },
-    email: data.metadata?.email as EmailJobData | undefined,
-  });
+  const assessmentCycleAudit = (action: string): DomainSideEffects => {
+    const copy = cycleNotificationCopy(event, data);
+    return {
+      audit: {
+        actorId: data.actorId,
+        actorRole: data.actorRole,
+        action,
+        entityType: 'assessmentCycle',
+        entityId,
+        oldValue: data.oldValue,
+        newValue: data.newValue,
+        metadata: data.metadata,
+      },
+      notification: notificationFor(data, {
+        type: event,
+        title: copy.title,
+        message: copy.message,
+        entityType: 'assessmentCycle',
+        entityId,
+        metadata: data.metadata,
+      }),
+    };
+  };
+  const assessmentAttemptAudit = (action: string): DomainSideEffects => {
+    const copy = attemptNotificationCopy(event, data);
+    return {
+      audit: {
+        actorId: data.actorId,
+        actorRole: data.actorRole,
+        action,
+        entityType: 'assessmentAttempt',
+        entityId,
+        oldValue: data.oldValue,
+        newValue: data.newValue,
+        metadata: data.metadata,
+      },
+      notification: notificationFor(data, {
+        type: event,
+        title: copy.title,
+        message: copy.message,
+        entityType: 'assessmentAttempt',
+        entityId,
+        actionUrl: (data.metadata?.email as EmailJobData | undefined)?.assessmentUrl,
+        metadata: data.metadata,
+      }),
+      email: data.metadata?.email as EmailJobData | undefined,
+    };
+  };
 
   switch (event) {
     case JobEvents.AUDIT_LOG:
@@ -72,7 +189,7 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
       return { email: (data.metadata?.email ?? data) as EmailJobData };
 
     case JobEvents.SEND_NOTIFICATION:
-      return { notification: data.metadata ?? { data } };
+      return { notification: data.metadata as unknown as NotificationJobData };
 
     case JobEvents.USER_REGISTERED:
       return {
@@ -298,9 +415,36 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
 async function enqueueSideEffects(event: JobEvent, sideEffects: DomainSideEffects): Promise<void> {
   const { auditQueue, emailQueue, notificationQueue } = await import('../queues');
 
+  logger.info(
+    {
+      event: 'background_side_effects_enqueue_started',
+      jobEvent: event,
+      hasAudit: Boolean(sideEffects.audit),
+      hasEmail: Boolean(sideEffects.email),
+      hasNotification: Boolean(sideEffects.notification),
+      emailType: sideEffects.email?.type,
+      emailTo: sideEffects.email?.to,
+      notificationType: sideEffects.notification?.type,
+      notificationUserId: sideEffects.notification?.userId,
+    },
+    'Enqueuing background side effects',
+  );
+
   if (sideEffects.audit) await auditQueue.add(event, sideEffects.audit);
   if (sideEffects.email) await emailQueue.add(event, sideEffects.email);
   if (sideEffects.notification) await notificationQueue.add(event, sideEffects.notification);
+
+  logger.info(
+    {
+      event: 'background_side_effects_enqueue_completed',
+      jobEvent: event,
+      emailType: sideEffects.email?.type,
+      emailTo: sideEffects.email?.to,
+      notificationType: sideEffects.notification?.type,
+      notificationUserId: sideEffects.notification?.userId,
+    },
+    'Background side effects enqueued',
+  );
 }
 
 export class BackgroundJobService {
@@ -311,6 +455,20 @@ export class BackgroundJobService {
   static async emit(event: JobEvent, data: DomainEventData): Promise<void> {
     const sideEffects = buildSideEffects(event, data);
     if (appConfig.isTest) {
+      logger.debug(
+        {
+          event: 'background_side_effects_recorded_for_test',
+          jobEvent: event,
+          hasAudit: Boolean(sideEffects.audit),
+          hasEmail: Boolean(sideEffects.email),
+          hasNotification: Boolean(sideEffects.notification),
+          emailType: sideEffects.email?.type,
+          emailTo: sideEffects.email?.to,
+          notificationType: sideEffects.notification?.type,
+          notificationUserId: sideEffects.notification?.userId,
+        },
+        'Recorded background side effects in test mode',
+      );
       recordedEvents.push({ event, data, sideEffects });
       return;
     }

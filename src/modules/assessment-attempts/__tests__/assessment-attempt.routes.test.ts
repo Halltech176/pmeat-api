@@ -183,6 +183,29 @@ describe('AssessmentAttempt routes', () => {
       .expect((res) => expect(res.body.data.status).toBe('SUBMITTED'));
 
     await request(app)
+      .post(`/api/v1/assessment-attempts/${attemptId}/review`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ reviewStatus: 'APPROVED', notes: 'Looks ready for cycle review.' })
+      .expect(422)
+      .expect((res) =>
+        expect(res.body.error.message).toBe(
+          'Supervisor review is available only after the assessment cycle closes.',
+        ),
+      );
+
+    await prisma.assessmentCycle.update({
+      where: { id: cycle.id },
+      data: { status: 'UNDER_REVIEW' },
+    });
+
+    await request(app)
+      .post(`/api/v1/assessment-attempts/${attemptId}/review`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ reviewStatus: 'APPROVED', notes: 'Looks ready for cycle review.' })
+      .expect(200)
+      .expect((res) => expect(res.body.data.reviewStatus).toBe('APPROVED'));
+
+    await request(app)
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({ responses: [{ questionId: questions[0].id, ratingValue: 5 }] })

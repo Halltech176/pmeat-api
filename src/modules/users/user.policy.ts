@@ -113,6 +113,7 @@ export const UserPolicy = {
   canManagePm(pm: { id: string; supervisorId?: string | null }, scope?: UserAccessScope): boolean {
     if (this.isAdmin(scope)) return true;
     const actorId = scope?.actorId;
+    if (this.isPm(scope) && actorId === pm.id) return true;
     return this.isSupervisor(scope) && Boolean(actorId) && pm.supervisorId === actorId;
   },
 

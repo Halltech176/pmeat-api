@@ -150,7 +150,7 @@ function namesFromPayload(payload: JwtPayload): { firstName?: string; lastName?:
 }
 
 export const SocialAuthService = {
-  async verifyInviteToken(provider: SocialProvider, idToken: string): Promise<VerifiedSocialProfile> {
+  async verifyIdToken(provider: SocialProvider, idToken: string): Promise<VerifiedSocialProfile> {
     const config = providerConfig[provider];
     const token = splitJwt(idToken);
     const keys = await fetchJwks(config.jwksUrl);
@@ -161,5 +161,9 @@ export const SocialAuthService = {
       email: token.payload.email!.toLowerCase(),
       ...namesFromPayload(token.payload),
     };
+  },
+
+  verifyInviteToken(provider: SocialProvider, idToken: string): Promise<VerifiedSocialProfile> {
+    return this.verifyIdToken(provider, idToken);
   },
 };

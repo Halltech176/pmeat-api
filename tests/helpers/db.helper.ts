@@ -3,6 +3,7 @@ import { prisma } from '../../src/database/prisma';
 export async function clearDatabase(): Promise<void> {
   await prisma.assessmentResponse.deleteMany();
   await prisma.assessmentAttempt.deleteMany();
+  await prisma.notification.deleteMany();
   await prisma.assessmentCycle.deleteMany();
   await prisma.assessmentTemplateQuestionOption.deleteMany();
   await prisma.assessmentTemplateQuestion.deleteMany();
@@ -12,6 +13,7 @@ export async function clearDatabase(): Promise<void> {
   await prisma.userRole.deleteMany();
   await prisma.rolePermission.deleteMany();
   await prisma.auditLog.deleteMany();
+  await prisma.notification.deleteMany();
   await prisma.user.deleteMany();
   await prisma.role.deleteMany();
   await prisma.permission.deleteMany();

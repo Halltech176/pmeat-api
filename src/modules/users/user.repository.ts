@@ -56,6 +56,8 @@ async function toCreateInput(dto: UserCreateData): Promise<Prisma.UserCreateInpu
     email: dto.email.toLowerCase(),
     password: dto.password ? await PasswordUtil.hash(dto.password) : undefined,
     phoneNumber: dto.phoneNumber,
+    organizationName: dto.organizationName,
+    location: dto.location,
     status: dto.status,
     region: dto.regionId ? { connect: { id: dto.regionId } } : undefined,
     supervisor: dto.supervisorId ? { connect: { id: dto.supervisorId } } : undefined,
@@ -210,7 +212,7 @@ export const UserRepository = {
   },
 
   suspend(id: string) {
-    return this.update(id, { status: 'suspended' });
+    return this.update(id, { status: 'inactive' });
   },
 
   reactivate(id: string) {

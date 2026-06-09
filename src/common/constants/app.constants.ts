@@ -8,7 +8,8 @@ export const RoleNames = {
 export type RoleName = (typeof RoleNames)[keyof typeof RoleNames];
 export const UserStatus = {
   ACTIVE: 'active',
-  INVITED: 'invited',
+  PENDING: 'pending',
+  INACTIVE: 'inactive',
   SUSPENDED: 'suspended',
   DELETED: 'deleted',
 } as const;

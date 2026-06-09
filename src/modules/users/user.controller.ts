@@ -111,7 +111,7 @@ export const UserController = {
   ),
   suspend: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
-      message: 'User access has been suspended.',
+      message: 'User access has been marked inactive.',
       data: await UserService.suspendUser(req.params.id, req.currentUser?.id.toString()),
     }),
   ),

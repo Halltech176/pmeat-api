@@ -69,6 +69,10 @@ export const assignPmSchema = z.object({
   assigneeId: uuidSchema,
 });
 
+export const resendInviteSchema = z.object({
+  frontendUrl: urlSchema.optional(),
+});
+
 export interface IUser {
   id: string;
   firstName: string;
@@ -105,6 +109,7 @@ export type UpdateUserDto = z.infer<typeof updateUserSchema>;
 export type OnboardUserDto = z.infer<typeof onboardUserSchema>;
 export type BulkOnboardUsersDto = z.infer<typeof bulkOnboardUsersSchema>;
 export type AssignPmDto = z.infer<typeof assignPmSchema>;
+export type ResendInviteDto = z.infer<typeof resendInviteSchema>;
 
 export const UserAllowedFilters = [
   'id',

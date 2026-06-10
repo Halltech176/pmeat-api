@@ -8,8 +8,12 @@ import { idParamSchema, validateRequest } from '../../common/middlewares/validat
 import { AssessmentCycleController } from './assessment-cycles.controller';
 import {
   cancelAssessmentCycleSchema,
+  createAssessmentCycleQuestionsSchema,
+  createAssessmentCycleSectionSchema,
   createAssessmentCycleSchema,
   listAssessmentCyclesQuerySchema,
+  updateAssessmentCycleQuestionSchema,
+  updateAssessmentCycleSectionSchema,
   updateAssessmentCycleSchema,
 } from './assessment-cycles.dto';
 
@@ -75,4 +79,46 @@ assessmentCycleRoutes.delete(
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),
   AssessmentCycleController.remove,
+);
+assessmentCycleRoutes.post(
+  '/:id/sections',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: createAssessmentCycleSectionSchema }),
+  AssessmentCycleController.addSection,
+);
+assessmentCycleRoutes.patch(
+  '/sections/:id',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: updateAssessmentCycleSectionSchema }),
+  AssessmentCycleController.updateSection,
+);
+assessmentCycleRoutes.delete(
+  '/sections/:id',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.deleteSection,
+);
+assessmentCycleRoutes.post(
+  '/sections/:id/questions',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: createAssessmentCycleQuestionsSchema }),
+  AssessmentCycleController.addQuestion,
+);
+assessmentCycleRoutes.patch(
+  '/questions/:id',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: updateAssessmentCycleQuestionSchema }),
+  AssessmentCycleController.updateQuestion,
+);
+assessmentCycleRoutes.delete(
+  '/questions/:id',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.deleteQuestion,
 );

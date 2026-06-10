@@ -7,9 +7,13 @@ import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { RegionService } from '../regions/region.service';
 import {
   CancelAssessmentCycleDto,
+  CreateAssessmentCycleQuestionsDto,
+  CreateAssessmentCycleSectionDto,
   CreateAssessmentCycleDto,
   IAssessmentCycle,
   UpdateAssessmentCycleDto,
+  UpdateAssessmentCycleQuestionDto,
+  UpdateAssessmentCycleSectionDto,
 } from './assessment-cycles.dto';
 import { AssessmentCyclePolicy } from './assessment-cycles.policy';
 import { AssessmentCycleRepository, isUniqueConstraintError } from './assessment-cycles.repository';
@@ -54,6 +58,14 @@ async function assertTemplateActive(assessmentTemplateId: string): Promise<void>
   ) {
     throw UnprocessableError(
       'Assessment template must have at least one section and one question before use.',
+    );
+  }
+}
+
+function assertCycleStructureComplete(cycle: IAssessmentCycle): void {
+  if (!cycle.sections?.length || cycle.sections.some((section) => section.questions.length === 0)) {
+    throw UnprocessableError(
+      'Assessment cycle must have at least one section and one question before use.',
     );
   }
 }
@@ -226,6 +238,10 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
     'Resolving assessment cycle notification recipients',
   );
   if (cycle.targetRoles.includes(RoleNames.PM)) {
+    const userDiagnostics = await AssessmentCycleRepository.findTargetUserDiagnostics({
+      ...cycle,
+      targetRoles: [RoleNames.PM],
+    });
     const users = await AssessmentCycleRepository.findTargetUsers({
       ...cycle,
       targetRoles: [RoleNames.PM],
@@ -239,6 +255,10 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
           id: user.id,
           email: user.email,
           firstName: user.firstName,
+        })),
+        statusBreakdown: userDiagnostics.map((item) => ({
+          status: item.status,
+          count: item._count._all,
         })),
       },
       'Resolved PM self-assessment recipients',
@@ -255,6 +275,10 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
 
   const feedbackRoles = stakeholderRoles(cycle.targetRoles);
   if (feedbackRoles.length > 0) {
+    const userDiagnostics = await AssessmentCycleRepository.findTargetUserDiagnostics({
+      ...cycle,
+      targetRoles: feedbackRoles,
+    });
     const assignments = await AssessmentCycleRepository.findPendingFeedbackAssignments({
       ...cycle,
       targetRoles: feedbackRoles,
@@ -271,6 +295,10 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
           assigneeFirstName: assignment.assignee.firstName,
           pmId: assignment.pm.id,
           pmName: userFullName(assignment.pm),
+        })),
+        assigneeStatusBreakdown: userDiagnostics.map((item) => ({
+          status: item.status,
+          count: item._count._all,
         })),
       },
       'Resolved stakeholder feedback recipients',
@@ -324,6 +352,7 @@ async function validateReadyForScheduling(cycle: {
   AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
   await assertTemplateActive(cycle.assessmentTemplateId);
   await assertNoOverlap(cycle);
+  if ('sections' in cycle) assertCycleStructureComplete(cycle as IAssessmentCycle);
 }
 
 async function validateDraft(cycle: {
@@ -340,7 +369,14 @@ async function validateDraft(cycle: {
 export const AssessmentCycleService = {
   async createAssessmentCycle(dto: CreateAssessmentCycleDto, actorId: string) {
     const regionId = await requiredDefaultRegionId();
-    await validateDraft(dto);
+    if (dto.status === 'ACTIVE') {
+      await validateReadyForScheduling({ ...dto, regionId });
+      if (dto.startDate > new Date()) {
+        throw UnprocessableError('Active cycles must start immediately or have a past start date.');
+      }
+    } else {
+      await validateDraft(dto);
+    }
 
     try {
       const cycle = await AssessmentCycleRepository.create({
@@ -349,6 +385,26 @@ export const AssessmentCycleService = {
         createdById: actorId,
       });
       await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CREATED, actorId, cycle.id, undefined, cycle);
+      if (cycle.status === 'ACTIVE') {
+        await emitCycleEvent(
+          JobEvents.ASSESSMENT_CYCLE_PUBLISHED,
+          actorId,
+          cycle.id,
+          undefined,
+          cycle,
+        );
+        const notifiedCount = await notifyTargetUsers(cycle);
+        logger.info(
+          {
+            event: 'assessment_cycle_created_active_notifications_dispatched',
+            cycleId: cycle.id,
+            cycleName: cycle.name,
+            status: cycle.status,
+            notifiedCount,
+          },
+          'Active assessment cycle creation notifications dispatched',
+        );
+      }
       return cycle;
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -370,6 +426,11 @@ export const AssessmentCycleService = {
   async updateAssessmentCycle(id: string, dto: UpdateAssessmentCycleDto, actorId: string) {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertEditable(existing, dto);
+    if (dto.assessmentTemplateId && dto.assessmentTemplateId !== existing.assessmentTemplateId) {
+      throw UnprocessableError(
+        'Assessment template cannot be changed after cycle creation. Create a new cycle from the desired template.',
+      );
+    }
     const next = AssessmentCyclePolicy.mergeCycle(existing, dto);
     AssessmentCyclePolicy.validateCycle(next);
     if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
@@ -506,5 +567,86 @@ export const AssessmentCycleService = {
       }
     }
     return { cycles: cycles.length, sent };
+  },
+
+  async addSection(
+    cycleId: string,
+    dto: CreateAssessmentCycleSectionDto,
+    actorId: string,
+  ) {
+    const existing = await getExisting(cycleId);
+    if (existing.status !== 'DRAFT') {
+      throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
+    }
+    const updated = await AssessmentCycleRepository.addSection(cycleId, dto, actorId);
+    if (!updated) throw NotFoundError('Assessment cycle not found.');
+    return updated;
+  },
+
+  async updateSection(
+    sectionId: string,
+    dto: UpdateAssessmentCycleSectionDto,
+    actorId: string,
+  ) {
+    const section = await AssessmentCycleRepository.findSectionById(sectionId);
+    if (!section) throw NotFoundError('Assessment cycle section not found.');
+    if (section.cycle.status !== 'DRAFT') {
+      throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
+    }
+    const updated = await AssessmentCycleRepository.updateSection(sectionId, dto, actorId);
+    if (!updated) throw NotFoundError('Assessment cycle section not found.');
+    return updated;
+  },
+
+  async deleteSection(sectionId: string, actorId: string) {
+    const section = await AssessmentCycleRepository.findSectionById(sectionId);
+    if (!section) throw NotFoundError('Assessment cycle section not found.');
+    if (section.cycle.status !== 'DRAFT') {
+      throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
+    }
+    const updated = await AssessmentCycleRepository.deleteSection(sectionId, actorId);
+    if (!updated) throw NotFoundError('Assessment cycle section not found.');
+    return updated;
+  },
+
+  async addQuestions(
+    sectionId: string,
+    dto: CreateAssessmentCycleQuestionsDto,
+    actorId: string,
+  ) {
+    const section = await AssessmentCycleRepository.findSectionById(sectionId);
+    if (!section) throw NotFoundError('Assessment cycle section not found.');
+    if (section.cycle.status !== 'DRAFT') {
+      throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
+    }
+    const updated = await AssessmentCycleRepository.addQuestions(sectionId, dto, actorId);
+    if (!updated) throw NotFoundError('Assessment cycle section not found.');
+    return updated;
+  },
+
+  async updateQuestion(
+    questionId: string,
+    dto: UpdateAssessmentCycleQuestionDto,
+    actorId: string,
+  ) {
+    const question = await AssessmentCycleRepository.findQuestionById(questionId);
+    if (!question) throw NotFoundError('Assessment cycle question not found.');
+    if (question.cycleSection.cycle.status !== 'DRAFT') {
+      throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
+    }
+    const updated = await AssessmentCycleRepository.updateQuestion(questionId, dto, actorId);
+    if (!updated) throw NotFoundError('Assessment cycle question not found.');
+    return updated;
+  },
+
+  async deleteQuestion(questionId: string, actorId: string) {
+    const question = await AssessmentCycleRepository.findQuestionById(questionId);
+    if (!question) throw NotFoundError('Assessment cycle question not found.');
+    if (question.cycleSection.cycle.status !== 'DRAFT') {
+      throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
+    }
+    const updated = await AssessmentCycleRepository.deleteQuestion(questionId, actorId);
+    if (!updated) throw NotFoundError('Assessment cycle question not found.');
+    return updated;
   },
 };

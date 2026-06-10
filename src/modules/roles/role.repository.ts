@@ -7,10 +7,22 @@ type RoleWithPermissions = Prisma.RoleGetPayload<{
   include: { permissions: { include: { permission: true } } };
 }>;
 
+type RoleWithPermissionCount = Prisma.RoleGetPayload<{
+  include: { _count: { select: { permissions: true } } };
+}>;
+
 function mapRole(role: RoleWithPermissions) {
   return {
     ...role,
     permissions: role.permissions.map((item) => item.permission),
+  };
+}
+
+function mapRoleSummary(role: RoleWithPermissionCount) {
+  const { _count, ...rest } = role;
+  return {
+    ...rest,
+    permissionsCount: _count.permissions,
   };
 }
 
@@ -34,9 +46,9 @@ export const RoleRepository = {
   async findAll() {
     const roles = await prisma.role.findMany({
       orderBy: { name: 'asc' },
-      include: { permissions: { include: { permission: true } } },
+      include: { _count: { select: { permissions: true } } },
     });
-    return roles.map(mapRole);
+    return roles.map(mapRoleSummary);
   },
 
   countByIds(ids: string[]): Promise<number> {

@@ -103,6 +103,19 @@ export const UserController = {
       meta: { total: users.length },
     });
   }),
+  resendInvite: asyncWrapper(async (req: Request, res: Response) => {
+    const user = await UserService.resendInvite(req.params.id, req.body, {
+      actorId: req.currentUser?.id.toString() ?? '',
+      actorRole: req.currentUserRole ?? RoleNames.ADMIN,
+      actorRoles: req.currentUserRoleNames,
+      actorRegionId: req.currentUser?.regionId,
+    });
+
+    return ApiResponse.success(res, {
+      message: `Invitation link resent to ${fullName(user)} successfully.`,
+      data: user,
+    });
+  }),
   update: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User updated successfully.',

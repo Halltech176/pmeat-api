@@ -17,6 +17,7 @@ import {
   BulkOnboardUsersDto,
   CreateUserDto,
   OnboardUserDto,
+  ResendInviteDto,
   UpdateUserDto,
 } from './user.dto';
 import { UserAccessScope, UserPolicy } from './user.policy';
@@ -277,7 +278,7 @@ export const UserService = {
     }
 
     const token = TokenHashUtil.generate();
-    const { frontendUrl, pmId: _pmId, lciIds: _lciIds, ...userDto } = dto;
+    const { frontendUrl, ...userDto } = dto;
     const user = await UserRepository.create({
       ...userDto,
       roles: dto.roleIds,
@@ -325,6 +326,35 @@ export const UserService = {
       createdUsers.push(await this.onboardUser(user, scope));
     }
     return createdUsers;
+  },
+
+  async resendInvite(id: string, dto: ResendInviteDto, scope: OnboardingScope) {
+    UserPolicy.assertCanOnboard(scope.actorRole);
+    const user = await UserRepository.findById(id);
+    if (!user) throw NotFoundError('User not found');
+    if (user.status !== UserStatus.PENDING) {
+      throw BadRequestError('Invitation can only be resent to pending users');
+    }
+
+    const token = TokenHashUtil.generate();
+    const updated = await UserRepository.update(id, {
+      inviteToken: token.hashed,
+      inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
+    });
+    if (!updated) throw NotFoundError('User not found');
+
+    await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
+      actorId: scope.actorId,
+      actorRole: scope.actorRole,
+      userId: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      token: token.raw,
+      inviteUrl: inviteUrl(dto.frontendUrl, token.raw),
+      newValue: { resent: true },
+    });
+
+    return serializeUser(updated);
   },
 
   async getUserById(id: string, scope?: UserAccessScope) {

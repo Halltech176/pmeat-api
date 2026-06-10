@@ -1,6 +1,14 @@
 import { logger } from '../common/logging/logger';
 import { DefaultPermissions } from '../modules/permissions/permission.dto';
 import { PermissionRepository } from '../modules/permissions/permission.repository';
+import { prisma } from '../database/prisma';
+
+const DeprecatedPermissions = [
+  'assessment.create',
+  'assessment.read',
+  'assessment.update',
+  'assessment.delete',
+];
 
 export async function seedPermissions(): Promise<void> {
   let created = 0;
@@ -11,5 +19,8 @@ export async function seedPermissions(): Promise<void> {
     if (found) existing += 1;
     else created += 1;
   }
-  logger.info({ created, existing }, 'Permissions seeded');
+  const removed = await prisma.permission.deleteMany({
+    where: { action: { in: DeprecatedPermissions } },
+  });
+  logger.info({ created, existing, removed: removed.count }, 'Permissions seeded');
 }

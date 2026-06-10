@@ -2,6 +2,14 @@ import { z } from 'zod';
 import { RoleNames, RoleName } from '../../common/constants/app.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 import { descriptionSchema, labelSchema } from '../../common/validation/common.schemas';
+import {
+  createAssessmentTemplateQuestionSchema,
+  createAssessmentTemplateQuestionsSchema,
+  createAssessmentTemplateSectionSchema,
+  updateAssessmentTemplateQuestionSchema,
+  updateAssessmentTemplateSectionSchema,
+  QuestionType,
+} from '../assessment-templates/assessment-template.dto';
 
 export const CycleFrequencies = ['QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'AD_HOC'] as const;
 export const CycleStatuses = [
@@ -32,6 +40,7 @@ export const createAssessmentCycleSchema = z
     endDate: isoDateSchema,
     assessmentTemplateId: uuidSchema,
     targetRoles: targetRolesSchema,
+    status: z.enum(['DRAFT', 'ACTIVE']).optional(),
   })
   .strict();
 
@@ -52,6 +61,12 @@ export const cancelAssessmentCycleSchema = z
     cancellationReason: descriptionSchema.optional(),
   })
   .strict();
+
+export const createAssessmentCycleSectionSchema = createAssessmentTemplateSectionSchema;
+export const updateAssessmentCycleSectionSchema = updateAssessmentTemplateSectionSchema;
+export const createAssessmentCycleQuestionSchema = createAssessmentTemplateQuestionSchema;
+export const createAssessmentCycleQuestionsSchema = createAssessmentTemplateQuestionsSchema;
+export const updateAssessmentCycleQuestionSchema = updateAssessmentTemplateQuestionSchema;
 
 export const currentCycleQuerySchema = z.object({
   regionId: uuidSchema.optional(),
@@ -114,6 +129,51 @@ export interface IAssessmentCycle {
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date | null;
+  sections?: IAssessmentCycleSection[];
+}
+
+export interface IAssessmentCycleQuestionOption {
+  id: string;
+  cycleQuestionId: string;
+  sourceOptionId?: string | null;
+  label: string;
+  value: string;
+  score: number;
+  order: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IAssessmentCycleQuestion {
+  id: string;
+  cycleSectionId: string;
+  sourceQuestionId?: string | null;
+  questionText: string;
+  description?: string | null;
+  helpText?: string | null;
+  narrativePrompt?: string | null;
+  requiresNarrative: boolean;
+  questionType: QuestionType;
+  isRequired: boolean;
+  order: number;
+  minScore?: number | null;
+  maxScore?: number | null;
+  isCustom: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  options: IAssessmentCycleQuestionOption[];
+}
+
+export interface IAssessmentCycleSection {
+  id: string;
+  cycleId: string;
+  sourceSectionId?: string | null;
+  title: string;
+  description?: string | null;
+  order: number;
+  createdAt: Date;
+  updatedAt: Date;
+  questions: IAssessmentCycleQuestion[];
 }
 
 export const AssessmentCycleAllowedFilters = [
@@ -167,3 +227,8 @@ export type CreateAssessmentCycleDto = z.infer<typeof createAssessmentCycleSchem
 export type UpdateAssessmentCycleDto = z.infer<typeof updateAssessmentCycleSchema>;
 export type CancelAssessmentCycleDto = z.infer<typeof cancelAssessmentCycleSchema>;
 export type ListAssessmentCyclesQueryDto = z.infer<typeof listAssessmentCyclesQuerySchema>;
+export type CreateAssessmentCycleSectionDto = z.infer<typeof createAssessmentCycleSectionSchema>;
+export type UpdateAssessmentCycleSectionDto = z.infer<typeof updateAssessmentCycleSectionSchema>;
+export type CreateAssessmentCycleQuestionDto = z.infer<typeof createAssessmentCycleQuestionSchema>;
+export type CreateAssessmentCycleQuestionsDto = z.infer<typeof createAssessmentCycleQuestionsSchema>;
+export type UpdateAssessmentCycleQuestionDto = z.infer<typeof updateAssessmentCycleQuestionSchema>;

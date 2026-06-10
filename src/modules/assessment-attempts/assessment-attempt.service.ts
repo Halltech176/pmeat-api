@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { RoleName, RoleNames } from '../../common/constants/app.constants';
 import {
   ConflictError,
@@ -11,9 +12,10 @@ import { JobEvents } from '../../jobs/job.types';
 import { UserPolicy } from '../users/user.policy';
 import { UserRepository } from '../users/user.repository';
 import {
-  AiFollowUpAnswerDto,
+  AnswerAiFollowUpDto,
   AssessmentResponseValueDto,
   IAssessmentAttempt,
+  IAssessmentAttemptResponse,
   SaveAssessmentResponsesDto,
   StartAssessmentAttemptDto,
   SupervisorReviewDto,
@@ -52,31 +54,41 @@ type Question = {
   options?: Array<{ value: string; score?: number | null }>;
 };
 
-type CycleWithTemplate = {
+type AiFollowUpQuestion = {
+  id: string;
+  source: 'AI';
+  parentCycleQuestionId: string;
+  questionText: string;
+  questionType: 'TEXT';
+  isRequired: true;
+  order: number;
+  status: 'PENDING' | 'ANSWERED';
+  textValue: string | null;
+  createdAt: string;
+  answeredAt: string | null;
+};
+
+type CycleWithStructure = {
   id: string;
   status: string;
   startDate: Date;
   endDate: Date;
   regionId: string;
   targetRoles: RoleName[];
-  assessmentTemplate?: {
-    id: string;
-    isActive: boolean;
-    sections: Array<{ questions: Question[] }>;
-  } | null;
+  sections?: Array<{ questions: Question[] }>;
 };
 
-function nowInWindow(cycle: Pick<CycleWithTemplate, 'startDate' | 'endDate'>): boolean {
+function nowInWindow(cycle: Pick<CycleWithStructure, 'startDate' | 'endDate'>): boolean {
   const now = new Date();
   return cycle.startDate <= now && cycle.endDate >= now;
 }
 
-function assertCycleCanAcceptResponses(cycle: CycleWithTemplate): void {
+function assertCycleCanAcceptResponses(cycle: CycleWithStructure): void {
   if (cycle.status !== 'ACTIVE') throw UnprocessableError('Assessment cycle is not active.');
   if (!nowInWindow(cycle)) throw UnprocessableError('Assessment submission period has ended.');
 }
 
-function assertEligible(cycle: CycleWithTemplate, scope: ActorScope): void {
+function assertEligible(cycle: CycleWithStructure, scope: ActorScope): void {
   assertCycleCanAcceptResponses(cycle);
   if (!scope.regionId || scope.regionId !== cycle.regionId) {
     throw ForbiddenError('You are not eligible to take this assessment.');
@@ -84,19 +96,18 @@ function assertEligible(cycle: CycleWithTemplate, scope: ActorScope): void {
   if (!scope.actorRoles?.some((role) => cycle.targetRoles.includes(role))) {
     throw ForbiddenError('You are not eligible to take this assessment.');
   }
-  if (!cycle.assessmentTemplate || !cycle.assessmentTemplate.isActive) {
-    throw NotFoundError('Assessment template not found or inactive.');
+  if (!cycle.sections?.length || cycle.sections.some((section) => section.questions.length === 0)) {
+    throw NotFoundError('Assessment cycle questionnaire not found.');
   }
 }
 
-function questionsById(cycle: CycleWithTemplate): Map<string, Question> {
-  const questions =
-    cycle.assessmentTemplate?.sections.flatMap((section) => section.questions) ?? [];
+function questionsById(cycle: CycleWithStructure): Map<string, Question> {
+  const questions = cycle.sections?.flatMap((section) => section.questions) ?? [];
   return new Map(questions.map((question) => [question.id, question]));
 }
 
-function orderedQuestions(cycle: CycleWithTemplate): Question[] {
-  return cycle.assessmentTemplate?.sections.flatMap((section) => section.questions) ?? [];
+function orderedQuestions(cycle: CycleWithStructure): Question[] {
+  return cycle.sections?.flatMap((section) => section.questions) ?? [];
 }
 
 function providedValues(response: AssessmentResponseValueDto): string[] {
@@ -182,13 +193,13 @@ function ensureQuestionBelongsToCycle(
   response: AssessmentResponseValueDto,
   questionMap: Map<string, Question>,
 ): Question {
-  const question = questionMap.get(response.questionId);
-  if (!question) throw UnprocessableError('Question does not belong to this assessment template.');
+  const question = questionMap.get(response.cycleQuestionId);
+  if (!question) throw UnprocessableError('Question does not belong to this assessment cycle.');
   return question;
 }
 
 function responseToValueDto(response: {
-  questionId: string;
+  cycleQuestionId: string;
   ratingValue?: number | null;
   textValue?: string | null;
   booleanValue?: boolean | null;
@@ -198,35 +209,35 @@ function responseToValueDto(response: {
 }): AssessmentResponseValueDto | null {
   if (response.ratingValue !== null && response.ratingValue !== undefined) {
     return {
-      questionId: response.questionId,
+      cycleQuestionId: response.cycleQuestionId,
       ratingValue: response.ratingValue,
       narrativeEvidence: response.narrativeEvidence ?? undefined,
     };
   }
   if (response.textValue !== null && response.textValue !== undefined) {
     return {
-      questionId: response.questionId,
+      cycleQuestionId: response.cycleQuestionId,
       textValue: response.textValue,
       narrativeEvidence: response.narrativeEvidence ?? undefined,
     };
   }
   if (response.booleanValue !== null && response.booleanValue !== undefined) {
     return {
-      questionId: response.questionId,
+      cycleQuestionId: response.cycleQuestionId,
       booleanValue: response.booleanValue,
       narrativeEvidence: response.narrativeEvidence ?? undefined,
     };
   }
   if (response.selectedOptionValue) {
     return {
-      questionId: response.questionId,
+      cycleQuestionId: response.cycleQuestionId,
       selectedOptionValue: response.selectedOptionValue,
       narrativeEvidence: response.narrativeEvidence ?? undefined,
     };
   }
   if (response.selectedOptionValues?.length) {
     return {
-      questionId: response.questionId,
+      cycleQuestionId: response.cycleQuestionId,
       selectedOptionValues: response.selectedOptionValues,
       narrativeEvidence: response.narrativeEvidence ?? undefined,
     };
@@ -314,11 +325,39 @@ function normalizeSingleResponse(dto: SaveAssessmentResponsesDto): AssessmentRes
   return dto.response ?? dto.responses?.[0] ?? ({} as AssessmentResponseValueDto);
 }
 
-function existingResponsesByQuestion(attempt: IAssessmentAttempt) {
-  return new Map((attempt.responses ?? []).map((response) => [response.questionId, response]));
+function responseValueFromSavedResponse(response: IAssessmentAttemptResponse): AssessmentResponseValueDto {
+  return {
+    cycleQuestionId: response.cycleQuestionId,
+    ratingValue: response.ratingValue ?? undefined,
+    textValue: response.textValue ?? undefined,
+    booleanValue: response.booleanValue ?? undefined,
+    selectedOptionValue: response.selectedOptionValue ?? undefined,
+    selectedOptionValues: response.selectedOptionValues,
+    narrativeEvidence: response.narrativeEvidence ?? undefined,
+  };
 }
 
-function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithTemplate): Question | null {
+function existingResponsesByQuestion(attempt: IAssessmentAttempt) {
+  return new Map((attempt.responses ?? []).map((response) => [response.cycleQuestionId, response]));
+}
+
+function aiFollowUpsFrom(response?: Pick<IAssessmentAttemptResponse, 'aiFollowUps'> | null) {
+  return Array.isArray(response?.aiFollowUps)
+    ? (response.aiFollowUps as AiFollowUpQuestion[])
+    : [];
+}
+
+function pendingAiFollowUp(response?: Pick<IAssessmentAttemptResponse, 'aiFollowUps'> | null) {
+  return aiFollowUpsFrom(response).find((followUp) => followUp.status === 'PENDING') ?? null;
+}
+
+function answeredAiFollowUps(followUps: AiFollowUpQuestion[]) {
+  return followUps.filter(
+    (followUp) => followUp.status === 'ANSWERED' && Boolean(followUp.textValue?.trim()),
+  );
+}
+
+function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithStructure): Question | null {
   const responseMap = existingResponsesByQuestion(attempt);
   for (const question of orderedQuestions(cycle)) {
     const response = responseMap.get(question.id);
@@ -331,13 +370,13 @@ function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithTemplate)
 function assertCanAnswerQuestion(
   response: AssessmentResponseValueDto,
   attempt: IAssessmentAttempt,
-  cycle: CycleWithTemplate,
+  cycle: CycleWithStructure,
 ): void {
   const current = nextMainQuestion(attempt, cycle);
   if (!current) throw ConflictError('All assessment questions have already passed AI validation.');
-  if (response.questionId !== current.id) {
+  if (response.cycleQuestionId !== current.id) {
     throw UnprocessableError('Answer the current assessment question before moving forward.', {
-      currentQuestionId: current.id,
+      currentCycleQuestionId: current.id,
     });
   }
 }
@@ -351,15 +390,16 @@ function questionScorePercent(response: AssessmentResponseValueDto, question: Qu
 
 function narrativeQualityScore(
   response: AssessmentResponseValueDto,
-  followUps: AiFollowUpAnswerDto[],
+  followUps: AiFollowUpQuestion[],
 ): number {
   const narrative = response.narrativeEvidence ?? response.textValue ?? '';
   const narrativeScore = Math.min(100, narrative.trim().length * 2);
+  const answered = answeredAiFollowUps(followUps);
   const followUpScore = Math.min(
     100,
-    followUps.reduce((sum, item) => sum + item.answer.trim().length, 0),
+    answered.reduce((sum, item) => sum + (item.textValue?.trim().length ?? 0), 0),
   );
-  return followUps.length > 0 ? Math.round((narrativeScore + followUpScore) / 2) : narrativeScore;
+  return answered.length > 0 ? Math.round((narrativeScore + followUpScore) / 2) : narrativeScore;
 }
 
 function followUpQuestion(question: Question, count: number): string {
@@ -367,14 +407,31 @@ function followUpQuestion(question: Question, count: number): string {
   return followUpQuestionBank[(seed + count) % followUpQuestionBank.length];
 }
 
+function createAiFollowUp(question: Question, existingCount: number): AiFollowUpQuestion {
+  return {
+    id: randomUUID(),
+    source: 'AI',
+    parentCycleQuestionId: question.id,
+    questionText: followUpQuestion(question, existingCount),
+    questionType: 'TEXT',
+    isRequired: true,
+    order: existingCount + 1,
+    status: 'PENDING',
+    textValue: null,
+    createdAt: new Date().toISOString(),
+    answeredAt: null,
+  };
+}
+
 function mockAiValidateQuestion(
   response: AssessmentResponseValueDto,
   question: Question,
-  followUps: AiFollowUpAnswerDto[] = [],
+  followUps: AiFollowUpQuestion[] = [],
 ) {
-  const answeredFollowUps = followUps.slice(0, MAX_AI_FOLLOW_UPS);
+  const existingFollowUps = followUps.slice(0, MAX_AI_FOLLOW_UPS);
+  const answeredFollowUps = answeredAiFollowUps(existingFollowUps);
   const scorePercent = questionScorePercent(response, question);
-  const evidencePercent = narrativeQualityScore(response, answeredFollowUps);
+  const evidencePercent = narrativeQualityScore(response, existingFollowUps);
   const thresholdScore = Math.round((scorePercent + evidencePercent) / 2);
   const needsFollowUp = thresholdScore < QUESTION_PASS_THRESHOLD;
   const exhaustedFollowUps = answeredFollowUps.length >= MAX_AI_FOLLOW_UPS;
@@ -386,24 +443,23 @@ function mockAiValidateQuestion(
         exhaustedFollowUps && needsFollowUp
           ? 'Mock AI accepted this response after the maximum follow-up attempts were reached.'
           : 'Mock AI validation passed for this question.',
-      aiFollowUpQuestions: [] as string[],
-      aiFollowUpAnswers: answeredFollowUps,
-      aiFollowUpCount: answeredFollowUps.length,
+      aiFollowUps: existingFollowUps,
       thresholdScore,
       nextFollowUpQuestion: null,
     };
   }
 
-  const nextQuestion = followUpQuestion(question, answeredFollowUps.length);
+  const aiFollowUps = pendingAiFollowUp({ aiFollowUps: existingFollowUps })
+    ? existingFollowUps
+    : [...existingFollowUps, createAiFollowUp(question, existingFollowUps.length)];
+  const nextFollowUpQuestion = pendingAiFollowUp({ aiFollowUps });
   return {
     aiValidationStatus: 'NEEDS_FOLLOW_UP' as const,
     aiValidationSummary:
       'Mock AI found the selected answer and narrative evidence below the confidence threshold.',
-    aiFollowUpQuestions: [nextQuestion],
-    aiFollowUpAnswers: answeredFollowUps,
-    aiFollowUpCount: answeredFollowUps.length,
+    aiFollowUps,
     thresholdScore,
-    nextFollowUpQuestion: nextQuestion,
+    nextFollowUpQuestion,
   };
 }
 
@@ -415,7 +471,7 @@ function buildSubmissionScore(
   let totalScore = 0;
   let maxScore = 0;
   for (const response of responses) {
-    const question = questionMap.get(response.questionId);
+    const question = questionMap.get(response.cycleQuestionId);
     if (!question) continue;
     const score = scoreForResponse(response, question);
     if (score === null) continue;
@@ -658,7 +714,7 @@ export const AssessmentAttemptService = {
   async startAssessmentAttempt(dto: StartAssessmentAttemptDto, scope: ActorScope) {
     const cycle = await AssessmentAttemptRepository.findCycleById(dto.assessmentCycleId);
     if (!cycle) throw NotFoundError('Assessment cycle not found.');
-    assertEligible(cycle as CycleWithTemplate, scope);
+    assertEligible(cycle as CycleWithStructure, scope);
     await assertTargetPmEligible(dto, scope);
 
     const existing = await AssessmentAttemptRepository.findAttemptByCycleUserAndTarget(
@@ -719,46 +775,104 @@ export const AssessmentAttemptService = {
     if (attempt.status !== 'IN_PROGRESS') {
       throw UnprocessableError('You cannot update a submitted assessment.');
     }
-    assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithTemplate);
+    assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithStructure);
 
     const response = normalizeSingleResponse(dto);
-    const questionMap = questionsById(attempt.assessmentCycle as CycleWithTemplate);
-    const cycle = attempt.assessmentCycle as CycleWithTemplate;
+    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure);
+    const cycle = attempt.assessmentCycle as CycleWithStructure;
     assertCanAnswerQuestion(response, attempt, cycle);
     const question = ensureQuestionBelongsToCycle(response, questionMap);
     validateResponseForQuestion(response, question);
 
-    const existing = existingResponsesByQuestion(attempt).get(response.questionId);
-    if (
-      existing?.aiValidationStatus === 'NEEDS_FOLLOW_UP' &&
-      (dto.aiFollowUpAnswers?.length ?? 0) <= (existing.aiFollowUpCount ?? 0)
-    ) {
+    const existing = existingResponsesByQuestion(attempt).get(response.cycleQuestionId);
+    const pendingFollowUp = pendingAiFollowUp(existing);
+    if (existing?.aiValidationStatus === 'NEEDS_FOLLOW_UP' && pendingFollowUp) {
       throw UnprocessableError(
-        'Answer the AI follow-up question before resubmitting this response.',
+        'Answer the pending AI follow-up question before resubmitting this response.',
         {
-          followUpQuestion: existing.aiFollowUpQuestions?.[0],
-          aiFollowUpCount: existing.aiFollowUpCount,
+          followUpQuestion: pendingFollowUp,
         },
       );
     }
 
-    const ai = mockAiValidateQuestion(response, question, dto.aiFollowUpAnswers ?? []);
+    const ai = mockAiValidateQuestion(response, question, aiFollowUpsFrom(existing));
     const updated = await AssessmentAttemptRepository.upsertResponse(id, response, {
       aiValidationStatus: ai.aiValidationStatus,
       aiValidationSummary: ai.aiValidationSummary,
-      aiFollowUpQuestions: ai.aiFollowUpQuestions,
-      aiFollowUpAnswers: ai.aiFollowUpAnswers,
-      aiFollowUpCount: ai.aiFollowUpCount,
+      aiFollowUps: ai.aiFollowUps,
     });
     const nextQuestion = updated?.assessmentCycle
-      ? nextMainQuestion(updated, updated.assessmentCycle as CycleWithTemplate)
+      ? nextMainQuestion(updated, updated.assessmentCycle as CycleWithStructure)
       : null;
     await emitAttemptEvent('ASSESSMENT_ATTEMPT_UPDATED', updated, scope, {
-      questionId: response.questionId,
+      cycleQuestionId: response.cycleQuestionId,
       aiValidationStatus: ai.aiValidationStatus,
       thresholdScore: ai.thresholdScore,
       nextFollowUpQuestion: ai.nextFollowUpQuestion,
-      nextQuestionId: nextQuestion?.id ?? null,
+      nextCycleQuestionId: nextQuestion?.id ?? null,
+    });
+    return updated;
+  },
+
+  async answerAiFollowUp(
+    id: string,
+    followUpId: string,
+    dto: AnswerAiFollowUpDto,
+    scope: ActorScope,
+  ) {
+    const attempt = await AssessmentAttemptRepository.findById(id);
+    if (!attempt?.assessmentCycle) throw NotFoundError('Assessment attempt not found.');
+    assertAttemptOwner(attempt, scope.actorId);
+    if (attempt.status !== 'IN_PROGRESS') {
+      throw UnprocessableError('You cannot update a submitted assessment.');
+    }
+    assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithStructure);
+
+    const response = (attempt.responses ?? []).find((item) =>
+      aiFollowUpsFrom(item).some((followUp) => followUp.id === followUpId),
+    );
+    if (!response) throw NotFoundError('AI follow-up question not found.');
+    const followUps = aiFollowUpsFrom(response);
+    const followUp = followUps.find((item) => item.id === followUpId);
+    if (!followUp) throw NotFoundError('AI follow-up question not found.');
+    if (followUp.status === 'ANSWERED') {
+      throw UnprocessableError('AI follow-up question has already been answered.');
+    }
+
+    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure);
+    const question = questionMap.get(response.cycleQuestionId);
+    if (!question) throw NotFoundError('Assessment question not found for AI follow-up.');
+
+    const answeredFollowUps = followUps.map((item) =>
+      item.id === followUpId
+        ? {
+            ...item,
+            status: 'ANSWERED' as const,
+            textValue: dto.textValue,
+            answeredAt: new Date().toISOString(),
+          }
+        : item,
+    );
+    const ai = mockAiValidateQuestion(responseValueFromSavedResponse(response), question, answeredFollowUps);
+    const updated = await AssessmentAttemptRepository.updateResponseAiValidation(
+      id,
+      response.id,
+      {
+        aiValidationStatus: ai.aiValidationStatus,
+        aiValidationSummary: ai.aiValidationSummary,
+        aiFollowUps: ai.aiFollowUps,
+      },
+    );
+    const nextQuestion = updated?.assessmentCycle
+      ? nextMainQuestion(updated, updated.assessmentCycle as CycleWithStructure)
+      : null;
+    await emitAttemptEvent('ASSESSMENT_ATTEMPT_UPDATED', updated, scope, {
+      cycleQuestionId: response.cycleQuestionId,
+      aiValidationStatus: ai.aiValidationStatus,
+      thresholdScore: ai.thresholdScore,
+      answeredFollowUpId: followUpId,
+      nextFollowUpQuestion: ai.nextFollowUpQuestion,
+      nextCycleQuestionId: nextQuestion?.id ?? null,
     });
     return updated;
   },
@@ -770,11 +884,11 @@ export const AssessmentAttemptService = {
     if (attempt.status !== 'IN_PROGRESS') {
       throw ConflictError('Assessment attempt already submitted.');
     }
-    assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithTemplate);
+    assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithStructure);
 
-    const questionMap = questionsById(attempt.assessmentCycle as CycleWithTemplate);
+    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure);
     const responseMap = new Map(
-      (attempt.responses ?? []).map((response) => [response.questionId, response]),
+      (attempt.responses ?? []).map((response) => [response.cycleQuestionId, response]),
     );
     const missing: Array<{ id: string; questionText: string }> = [];
 

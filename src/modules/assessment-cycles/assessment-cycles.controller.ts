@@ -15,6 +15,7 @@ export const AssessmentCycleController = {
   list: asyncWrapper(async (req: Request, res: Response) => {
     const result = await AssessmentCycleService.getAssessmentCycles(req.query);
     return ApiResponse.success(res, {
+      message: 'Assessment cycles retrieved successfully.',
       data: serializeAssessmentCycles(result.data),
       meta: result.meta,
     });
@@ -22,6 +23,7 @@ export const AssessmentCycleController = {
 
   getById: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
+      message: 'Assessment cycle details retrieved successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.getAssessmentCycleById(req.params.id),
       ),
@@ -35,6 +37,7 @@ export const AssessmentCycleController = {
       regionId: req.currentUser?.regionId,
     });
     return ApiResponse.success(res, {
+      message: 'Active assessment cycles available to you retrieved successfully.',
       data: serializeAssessmentCycles(result.data),
       meta: result.meta,
     });
@@ -42,6 +45,10 @@ export const AssessmentCycleController = {
 
   create: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.created(res, {
+      message:
+        req.body.status === 'ACTIVE'
+          ? 'Assessment cycle created and activated successfully.'
+          : 'Assessment cycle draft created successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.createAssessmentCycle(req.body, actorId(req)),
       ),
@@ -50,6 +57,7 @@ export const AssessmentCycleController = {
 
   update: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
+      message: 'Assessment cycle updated successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.updateAssessmentCycle(req.params.id, req.body, actorId(req)),
       ),
@@ -58,6 +66,7 @@ export const AssessmentCycleController = {
 
   publish: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
+      message: 'Assessment cycle published successfully. Eligible participants are being notified.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.publishAssessmentCycle(req.params.id, actorId(req)),
       ),
@@ -66,6 +75,7 @@ export const AssessmentCycleController = {
 
   cancel: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
+      message: 'Assessment cycle cancelled successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.cancelAssessmentCycle(req.params.id, req.body, actorId(req)),
       ),
@@ -74,6 +84,7 @@ export const AssessmentCycleController = {
 
   complete: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
+      message: 'Assessment cycle marked as completed successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.completeAssessmentCycle(req.params.id, actorId(req)),
       ),
@@ -82,8 +93,63 @@ export const AssessmentCycleController = {
 
   remove: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
+      message: 'Assessment cycle draft deleted successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.deleteAssessmentCycle(req.params.id, actorId(req)),
+      ),
+    }),
+  ),
+
+  addSection: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.created(res, {
+      message: 'Assessment cycle section added successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.addSection(req.params.id, req.body, actorId(req)),
+      ),
+    }),
+  ),
+
+  updateSection: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle section updated successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.updateSection(req.params.id, req.body, actorId(req)),
+      ),
+    }),
+  ),
+
+  deleteSection: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle section deleted successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.deleteSection(req.params.id, actorId(req)),
+      ),
+    }),
+  ),
+
+  addQuestion: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.created(res, {
+      message: 'Assessment cycle question added successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.addQuestions(req.params.id, req.body, actorId(req)),
+      ),
+    }),
+  ),
+
+  updateQuestion: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle question updated successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.updateQuestion(req.params.id, req.body, actorId(req)),
+      ),
+    }),
+  ),
+
+  deleteQuestion: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle question deleted successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.deleteQuestion(req.params.id, actorId(req)),
       ),
     }),
   ),

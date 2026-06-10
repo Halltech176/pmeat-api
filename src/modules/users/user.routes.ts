@@ -17,6 +17,7 @@ import {
   bulkOnboardUsersSchema,
   createUserSchema,
   onboardUserSchema,
+  resendInviteSchema,
   updateUserSchema,
 } from './user.dto';
 export const userRoutes = Router();
@@ -60,6 +61,14 @@ userRoutes.post(
   idempotency,
   validateRequest({ body: bulkOnboardUsersSchema }),
   UserController.bulkOnboard,
+);
+userRoutes.post(
+  '/:id/resend-invite',
+  authenticate,
+  authorize('users.onboard'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
+  validateRequest({ params: idParamSchema, body: resendInviteSchema }),
+  UserController.resendInvite,
 );
 userRoutes.patch(
   '/:id',

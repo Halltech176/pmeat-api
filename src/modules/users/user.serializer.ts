@@ -17,12 +17,18 @@ interface UserLike extends Record<string, unknown> {
 const hiddenUserResponseFields = [
   'regionId',
   'region',
+  'supervisor',
   'supervisorId',
+  'onboardedBy',
+  'onboardedById',
+  'onboardedByRole',
   'failedLoginAttempts',
   'lockedUntil',
   'lastFailedLoginAt',
   'socialAuthProvider',
   'deletedAt',
+  'inviteTokenExpiresAt',
+  'resetPasswordTokenExpiresAt',
 ];
 
 function roleNameFrom(role: RoleLike): string {

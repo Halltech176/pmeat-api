@@ -289,7 +289,7 @@ describe('UserService', () => {
     ]);
   });
 
-  it('only includes onboardedBy when an admin lists users', async () => {
+  it('does not include onboardedBy in user list responses', async () => {
     const admin = await UserRepository.create({
       firstName: 'Admin',
       lastName: 'User',
@@ -313,7 +313,9 @@ describe('UserService', () => {
     const adminUser = adminList.data.find((user) => user.email === 'a@test.com');
 
     expect(regularUser).not.toHaveProperty('onboardedBy');
-    expect(adminUser).toHaveProperty('onboardedBy');
+    expect(adminUser).not.toHaveProperty('onboardedBy');
+    expect(adminUser).not.toHaveProperty('onboardedById');
+    expect(adminUser).not.toHaveProperty('onboardedByRole');
   });
 
   it('suspends reactivates and soft deletes', async () => {
@@ -416,7 +418,7 @@ describe('UserService', () => {
 
     const assigned = await UserService.assignSupervisorToUser(pm.id, supervisor.id);
     expect(assigned).not.toHaveProperty('supervisorId');
-    expect(assigned.supervisor).toMatchObject({ id: supervisor.id, email: 'supervisor@test.com' });
+    expect(assigned).not.toHaveProperty('supervisor');
 
     await expect(UserService.assignSupervisorToUser(admin.id, supervisor.id)).rejects.toThrow(
       'Only PM users can be assigned to a supervisor',

@@ -25,16 +25,12 @@ const attemptInclude = {
   reviewedBy: { select: attemptUserSelect },
   assessmentCycle: {
     include: {
-      assessmentTemplate: {
+      sections: {
+        orderBy: { order: 'asc' },
         include: {
-          sections: {
+          questions: {
             orderBy: { order: 'asc' },
-            include: {
-              questions: {
-                orderBy: { order: 'asc' },
-                include: { options: { orderBy: { order: 'asc' } } },
-              },
-            },
+            include: { options: { orderBy: { order: 'asc' } } },
           },
         },
       },
@@ -52,7 +48,7 @@ const attemptInclude = {
           requiresNarrative: true,
           minScore: true,
           maxScore: true,
-          options: { select: { value: true, score: true } },
+          options: { select: { value: true, label: true, order: true } },
         },
       },
     },
@@ -98,12 +94,12 @@ export const AssessmentAttemptRepository = {
     return prisma.assessmentCycle.findFirst({
       where: { id, deletedAt: null },
       include: {
-        assessmentTemplate: {
+        sections: {
+          orderBy: { order: 'asc' },
           include: {
-            sections: {
-              include: {
-                questions: { include: { options: true } },
-              },
+            questions: {
+              orderBy: { order: 'asc' },
+              include: { options: { orderBy: { order: 'asc' } } },
             },
           },
         },
@@ -149,16 +145,14 @@ export const AssessmentAttemptRepository = {
     ai: {
       aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
       aiValidationSummary: string;
-      aiFollowUpQuestions: string[];
-      aiFollowUpAnswers?: unknown;
-      aiFollowUpCount: number;
+      aiFollowUps: unknown;
     },
   ) {
     await prisma.assessmentResponse.upsert({
       where: {
-        assessmentAttemptId_questionId: {
+        assessmentAttemptId_cycleQuestionId: {
           assessmentAttemptId: attemptId,
-          questionId: response.questionId,
+          cycleQuestionId: response.cycleQuestionId,
         },
       },
       update: {
@@ -169,11 +163,11 @@ export const AssessmentAttemptRepository = {
         selectedOptionValues: response.selectedOptionValues ?? [],
         narrativeEvidence: response.narrativeEvidence ?? null,
         ...ai,
-        aiFollowUpAnswers: ai.aiFollowUpAnswers as never,
+        aiFollowUps: ai.aiFollowUps as never,
       },
       create: {
         assessmentAttemptId: attemptId,
-        questionId: response.questionId,
+        cycleQuestionId: response.cycleQuestionId,
         ratingValue: response.ratingValue ?? null,
         textValue: response.textValue ?? null,
         booleanValue: response.booleanValue ?? null,
@@ -181,7 +175,31 @@ export const AssessmentAttemptRepository = {
         selectedOptionValues: response.selectedOptionValues ?? [],
         narrativeEvidence: response.narrativeEvidence ?? null,
         ...ai,
-        aiFollowUpAnswers: ai.aiFollowUpAnswers as never,
+        aiFollowUps: ai.aiFollowUps as never,
+      },
+    });
+
+    return prisma.assessmentAttempt.findUnique({
+      where: { id: attemptId },
+      include: attemptInclude,
+    }) as Promise<IAssessmentAttempt>;
+  },
+
+  async updateResponseAiValidation(
+    attemptId: string,
+    responseId: string,
+    ai: {
+      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
+      aiValidationSummary: string;
+      aiFollowUps: unknown;
+    },
+  ) {
+    await prisma.assessmentResponse.update({
+      where: { id: responseId },
+      data: {
+        aiValidationStatus: ai.aiValidationStatus,
+        aiValidationSummary: ai.aiValidationSummary,
+        aiFollowUps: ai.aiFollowUps as never,
       },
     });
 

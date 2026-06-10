@@ -7,6 +7,8 @@ import { idempotency } from '../../common/middlewares/idempotency.middleware';
 import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
 import { AssessmentAttemptController } from './assessment-attempt.controller';
 import {
+  answerAiFollowUpSchema,
+  followUpParamSchema,
   listAssessmentAttemptsQuerySchema,
   saveAssessmentResponsesSchema,
   startAssessmentAttemptSchema,
@@ -41,6 +43,12 @@ assessmentAttemptRoutes.patch(
   authorize('assessmentAttempt.update'),
   validateRequest({ params: idParamSchema, body: saveAssessmentResponsesSchema }),
   AssessmentAttemptController.saveResponses,
+);
+assessmentAttemptRoutes.patch(
+  '/:id/follow-up-responses/:followUpId',
+  authorize('assessmentAttempt.update'),
+  validateRequest({ params: followUpParamSchema, body: answerAiFollowUpSchema }),
+  AssessmentAttemptController.answerFollowUp,
 );
 assessmentAttemptRoutes.post(
   '/:id/submit',

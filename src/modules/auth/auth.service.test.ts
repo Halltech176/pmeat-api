@@ -97,7 +97,8 @@ describe('AuthService', () => {
     const result = await AuthService.login({ email: 'a@test.com', password: 'Password1!' });
 
     expect(result.user).not.toHaveProperty('onboardedBy');
-    expect(result.user.onboardedById).toBe(admin.id);
+    expect(result.user).not.toHaveProperty('onboardedById');
+    expect(result.user).not.toHaveProperty('onboardedByRole');
   });
 
   it('rejects bad passwords and inactive accounts', async () => {

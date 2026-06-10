@@ -54,10 +54,6 @@ export const DefaultPermissions: PermissionDefinition[] = [
   { action: 'notifications.read', description: 'Read in-app notifications', module: 'notifications' },
   { action: 'notifications.update', description: 'Update in-app notifications', module: 'notifications' },
   { action: 'regions.manage', description: 'Manage regions', module: 'regions' },
-  { action: 'assessment.create', description: 'Create assessments', module: 'assessment' },
-  { action: 'assessment.read', description: 'Read assessments', module: 'assessment' },
-  { action: 'assessment.update', description: 'Update assessments', module: 'assessment' },
-  { action: 'assessment.delete', description: 'Delete assessments', module: 'assessment' },
   {
     action: 'assessmentTemplate.create',
     description: 'Create assessment templates',

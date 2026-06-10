@@ -35,7 +35,6 @@ afterEach(async () => {
   await prisma.assessmentTemplateQuestion.deleteMany();
   await prisma.assessmentTemplateSection.deleteMany();
   await prisma.assessmentTemplate.deleteMany();
-  await prisma.assessment.deleteMany();
   await prisma.user.deleteMany();
   await prisma.role.deleteMany();
   await prisma.permission.deleteMany();

@@ -129,9 +129,8 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.map((item: { id: string }) => item.id)).toContain(
-          created.body.data.id,
-        );
+        const cycles = res.body.data as Array<{ id: string }>;
+        expect(cycles.map((item) => item.id)).toContain(created.body.data.id as string);
       });
   });
 });

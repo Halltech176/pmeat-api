@@ -14,7 +14,7 @@ export const startAssessmentAttemptSchema = z
 
 const responseValueSchema = z
   .object({
-    questionId: uuidSchema,
+    cycleQuestionId: uuidSchema,
     ratingValue: z.coerce.number().int().optional(),
     textValue: z.string().trim().optional(),
     booleanValue: z.boolean().optional(),
@@ -24,10 +24,14 @@ const responseValueSchema = z
   })
   .strict();
 
-const aiFollowUpAnswerSchema = z
+export const followUpParamSchema = z.object({
+  id: uuidSchema,
+  followUpId: uuidSchema,
+});
+
+export const answerAiFollowUpSchema = z
   .object({
-    question: z.string().trim().min(5).max(500),
-    answer: z.string().trim().min(10).max(5000),
+    textValue: z.string().trim().min(10).max(5000),
   })
   .strict();
 
@@ -35,7 +39,6 @@ export const saveAssessmentResponsesSchema = z
   .object({
     response: responseValueSchema.optional(),
     responses: z.array(responseValueSchema).length(1).optional(),
-    aiFollowUpAnswers: z.array(aiFollowUpAnswerSchema).max(3).optional(),
   })
   .strict()
   .refine((value) => Boolean(value.response) !== Boolean(value.responses), {
@@ -74,7 +77,7 @@ export const supervisorReviewSchema = z
 export interface IAssessmentAttemptResponse {
   id: string;
   assessmentAttemptId: string;
-  questionId: string;
+  cycleQuestionId: string;
   ratingValue?: number | null;
   textValue?: string | null;
   booleanValue?: boolean | null;
@@ -83,9 +86,7 @@ export interface IAssessmentAttemptResponse {
   narrativeEvidence?: string | null;
   aiValidationStatus?: 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP';
   aiValidationSummary?: string | null;
-  aiFollowUpQuestions?: string[];
-  aiFollowUpAnswers?: unknown;
-  aiFollowUpCount?: number;
+  aiFollowUps?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -147,27 +148,22 @@ export interface IAssessmentAttempt {
     assessmentTemplateId: string;
     regionId: string;
     targetRoles: RoleName[];
-    assessmentTemplate?: {
+    sections?: Array<{
       id: string;
-      name: string;
-      isActive: boolean;
-      sections: Array<{
+      title: string;
+      order: number;
+      questions: Array<{
         id: string;
-        title: string;
+        questionText: string;
+        questionType: QuestionType;
+        isRequired: boolean;
+        requiresNarrative?: boolean;
+        minScore?: number | null;
+        maxScore?: number | null;
+        options?: Array<{ value: string; score?: number | null; label?: string; order?: number }>;
         order: number;
-        questions: Array<{
-          id: string;
-          questionText: string;
-          questionType: QuestionType;
-          isRequired: boolean;
-          requiresNarrative?: boolean;
-          minScore?: number | null;
-          maxScore?: number | null;
-          options?: Array<{ value: string; score?: number | null }>;
-          order: number;
-        }>;
       }>;
-    };
+    }>;
   };
 }
 
@@ -177,5 +173,5 @@ export type QuestionType = 'RATING' | 'TEXT' | 'BOOLEAN' | 'SINGLE_CHOICE' | 'MU
 export type StartAssessmentAttemptDto = z.infer<typeof startAssessmentAttemptSchema>;
 export type SaveAssessmentResponsesDto = z.infer<typeof saveAssessmentResponsesSchema>;
 export type AssessmentResponseValueDto = z.infer<typeof responseValueSchema>;
-export type AiFollowUpAnswerDto = z.infer<typeof aiFollowUpAnswerSchema>;
+export type AnswerAiFollowUpDto = z.infer<typeof answerAiFollowUpSchema>;
 export type SupervisorReviewDto = z.infer<typeof supervisorReviewSchema>;

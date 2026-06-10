@@ -85,12 +85,13 @@ export const AuthService = {
       throw UnauthorizedError('Account temporarily locked. Reset your password to regain access.');
     }
 
+    if (user?.status === UserStatus.PENDING)
+      throw UnauthorizedError('Please accept your invitation first');
+
     if (!user?.password || !(await PasswordUtil.compare(dto.password, user.password))) {
       if (user) await recordFailedLogin(user);
       throw UnauthorizedError('Invalid email or password');
     }
-    if (user.status === UserStatus.PENDING)
-      throw UnauthorizedError('Please accept your invitation first');
     if (isBlockedStatus(user.status)) throw UnauthorizedError('Account inactive');
 
     await prisma.user.update({
@@ -316,4 +317,3 @@ export const AuthService = {
     return publicUser(userId);
   },
 };
-

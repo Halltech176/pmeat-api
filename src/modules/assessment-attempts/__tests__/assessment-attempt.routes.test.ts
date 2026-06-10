@@ -3,14 +3,59 @@ import { RoleNames } from '../../../common/constants/app.constants';
 import { createApp } from '../../../app';
 import { prisma } from '../../../database/prisma';
 import { createTestUser, getAuthToken } from '../../../../tests/helpers/auth.helper';
+import { AssessmentCycleService } from '../../assessment-cycles/assessment-cycles.service';
 
 const app = createApp();
 let sequence = 0;
 
-function choiceQuestionOptions(payload: Record<string, any>) {
-  return payload.assessmentCycle.assessmentTemplate.sections[0].questions.find(
-    (question: Record<string, any>) => question.questionType === 'SINGLE_CHOICE',
-  ).options as Array<Record<string, unknown>>;
+type AttemptQuestion = {
+  id: string;
+  questionType: string;
+  options: Array<Record<string, unknown>>;
+};
+
+type FullAttemptResponseBody = {
+  nextAction?: string;
+  nextQuestion?: {
+    id: string;
+    source?: string;
+    answerEndpoint?: string;
+  } | null;
+  canSubmit?: boolean;
+  assessmentCycle: {
+    sections: Array<{ questions: AttemptQuestion[] }>;
+  };
+  responses?: CompactAttemptResponseBody['responses'];
+};
+
+type CompactAttemptResponseBody = {
+  aiValidationStatus?: string;
+  nextAction?: string;
+  nextQuestion?: {
+    id: string;
+    source?: string;
+    answerEndpoint?: string;
+  } | null;
+  canSubmit?: boolean;
+  responses: Array<{
+    selectedOptionValue?: string | null;
+    aiValidationStatus?: string;
+    aiFollowUps?: Array<{
+      id: string;
+      questionText: string;
+      questionType: string;
+      status: string;
+      textValue?: string | null;
+    }>;
+  }>;
+};
+
+function choiceQuestionOptions(payload: FullAttemptResponseBody) {
+  const question = payload.assessmentCycle.sections[0]?.questions.find(
+    (question) => question.questionType === 'SINGLE_CHOICE',
+  );
+  if (!question) throw new Error('Single-choice question not found in attempt payload');
+  return question.options;
 }
 
 async function context() {
@@ -75,8 +120,8 @@ async function context() {
     include: { sections: { include: { questions: true } } },
   });
 
-  const cycle = await prisma.assessmentCycle.create({
-    data: {
+  const cycle = await AssessmentCycleService.createAssessmentCycle(
+    {
       name: `Active Attempt Cycle ${suffix}`,
       frequency: 'QUARTERLY',
       startDate: new Date(Date.now() - 86_400_000),
@@ -84,12 +129,11 @@ async function context() {
       assessmentTemplateId: template.id,
       targetRoles: [RoleNames.PM],
       status: 'ACTIVE',
-      regionId: region.id,
-      createdById: admin.id,
     },
-  });
+    admin.id,
+  );
 
-  const questions = template.sections[0].questions.sort((left, right) => left.order - right.order);
+  const questions = cycle.sections?.[0].questions.sort((left, right) => left.order - right.order) ?? [];
   return { admin, supervisor, pm, ba, cycle, questions };
 }
 
@@ -106,9 +150,8 @@ describe('AssessmentAttempt routes', () => {
       .expect(201);
     const attemptId = started.body.data.id;
     expect(started.body.data.status).toBe('IN_PROGRESS');
-    expect(choiceQuestionOptions(started.body.data).every((option) => !('score' in option))).toBe(
-      true,
-    );
+    const startedData = started.body.data as FullAttemptResponseBody;
+    expect(choiceQuestionOptions(startedData).every((option) => !('score' in option))).toBe(true);
 
     await request(app)
       .post('/api/v1/assessment-attempts/start')
@@ -123,7 +166,7 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
         response: {
-          questionId: questions[0].id,
+          cycleQuestionId: questions[0].id,
           ratingValue: 4,
           narrativeEvidence: 'The PM followed up after review meetings with documented action items.',
         },
@@ -132,6 +175,23 @@ describe('AssessmentAttempt routes', () => {
       .expect((res) => {
         expect(res.body.data.responses).toHaveLength(1);
         expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED');
+        expect(res.body.data.aiValidationStatus).toBeUndefined();
+        expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
+        expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+        expect(res.body.data.assessmentCycle).toBeUndefined();
+        expect(res.body.data.user).toBeUndefined();
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/me/${attemptId}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        const data = res.body.data as FullAttemptResponseBody;
+        expect(data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
+        expect(data.nextQuestion?.id).toBe(questions[1].id);
+        expect(data.nextQuestion?.source).toBe('CYCLE');
+        expect(data.responses).toHaveLength(1);
       });
 
     await request(app)
@@ -139,7 +199,7 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
         response: {
-          questionId: questions[1].id,
+          cycleQuestionId: questions[1].id,
           textValue: 'I followed up after review meetings.',
           narrativeEvidence: 'The response references the review meeting follow-up and action ownership.',
         },
@@ -159,22 +219,20 @@ describe('AssessmentAttempt routes', () => {
       .send({
         responses: [
           {
-            questionId: questions[2].id,
+            cycleQuestionId: questions[2].id,
             selectedOptionValue: 'B',
             narrativeEvidence: 'The selected option is supported by evidence from the cycle review notes.',
           },
         ],
       })
       .expect(200);
-    const savedChoiceResponse = saved.body.data.responses.find(
-      (response: Record<string, any>) => response.selectedOptionValue === 'B',
+    const savedData = saved.body.data as CompactAttemptResponseBody;
+    const savedChoiceResponse = savedData.responses.find(
+      (response) => response.selectedOptionValue === 'B',
     );
     expect(savedChoiceResponse).toBeTruthy();
-    expect(
-      savedChoiceResponse.question.options.every(
-        (option: Record<string, unknown>) => !('score' in option),
-      ),
-    ).toBe(true);
+    if (!savedChoiceResponse) throw new Error('Saved choice response not found');
+    expect(saved.body.data.assessmentCycle).toBeUndefined();
 
     await request(app)
       .post(`/api/v1/assessment-attempts/${attemptId}/submit`)
@@ -208,7 +266,7 @@ describe('AssessmentAttempt routes', () => {
     await request(app)
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
-      .send({ responses: [{ questionId: questions[0].id, ratingValue: 5 }] })
+      .send({ responses: [{ cycleQuestionId: questions[0].id, ratingValue: 5 }] })
       .expect(422)
       .expect((res) =>
         expect(res.body.error.message).toBe('You cannot update a submitted assessment.'),
@@ -251,7 +309,7 @@ describe('AssessmentAttempt routes', () => {
     await request(app)
       .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
-      .send({ responses: [{ questionId: questions[0].id, ratingValue: 8 }] })
+      .send({ responses: [{ cycleQuestionId: questions[0].id, ratingValue: 8 }] })
       .expect(422)
       .expect((res) =>
         expect(res.body.error.message).toBe('Rating value is outside the allowed range.'),
@@ -260,7 +318,7 @@ describe('AssessmentAttempt routes', () => {
     await request(app)
       .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
-      .send({ responses: [{ questionId: questions[0].id, textValue: 'Wrong type' }] })
+      .send({ responses: [{ cycleQuestionId: questions[0].id, textValue: 'Wrong type' }] })
       .expect(422)
       .expect((res) => expect(res.body.error.message).toBe('Invalid response type for question.'));
   });
@@ -279,22 +337,43 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
         response: {
-          questionId: questions[0].id,
-          ratingValue: 1,
+          cycleQuestionId: questions[0].id,
+          ratingValue: 2,
           narrativeEvidence: 'Too short but valid evidence text.',
         },
       })
       .expect(200);
 
     expect(first.body.data.responses[0].aiValidationStatus).toBe('NEEDS_FOLLOW_UP');
-    expect(first.body.data.responses[0].aiFollowUpQuestions).toHaveLength(1);
+    const firstData = first.body.data as CompactAttemptResponseBody;
+    const followUp = firstData.responses[0].aiFollowUps?.[0];
+    expect(firstData.aiValidationStatus).toBeUndefined();
+    expect(firstData.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+    expect(firstData.nextQuestion?.id).toBe(followUp?.id);
+    expect(followUp).toMatchObject({
+      questionType: 'TEXT',
+      status: 'PENDING',
+      textValue: null,
+    });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/me/${started.body.data.id}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        const data = res.body.data as FullAttemptResponseBody;
+        expect(data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+        expect(data.nextQuestion?.id).toBe(followUp?.id);
+        expect(data.nextQuestion?.source).toBe('AI');
+        expect(data.responses?.[0].aiFollowUps?.[0].status).toBe('PENDING');
+      });
 
     await request(app)
       .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
         response: {
-          questionId: questions[1].id,
+          cycleQuestionId: questions[1].id,
           textValue: 'Trying to skip ahead.',
           narrativeEvidence: 'Trying to skip ahead without answering AI follow-up.',
         },
@@ -309,20 +388,38 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
         response: {
-          questionId: questions[0].id,
+          cycleQuestionId: questions[0].id,
           ratingValue: 1,
           narrativeEvidence: 'The rating is based on missed follow-up after review meetings.',
         },
-        aiFollowUpAnswers: [
-          {
-            question: first.body.data.responses[0].aiFollowUpQuestions[0],
-            answer:
-              'The PM missed three agreed action items after the February review meeting, which delayed partner confirmation.',
-          },
-        ],
+      })
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.error.message).toBe(
+          'Answer the pending AI follow-up question before resubmitting this response.',
+        );
+        expect(res.body.error.details.followUpQuestion.id).toBe(followUp?.id);
+      });
+
+    if (!followUp) throw new Error('AI follow-up question not found');
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/follow-up-responses/${followUp.id}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        textValue:
+          'The PM missed three agreed action items after the February review meeting, which delayed partner confirmation. The evidence includes the review notes, the action tracker, and the partner escalation record showing that two blockers were not followed up until the next monthly check-in.',
       })
       .expect(200)
-      .expect((res) => expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED'));
+      .expect((res) => {
+        expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED');
+        expect(res.body.data.responses[0].aiFollowUps[0]).toMatchObject({
+          id: followUp.id,
+          status: 'ANSWERED',
+        });
+        expect(res.body.data.aiValidationStatus).toBeUndefined();
+        expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
+        expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+      });
   });
 
   it('prevents normal users from viewing another user attempt through self routes', async () => {

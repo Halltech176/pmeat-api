@@ -477,7 +477,9 @@ describe('AssessmentTemplate routes', () => {
             title: 'Modified Clone',
             order: 1,
             questions: [
-              ...cloned.body.data.sections[0].questions.map((question: Record<string, unknown>) => ({
+              ...(cloned.body.data as {
+                sections: Array<{ questions: Array<Record<string, unknown>> }>;
+              }).sections[0].questions.map((question) => ({
                 questionText: question.questionText,
                 description: question.description,
                 helpText: question.helpText,

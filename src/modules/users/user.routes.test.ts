@@ -41,7 +41,7 @@ describe('User routes supervisor assignment', () => {
       .expect((res) => {
         expect(res.body.data.email).toBe('pm-route@test.com');
         expect(res.body.data.supervisorId).toBeUndefined();
-        expect(res.body.data.supervisor).toMatchObject({ id: supervisor.id });
+        expect(res.body.data.supervisor).toBeUndefined();
       });
 
     await request(app)

@@ -1,15 +1,3 @@
-model Assessment {
-  id        String    @id @default(uuid()) @db.Uuid
-  name      String
-  deletedAt DateTime? @map("deleted_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-
-  @@index([deletedAt])
-  @@index([name, createdAt])
-  @@map("assessments")
-}
-
 model AssessmentTemplate {
   id          String    @id @default(uuid()) @db.Uuid
   name        String    @unique
@@ -44,6 +32,7 @@ model AssessmentTemplateSection {
 
   template  AssessmentTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
   questions AssessmentTemplateQuestion[]
+  cycleSections AssessmentCycleSection[]
 
   @@unique([templateId, order])
   @@index([templateId])
@@ -68,8 +57,7 @@ model AssessmentTemplateQuestion {
 
   section AssessmentTemplateSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   options AssessmentTemplateQuestionOption[]
-  responses AssessmentResponse[]
-
+  cycleQuestions AssessmentCycleQuestion[]
   @@unique([sectionId, order])
   @@index([sectionId])
   @@map("assessment_template_questions")
@@ -86,6 +74,7 @@ model AssessmentTemplateQuestionOption {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   question AssessmentTemplateQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  cycleOptions AssessmentCycleQuestionOption[]
 
   @@unique([questionId, order])
   @@unique([questionId, value])
@@ -124,6 +113,7 @@ model AssessmentCycle {
   publishedBy        User?              @relation("CyclePublishedBy", fields: [publishedById], references: [id])
   completedBy        User?              @relation("CycleCompletedBy", fields: [completedById], references: [id])
   cancelledBy        User?              @relation("CycleCancelledBy", fields: [cancelledById], references: [id])
+  sections           AssessmentCycleSection[]
   attempts           AssessmentAttempt[]
 
   @@index([status])
@@ -136,6 +126,76 @@ model AssessmentCycle {
   @@index([regionId, status, startDate, endDate])
   @@index([deletedAt])
   @@map("assessment_cycles")
+}
+
+model AssessmentCycleSection {
+  id              String   @id @default(uuid()) @db.Uuid
+  cycleId         String   @map("cycle_id") @db.Uuid
+  sourceSectionId String?  @map("source_section_id") @db.Uuid
+  title           String
+  description     String?
+  order           Int
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  cycle         AssessmentCycle            @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  sourceSection AssessmentTemplateSection? @relation(fields: [sourceSectionId], references: [id], onDelete: SetNull)
+  questions     AssessmentCycleQuestion[]
+
+  @@unique([cycleId, order])
+  @@index([cycleId])
+  @@index([sourceSectionId])
+  @@map("assessment_cycle_sections")
+}
+
+model AssessmentCycleQuestion {
+  id                String                 @id @default(uuid()) @db.Uuid
+  cycleSectionId    String                 @map("cycle_section_id") @db.Uuid
+  sourceQuestionId  String?                @map("source_question_id") @db.Uuid
+  questionText      String                 @map("question_text")
+  description       String?
+  helpText          String?                @map("help_text")
+  narrativePrompt   String?                @map("narrative_prompt")
+  requiresNarrative Boolean                @default(true) @map("requires_narrative")
+  questionType      AssessmentQuestionType @map("question_type")
+  isRequired        Boolean                @default(true) @map("is_required")
+  order             Int
+  minScore          Int?                   @map("min_score")
+  maxScore          Int?                   @map("max_score")
+  isCustom          Boolean                @default(false) @map("is_custom")
+  createdAt         DateTime               @default(now()) @map("created_at")
+  updatedAt         DateTime               @updatedAt @map("updated_at")
+
+  cycleSection  AssessmentCycleSection       @relation(fields: [cycleSectionId], references: [id], onDelete: Cascade)
+  sourceQuestion AssessmentTemplateQuestion?  @relation(fields: [sourceQuestionId], references: [id], onDelete: SetNull)
+  options       AssessmentCycleQuestionOption[]
+  responses     AssessmentResponse[]
+
+  @@unique([cycleSectionId, order])
+  @@index([cycleSectionId])
+  @@index([sourceQuestionId])
+  @@map("assessment_cycle_questions")
+}
+
+model AssessmentCycleQuestionOption {
+  id               String   @id @default(uuid()) @db.Uuid
+  cycleQuestionId  String   @map("cycle_question_id") @db.Uuid
+  sourceOptionId   String?  @map("source_option_id") @db.Uuid
+  label            String
+  value            String
+  score            Int
+  order            Int
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  cycleQuestion AssessmentCycleQuestion          @relation(fields: [cycleQuestionId], references: [id], onDelete: Cascade)
+  sourceOption  AssessmentTemplateQuestionOption? @relation(fields: [sourceOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([cycleQuestionId, order])
+  @@unique([cycleQuestionId, value])
+  @@index([cycleQuestionId])
+  @@index([sourceOptionId])
+  @@map("assessment_cycle_question_options")
 }
 
 model AssessmentAttempt {
@@ -179,7 +239,7 @@ model AssessmentAttempt {
 model AssessmentResponse {
   id                  String   @id @default(uuid()) @db.Uuid
   assessmentAttemptId String   @map("assessment_attempt_id") @db.Uuid
-  questionId          String   @map("question_id") @db.Uuid
+  cycleQuestionId     String   @map("cycle_question_id") @db.Uuid
   ratingValue         Int?     @map("rating_value")
   textValue           String?  @map("text_value")
   booleanValue        Boolean? @map("boolean_value")
@@ -188,17 +248,15 @@ model AssessmentResponse {
   narrativeEvidence   String?  @map("narrative_evidence")
   aiValidationStatus  AiValidationStatus @default(NOT_RUN) @map("ai_validation_status")
   aiValidationSummary String?  @map("ai_validation_summary")
-  aiFollowUpQuestions String[] @default([]) @map("ai_follow_up_questions")
-  aiFollowUpAnswers   Json?    @map("ai_follow_up_answers")
-  aiFollowUpCount     Int      @default(0) @map("ai_follow_up_count")
+  aiFollowUps          Json     @default("[]") @map("ai_follow_ups")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 
-  assessmentAttempt AssessmentAttempt           @relation(fields: [assessmentAttemptId], references: [id], onDelete: Cascade)
-  question          AssessmentTemplateQuestion  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  assessmentAttempt AssessmentAttempt       @relation(fields: [assessmentAttemptId], references: [id], onDelete: Cascade)
+  question          AssessmentCycleQuestion @relation(fields: [cycleQuestionId], references: [id], onDelete: Cascade)
 
-  @@unique([assessmentAttemptId, questionId])
+  @@unique([assessmentAttemptId, cycleQuestionId])
   @@index([assessmentAttemptId])
-  @@index([questionId])
+  @@index([cycleQuestionId])
   @@map("assessment_responses")
 }

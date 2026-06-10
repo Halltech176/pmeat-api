@@ -40,11 +40,6 @@ describe('serializeUser', () => {
       id: 'user-id',
       email: 'invited@test.com',
       roles: ['ADMIN'],
-      onboardedBy: {
-        id: 'admin-id',
-        email: 'admin@test.com',
-        roles: [{ role: { name: 'ADMIN' } }],
-      },
     });
     expect(serialized).not.toHaveProperty('password');
     expect(serialized).not.toHaveProperty('inviteToken');
@@ -58,9 +53,9 @@ describe('serializeUser', () => {
     expect(serialized).not.toHaveProperty('regionId');
     expect(serialized).not.toHaveProperty('region');
     expect(serialized).not.toHaveProperty('supervisorId');
-    expect(serialized).toHaveProperty('supervisor');
-    expect(serialized.onboardedBy).not.toHaveProperty('password');
-    expect(serialized.onboardedBy).not.toHaveProperty('regionId');
-    expect(serialized.onboardedBy).not.toHaveProperty('region');
+    expect(serialized).not.toHaveProperty('supervisor');
+    expect(serialized).not.toHaveProperty('onboardedBy');
+    expect(serialized).not.toHaveProperty('onboardedById');
+    expect(serialized).not.toHaveProperty('onboardedByRole');
   });
 });

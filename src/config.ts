@@ -38,6 +38,12 @@ const envSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   LINKEDIN_OAUTH_CLIENT_ID: z.string().optional(),
 
+  OPENAI_API_KEY: z.string().optional(),
+  AI_GATEWAY_API_KEY: z.string().optional(),
+  AI_API_GATEWAY_KEY: z.string().optional(),
+  AI_MODEL: z.string().default('openai/gpt-4.1-mini'),
+  AI_MAX_FOLLOW_UPS: z.coerce.number().int().positive().default(3),
+
   DEFAULT_REGION_CODE: z.string().default('AFRICA'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   LOG_TRANSPORTS: z.string().default('file'),
@@ -87,6 +93,23 @@ if (missingEmailConfig.length > 0) {
       {
         EMAIL_PROVIDER: [`${env.EMAIL_PROVIDER} requires: ${missingEmailConfig.join(', ')}`],
       },
+      null,
+      2,
+    ),
+  );
+  process.exit(1);
+}
+
+const aiGatewayApiKey = env.AI_GATEWAY_API_KEY ?? env.AI_API_GATEWAY_KEY;
+if (aiGatewayApiKey && !process.env.AI_GATEWAY_API_KEY) {
+  process.env.AI_GATEWAY_API_KEY = aiGatewayApiKey;
+}
+
+if (env.NODE_ENV !== 'test' && !env.OPENAI_API_KEY && !aiGatewayApiKey) {
+  console.error('Invalid environment variables:');
+  console.error(
+    JSON.stringify(
+      { AI_GATEWAY_API_KEY: ['Required for AI features unless OPENAI_API_KEY is set'] },
       null,
       2,
     ),
@@ -155,6 +178,13 @@ export const emailConfig = {
 export const socialAuthConfig = {
   googleClientId: env.GOOGLE_OAUTH_CLIENT_ID,
   linkedInClientId: env.LINKEDIN_OAUTH_CLIENT_ID,
+};
+
+export const aiConfig = {
+  model: env.AI_MODEL,
+  gatewayApiKey: aiGatewayApiKey,
+  openaiApiKey: env.OPENAI_API_KEY,
+  maxFollowUps: env.AI_MAX_FOLLOW_UPS,
 };
 
 const logTransports = env.LOG_TRANSPORTS.split(',')

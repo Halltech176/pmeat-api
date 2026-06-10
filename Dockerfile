@@ -13,7 +13,9 @@ FROM base AS deps
 ENV NODE_ENV=development
 COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm \
-  npm ci --prefer-offline --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+  npm ci --prefer-offline --fetch-retries=10 --fetch-retry-factor=2 \
+    --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=180000 \
+    --fetch-timeout=600000 --maxsockets=5
 
 FROM deps AS build
 
@@ -23,11 +25,14 @@ COPY tsconfig*.json ./
 COPY src ./src
 RUN DATABASE_URL="postgresql://postgres:postgres@localhost:5432/pmeat_build?schema=public" npm run build
 
+FROM deps AS prod-deps
+
+RUN npm prune --omit=dev && npm cache clean --force
+
 FROM base AS runtime
 
 COPY package*.json ./
-COPY --from=deps /app/node_modules ./node_modules
-RUN npm prune --omit=dev && npm cache clean --force
+COPY --from=prod-deps /app/node_modules ./node_modules
 
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma

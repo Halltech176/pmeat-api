@@ -6,7 +6,7 @@ import {
   NotFoundError,
   UnprocessableError,
 } from '../../common/errors/http.errors';
-import { appConfig } from '../../config';
+import { aiConfig, appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserPolicy } from '../users/user.policy';
@@ -24,18 +24,10 @@ import {
   AssessmentAttemptRepository,
   isUniqueConstraintError,
 } from './assessment-attempt.repository';
+import { AiFollowUpQuestion, AssessmentAttemptAiService } from './assessment-attempt.ai';
 
 const stakeholderRoles = new Set<string>([RoleNames.BA, RoleNames.LCI]);
 const progressRoles = new Set<string>([RoleNames.ADMIN, RoleNames.SUPERVISOR]);
-const MAX_AI_FOLLOW_UPS = 3;
-const QUESTION_PASS_THRESHOLD = 60;
-const followUpQuestionBank = [
-  'What specific example supports the score you selected?',
-  'What evidence from this cycle confirms this assessment?',
-  'What outcome changed because of this behavior?',
-  'What should the PM continue or change next cycle?',
-  'Who else can verify this narrative evidence?',
-] as const;
 
 type ActorScope = {
   actorId: string;
@@ -52,20 +44,6 @@ type Question = {
   maxScore?: number | null;
   requiresNarrative?: boolean;
   options?: Array<{ value: string; score?: number | null }>;
-};
-
-type AiFollowUpQuestion = {
-  id: string;
-  source: 'AI';
-  parentCycleQuestionId: string;
-  questionText: string;
-  questionType: 'TEXT';
-  isRequired: true;
-  order: number;
-  status: 'PENDING' | 'ANSWERED';
-  textValue: string | null;
-  createdAt: string;
-  answeredAt: string | null;
 };
 
 type CycleWithStructure = {
@@ -325,7 +303,9 @@ function normalizeSingleResponse(dto: SaveAssessmentResponsesDto): AssessmentRes
   return dto.response ?? dto.responses?.[0] ?? ({} as AssessmentResponseValueDto);
 }
 
-function responseValueFromSavedResponse(response: IAssessmentAttemptResponse): AssessmentResponseValueDto {
+function responseValueFromSavedResponse(
+  response: IAssessmentAttemptResponse,
+): AssessmentResponseValueDto {
   return {
     cycleQuestionId: response.cycleQuestionId,
     ratingValue: response.ratingValue ?? undefined,
@@ -342,19 +322,11 @@ function existingResponsesByQuestion(attempt: IAssessmentAttempt) {
 }
 
 function aiFollowUpsFrom(response?: Pick<IAssessmentAttemptResponse, 'aiFollowUps'> | null) {
-  return Array.isArray(response?.aiFollowUps)
-    ? (response.aiFollowUps as AiFollowUpQuestion[])
-    : [];
+  return Array.isArray(response?.aiFollowUps) ? (response.aiFollowUps as AiFollowUpQuestion[]) : [];
 }
 
 function pendingAiFollowUp(response?: Pick<IAssessmentAttemptResponse, 'aiFollowUps'> | null) {
   return aiFollowUpsFrom(response).find((followUp) => followUp.status === 'PENDING') ?? null;
-}
-
-function answeredAiFollowUps(followUps: AiFollowUpQuestion[]) {
-  return followUps.filter(
-    (followUp) => followUp.status === 'ANSWERED' && Boolean(followUp.textValue?.trim()),
-  );
 }
 
 function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithStructure): Question | null {
@@ -381,38 +353,16 @@ function assertCanAnswerQuestion(
   }
 }
 
-function questionScorePercent(response: AssessmentResponseValueDto, question: Question): number {
-  const score = scoreForResponse(response, question);
-  const max = maxScoreForQuestion(question);
-  if (score === null || max <= 0) return 100;
-  return Number(((score / max) * 100).toFixed(2));
-}
-
-function narrativeQualityScore(
-  response: AssessmentResponseValueDto,
-  followUps: AiFollowUpQuestion[],
-): number {
-  const narrative = response.narrativeEvidence ?? response.textValue ?? '';
-  const narrativeScore = Math.min(100, narrative.trim().length * 2);
-  const answered = answeredAiFollowUps(followUps);
-  const followUpScore = Math.min(
-    100,
-    answered.reduce((sum, item) => sum + (item.textValue?.trim().length ?? 0), 0),
-  );
-  return answered.length > 0 ? Math.round((narrativeScore + followUpScore) / 2) : narrativeScore;
-}
-
-function followUpQuestion(question: Question, count: number): string {
-  const seed = [...question.id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  return followUpQuestionBank[(seed + count) % followUpQuestionBank.length];
-}
-
-function createAiFollowUp(question: Question, existingCount: number): AiFollowUpQuestion {
+function createAiFollowUp(
+  question: Question,
+  existingCount: number,
+  questionText: string,
+): AiFollowUpQuestion {
   return {
     id: randomUUID(),
     source: 'AI',
     parentCycleQuestionId: question.id,
-    questionText: followUpQuestion(question, existingCount),
+    questionText,
     questionType: 'TEXT',
     isRequired: true,
     order: existingCount + 1,
@@ -423,47 +373,7 @@ function createAiFollowUp(question: Question, existingCount: number): AiFollowUp
   };
 }
 
-function mockAiValidateQuestion(
-  response: AssessmentResponseValueDto,
-  question: Question,
-  followUps: AiFollowUpQuestion[] = [],
-) {
-  const existingFollowUps = followUps.slice(0, MAX_AI_FOLLOW_UPS);
-  const answeredFollowUps = answeredAiFollowUps(existingFollowUps);
-  const scorePercent = questionScorePercent(response, question);
-  const evidencePercent = narrativeQualityScore(response, existingFollowUps);
-  const thresholdScore = Math.round((scorePercent + evidencePercent) / 2);
-  const needsFollowUp = thresholdScore < QUESTION_PASS_THRESHOLD;
-  const exhaustedFollowUps = answeredFollowUps.length >= MAX_AI_FOLLOW_UPS;
-
-  if (!needsFollowUp || exhaustedFollowUps) {
-    return {
-      aiValidationStatus: 'PASSED' as const,
-      aiValidationSummary:
-        exhaustedFollowUps && needsFollowUp
-          ? 'Mock AI accepted this response after the maximum follow-up attempts were reached.'
-          : 'Mock AI validation passed for this question.',
-      aiFollowUps: existingFollowUps,
-      thresholdScore,
-      nextFollowUpQuestion: null,
-    };
-  }
-
-  const aiFollowUps = pendingAiFollowUp({ aiFollowUps: existingFollowUps })
-    ? existingFollowUps
-    : [...existingFollowUps, createAiFollowUp(question, existingFollowUps.length)];
-  const nextFollowUpQuestion = pendingAiFollowUp({ aiFollowUps });
-  return {
-    aiValidationStatus: 'NEEDS_FOLLOW_UP' as const,
-    aiValidationSummary:
-      'Mock AI found the selected answer and narrative evidence below the confidence threshold.',
-    aiFollowUps,
-    thresholdScore,
-    nextFollowUpQuestion,
-  };
-}
-
-function buildSubmissionScore(
+async function buildSubmissionScore(
   responses: AssessmentResponseValueDto[],
   questionMap: Map<string, Question>,
   scope: ActorScope,
@@ -480,22 +390,25 @@ function buildSubmissionScore(
   }
   const averageScore = maxScore > 0 ? Number(((totalScore / maxScore) * 100).toFixed(2)) : 0;
   const isStakeholder = requiresTargetPm(scope);
-  const needsFollowUp = !isStakeholder && averageScore < 60;
+  const recommendation = await AssessmentAttemptAiService.recommendForSubmission({
+    score: { totalScore, averageScore, maxScore, isStakeholder },
+    responses: responses.map((response) => {
+      const question = questionMap.get(response.cycleQuestionId);
+      return {
+        cycleQuestionId: response.cycleQuestionId,
+        questionText: question?.questionText ?? '',
+        questionType: question?.questionType ?? '',
+        answer: response,
+      };
+    }),
+  });
+
   return {
     totalScore,
     averageScore,
     maxScore,
-    aiValidationStatus: needsFollowUp ? 'NEEDS_FOLLOW_UP' : 'PASSED',
-    aiValidationSummary: needsFollowUp
-      ? 'Mock AI validation flagged this submission for follow-up because the score is below the review threshold.'
-      : 'Mock AI validation passed. Narrative evidence and score structure look usable for review.',
-    aiFollowUpQuestions: needsFollowUp
-      ? [
-          'What specific evidence supports the lowest-rated area?',
-          'What corrective action should be completed before the next cycle?',
-        ]
-      : [],
-  } as const;
+    ...recommendation,
+  };
 }
 
 type SubmittedFeedbackRow = Awaited<
@@ -795,20 +708,36 @@ export const AssessmentAttemptService = {
       );
     }
 
-    const ai = mockAiValidateQuestion(response, question, aiFollowUpsFrom(existing));
+    const currentFollowUps = aiFollowUpsFrom(existing).slice(0, aiConfig.maxFollowUps);
+    const aiValidation = await AssessmentAttemptAiService.validateQuestion({
+      response,
+      question,
+      followUps: currentFollowUps,
+      maxFollowUps: aiConfig.maxFollowUps,
+    });
+    const aiFollowUps =
+      aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' &&
+      !pendingAiFollowUp({ aiFollowUps: currentFollowUps }) &&
+      aiValidation.followUpQuestion
+        ? [
+            ...currentFollowUps,
+            createAiFollowUp(question, currentFollowUps.length, aiValidation.followUpQuestion),
+          ]
+        : currentFollowUps;
+    const nextFollowUpQuestion = pendingAiFollowUp({ aiFollowUps });
     const updated = await AssessmentAttemptRepository.upsertResponse(id, response, {
-      aiValidationStatus: ai.aiValidationStatus,
-      aiValidationSummary: ai.aiValidationSummary,
-      aiFollowUps: ai.aiFollowUps,
+      aiValidationStatus: aiValidation.aiValidationStatus,
+      aiValidationSummary: aiValidation.aiValidationSummary,
+      aiFollowUps,
     });
     const nextQuestion = updated?.assessmentCycle
       ? nextMainQuestion(updated, updated.assessmentCycle as CycleWithStructure)
       : null;
     await emitAttemptEvent('ASSESSMENT_ATTEMPT_UPDATED', updated, scope, {
       cycleQuestionId: response.cycleQuestionId,
-      aiValidationStatus: ai.aiValidationStatus,
-      thresholdScore: ai.thresholdScore,
-      nextFollowUpQuestion: ai.nextFollowUpQuestion,
+      aiValidationStatus: aiValidation.aiValidationStatus,
+      confidenceScore: aiValidation.confidenceScore,
+      nextFollowUpQuestion,
       nextCycleQuestionId: nextQuestion?.id ?? null,
     });
     return updated;
@@ -853,25 +782,35 @@ export const AssessmentAttemptService = {
           }
         : item,
     );
-    const ai = mockAiValidateQuestion(responseValueFromSavedResponse(response), question, answeredFollowUps);
-    const updated = await AssessmentAttemptRepository.updateResponseAiValidation(
-      id,
-      response.id,
-      {
-        aiValidationStatus: ai.aiValidationStatus,
-        aiValidationSummary: ai.aiValidationSummary,
-        aiFollowUps: ai.aiFollowUps,
-      },
-    );
+    const aiValidation = await AssessmentAttemptAiService.validateQuestion({
+      response: responseValueFromSavedResponse(response),
+      question,
+      followUps: answeredFollowUps.slice(0, aiConfig.maxFollowUps),
+      maxFollowUps: aiConfig.maxFollowUps,
+    });
+    const currentFollowUps = answeredFollowUps.slice(0, aiConfig.maxFollowUps);
+    const aiFollowUps =
+      aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' && aiValidation.followUpQuestion
+        ? [
+            ...currentFollowUps,
+            createAiFollowUp(question, currentFollowUps.length, aiValidation.followUpQuestion),
+          ]
+        : currentFollowUps;
+    const nextFollowUpQuestion = pendingAiFollowUp({ aiFollowUps });
+    const updated = await AssessmentAttemptRepository.updateResponseAiValidation(id, response.id, {
+      aiValidationStatus: aiValidation.aiValidationStatus,
+      aiValidationSummary: aiValidation.aiValidationSummary,
+      aiFollowUps,
+    });
     const nextQuestion = updated?.assessmentCycle
       ? nextMainQuestion(updated, updated.assessmentCycle as CycleWithStructure)
       : null;
     await emitAttemptEvent('ASSESSMENT_ATTEMPT_UPDATED', updated, scope, {
       cycleQuestionId: response.cycleQuestionId,
-      aiValidationStatus: ai.aiValidationStatus,
-      thresholdScore: ai.thresholdScore,
+      aiValidationStatus: aiValidation.aiValidationStatus,
+      confidenceScore: aiValidation.confidenceScore,
       answeredFollowUpId: followUpId,
-      nextFollowUpQuestion: ai.nextFollowUpQuestion,
+      nextFollowUpQuestion,
       nextCycleQuestionId: nextQuestion?.id ?? null,
     });
     return updated;
@@ -919,7 +858,7 @@ export const AssessmentAttemptService = {
     const responses = (attempt.responses ?? [])
       .map(responseToValueDto)
       .filter(Boolean) as AssessmentResponseValueDto[];
-    const score = buildSubmissionScore(responses, questionMap, scope);
+    const score = await buildSubmissionScore(responses, questionMap, scope);
 
     const submitted = await AssessmentAttemptRepository.submitAttempt(id, score);
     const supervisorEmail = await supervisorEmailForAttempt(submitted, 'feedback_submitted');

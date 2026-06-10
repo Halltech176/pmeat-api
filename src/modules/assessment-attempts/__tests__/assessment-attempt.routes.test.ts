@@ -1,12 +1,22 @@
-import request from 'supertest';
-import { RoleNames } from '../../../common/constants/app.constants';
-import { createApp } from '../../../app';
-import { prisma } from '../../../database/prisma';
-import { createTestUser, getAuthToken } from '../../../../tests/helpers/auth.helper';
-import { AssessmentCycleService } from '../../assessment-cycles/assessment-cycles.service';
+const request = require('supertest') as typeof import('supertest');
+const { RoleNames } =
+  require('../../../common/constants/app.constants') as typeof import('../../../common/constants/app.constants');
+const { createApp } = require('../../../app') as typeof import('../../../app');
+const { prisma } = require('../../../database/prisma') as typeof import('../../../database/prisma');
+const { createTestUser, getAuthToken } =
+  require('../../../../tests/helpers/auth.helper') as typeof import('../../../../tests/helpers/auth.helper');
+const { AssessmentCycleService } =
+  require('../../assessment-cycles/assessment-cycles.service') as typeof import('../../assessment-cycles/assessment-cycles.service');
+const { AssessmentAttemptAiService } =
+  require('../assessment-attempt.ai') as typeof import('../assessment-attempt.ai');
 
 const app = createApp();
 let sequence = 0;
+
+type ValidateQuestionInput = Parameters<typeof AssessmentAttemptAiService.validateQuestion>[0];
+type RecommendForSubmissionInput = Parameters<
+  typeof AssessmentAttemptAiService.recommendForSubmission
+>[0];
 
 type AttemptQuestion = {
   id: string;
@@ -133,11 +143,51 @@ async function context() {
     admin.id,
   );
 
-  const questions = cycle.sections?.[0].questions.sort((left, right) => left.order - right.order) ?? [];
+  const questions =
+    cycle.sections?.[0].questions.sort((left, right) => left.order - right.order) ?? [];
   return { admin, supervisor, pm, ba, cycle, questions };
 }
 
 describe('AssessmentAttempt routes', () => {
+  beforeEach(() => {
+    jest
+      .spyOn(AssessmentAttemptAiService, 'validateQuestion')
+      .mockImplementation(async (input: ValidateQuestionInput) => {
+        const needsFollowUp =
+          input.response.ratingValue !== undefined &&
+          input.response.ratingValue <= 2 &&
+          input.followUps.every((followUp) => followUp.status !== 'ANSWERED');
+
+        return {
+          aiValidationStatus: needsFollowUp ? 'NEEDS_FOLLOW_UP' : 'PASSED',
+          aiValidationSummary: needsFollowUp
+            ? 'AI needs more evidence for this answer.'
+            : 'AI validation passed for this answer.',
+          confidenceScore: needsFollowUp ? 45 : 90,
+          followUpQuestion: needsFollowUp
+            ? 'What specific evidence supports this low rating?'
+            : null,
+        };
+      });
+
+    jest
+      .spyOn(AssessmentAttemptAiService, 'recommendForSubmission')
+      .mockImplementation(async (input: RecommendForSubmissionInput) => {
+        const needsFollowUp = input.score.averageScore < 60;
+        return {
+          aiValidationStatus: needsFollowUp ? 'NEEDS_FOLLOW_UP' : 'PASSED',
+          aiValidationSummary: 'AI submission recommendation generated for test.',
+          aiFollowUpQuestions: needsFollowUp
+            ? ['What evidence should the supervisor review first?']
+            : [],
+        };
+      });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('starts an attempt, returns existing in-progress attempt, saves draft responses, and submits', async () => {
     const { admin, supervisor, pm, cycle, questions } = await context();
     const pmToken = getAuthToken(pm.id, RoleNames.PM);
@@ -168,7 +218,8 @@ describe('AssessmentAttempt routes', () => {
         response: {
           cycleQuestionId: questions[0].id,
           ratingValue: 4,
-          narrativeEvidence: 'The PM followed up after review meetings with documented action items.',
+          narrativeEvidence:
+            'The PM followed up after review meetings with documented action items.',
         },
       })
       .expect(200)
@@ -201,7 +252,8 @@ describe('AssessmentAttempt routes', () => {
         response: {
           cycleQuestionId: questions[1].id,
           textValue: 'I followed up after review meetings.',
-          narrativeEvidence: 'The response references the review meeting follow-up and action ownership.',
+          narrativeEvidence:
+            'The response references the review meeting follow-up and action ownership.',
         },
       })
       .expect(200)
@@ -221,7 +273,8 @@ describe('AssessmentAttempt routes', () => {
           {
             cycleQuestionId: questions[2].id,
             selectedOptionValue: 'B',
-            narrativeEvidence: 'The selected option is supported by evidence from the cycle review notes.',
+            narrativeEvidence:
+              'The selected option is supported by evidence from the cycle review notes.',
           },
         ],
       })
@@ -380,7 +433,9 @@ describe('AssessmentAttempt routes', () => {
       })
       .expect(422)
       .expect((res) =>
-        expect(res.body.error.message).toBe('Answer the current assessment question before moving forward.'),
+        expect(res.body.error.message).toBe(
+          'Answer the current assessment question before moving forward.',
+        ),
       );
 
     await request(app)
@@ -403,7 +458,9 @@ describe('AssessmentAttempt routes', () => {
 
     if (!followUp) throw new Error('AI follow-up question not found');
     await request(app)
-      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/follow-up-responses/${followUp.id}`)
+      .patch(
+        `/api/v1/assessment-attempts/${started.body.data.id}/follow-up-responses/${followUp.id}`,
+      )
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
         textValue:

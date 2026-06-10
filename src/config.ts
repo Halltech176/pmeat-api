@@ -28,12 +28,16 @@ const envSchema = z.object({
 
   REDIS_URL: z.string().min(1),
 
-  EMAIL_PROVIDER: z.enum(['mailtrap', 'zepto', 'mock']).default('mailtrap'),
+  EMAIL_PROVIDER: z.enum(['mailtrap', 'zepto', 'mock', 'gmail']).default('mailtrap'),
   EMAIL_FROM: z.string().email(),
   MAILTRAP_HOST: z.string().optional(),
   MAILTRAP_PORT: z.coerce.number().int().positive().optional(),
   MAILTRAP_USER: z.string().optional(),
   MAILTRAP_PASS: z.string().optional(),
+  GMAIL_HOST: z.string().optional(),
+  GMAIL_PORT: z.coerce.number().int().positive().optional(),
+  GMAIL_USER: z.string().optional(),
+  GMAIL_PASS: z.string().optional(),
   ZEPTO_API_KEY: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   LINKEDIN_OAUTH_CLIENT_ID: z.string().optional(),
@@ -80,6 +84,7 @@ export type Env = typeof env;
 const providerRequiredEnv: Partial<Record<Env['EMAIL_PROVIDER'], (keyof Env)[]>> = {
   mailtrap: ['MAILTRAP_HOST', 'MAILTRAP_PORT', 'MAILTRAP_USER', 'MAILTRAP_PASS'],
   zepto: ['ZEPTO_API_KEY'],
+  gmail: ['GMAIL_USER', 'GMAIL_PASS'],
 };
 
 const missingEmailConfig = (providerRequiredEnv[env.EMAIL_PROVIDER] ?? []).filter(
@@ -165,10 +170,16 @@ export const emailConfig = {
   provider: env.EMAIL_PROVIDER,
   from: env.EMAIL_FROM,
   smtp: {
-    host: env.MAILTRAP_HOST,
-    port: env.MAILTRAP_PORT,
-    user: env.MAILTRAP_USER,
-    pass: env.MAILTRAP_PASS,
+    host:
+      env.EMAIL_PROVIDER === 'gmail'
+        ? env.GMAIL_HOST ?? 'smtp.gmail.com'
+        : env.MAILTRAP_HOST,
+    port:
+      env.EMAIL_PROVIDER === 'gmail'
+        ? env.GMAIL_PORT ?? 465
+        : env.MAILTRAP_PORT,
+    user: env.EMAIL_PROVIDER === 'gmail' ? env.GMAIL_USER : env.MAILTRAP_USER,
+    pass: env.EMAIL_PROVIDER === 'gmail' ? env.GMAIL_PASS : env.MAILTRAP_PASS,
   },
   zepto: {
     apiKey: env.ZEPTO_API_KEY,

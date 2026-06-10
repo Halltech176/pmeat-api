@@ -123,6 +123,7 @@ async function sendWithZepto(payload: EmailPayload): Promise<void> {
 async function dispatchEmail(payload: EmailPayload): Promise<void> {
   switch (emailConfig.provider) {
     case 'mailtrap':
+    case 'gmail':
       await sendWithSmtp(payload);
       return;
 

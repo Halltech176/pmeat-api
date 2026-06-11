@@ -14,9 +14,8 @@ import {
   assignPmSchema,
   assignRolesSchema,
   assignSupervisorSchema,
-  bulkOnboardUsersSchema,
   createUserSchema,
-  onboardUserSchema,
+  onboardUsersSchema,
   resendInviteSchema,
   updateUserSchema,
 } from './user.dto';
@@ -50,17 +49,8 @@ userRoutes.post(
   authorize('users.onboard'),
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
   idempotency,
-  validateRequest({ body: onboardUserSchema }),
+  validateRequest({ body: onboardUsersSchema }),
   UserController.onboard,
-);
-userRoutes.post(
-  '/bulk-onboard',
-  authenticate,
-  authorize('users.onboard'),
-  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
-  idempotency,
-  validateRequest({ body: bulkOnboardUsersSchema }),
-  UserController.bulkOnboard,
 );
 userRoutes.post(
   '/:id/resend-invite',

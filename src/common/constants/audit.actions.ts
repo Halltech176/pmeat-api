@@ -24,6 +24,12 @@ export const AuditActions = {
   ASSESSMENT_ATTEMPT_STARTED: 'assessment_attempt.started',
   ASSESSMENT_ATTEMPT_UPDATED: 'assessment_attempt.updated',
   ASSESSMENT_ATTEMPT_SUBMITTED: 'assessment_attempt.submitted',
-  ASSESSMENT_ATTEMPT_REVIEWED: 'assessment_attempt.reviewed',
+  REPORT_GENERATED: 'report.generated',
+  REPORT_EXPORTED: 'report.exported',
+  SUPERVISOR_COMMENTARY_SAVED: 'supervisor_commentary.saved',
+  RISK_ACKNOWLEDGED: 'risk.acknowledged',
+  LEARNING_RESOURCE_CREATED: 'learning_resource.created',
+  LEARNING_RESOURCE_UPDATED: 'learning_resource.updated',
+  LEARNING_RESOURCE_DELETED: 'learning_resource.deleted',
 } as const;
 export type AuditAction = (typeof AuditActions)[keyof typeof AuditActions];

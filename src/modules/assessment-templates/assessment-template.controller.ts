@@ -57,6 +57,7 @@ export const AssessmentTemplateController = {
       message: 'Assessment template activated successfully.',
       data: serializeAssessmentTemplate(
         await AssessmentTemplateService.activateAssessmentTemplate(req.params.id, actorId(req)),
+        { includeStructure: false },
       ),
     }),
   ),
@@ -66,6 +67,7 @@ export const AssessmentTemplateController = {
       message: 'Assessment template deactivated successfully.',
       data: serializeAssessmentTemplate(
         await AssessmentTemplateService.deactivateAssessmentTemplate(req.params.id, actorId(req)),
+        { includeStructure: false },
       ),
     }),
   ),

@@ -66,6 +66,7 @@ describe('AssessmentCycle routes', () => {
       .expect(201);
     const id = created.body.data.id;
     expect(created.body.data.regionId).toBeUndefined();
+    expect(created.body.data.classificationThresholds).toBeUndefined();
     expect(created.body.data.status).toBe('DRAFT');
 
     await request(app)
@@ -92,7 +93,11 @@ describe('AssessmentCycle routes', () => {
       .post(`/api/v1/assessment-cycles/${id}/publish`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect((res) => expect(['SCHEDULED', 'ACTIVE']).toContain(res.body.data.status));
+      .expect((res) => {
+        expect(['SCHEDULED', 'ACTIVE']).toContain(res.body.data.status);
+        expect(res.body.data.sections).toBeUndefined();
+        expect(res.body.data.classificationThresholds).toBeUndefined();
+      });
 
     await request(app)
       .post(`/api/v1/assessment-cycles/${id}/cancel`)
@@ -132,5 +137,103 @@ describe('AssessmentCycle routes', () => {
         const cycles = res.body.data as Array<{ id: string }>;
         expect(cycles.map((item) => item.id)).toContain(created.body.data.id as string);
       });
+  });
+
+  it('supports template-free custom drafts with inline or incrementally added questions', async () => {
+    const { token, template } = await authContext();
+    const dates = {
+      startDate: new Date(Date.now() + 86_400_000).toISOString(),
+      endDate: new Date(Date.now() + 172_800_000).toISOString(),
+    };
+
+    await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Invalid Mixed Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        assessmentTemplateId: template.id,
+        targetRoles: [RoleNames.PM],
+      })
+      .expect(400);
+
+    const created = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Custom Inline Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM],
+        sections: [
+          {
+            title: 'Delivery',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'How would you rate delivery consistency?',
+                questionType: 'RATING',
+                order: 1,
+                minScore: 1,
+                maxScore: 5,
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    expect(created.body.data).toMatchObject({
+      creationMode: 'CUSTOM',
+      assessmentTemplateId: null,
+      stakeholderFeedbackTemplateId: null,
+    });
+    expect(created.body.data.sections[0]).toMatchObject({
+      title: 'Delivery',
+      audience: 'SELF',
+    });
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${created.body.data.id}/publish`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const emptyDraft = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Custom Empty Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${emptyDraft.body.data.id}/publish`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(422);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${emptyDraft.body.data.id}/sections`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Incremental Section',
+        order: 1,
+        questions: [
+          {
+            questionText: 'What outcome did you deliver?',
+            questionType: 'TEXT',
+            order: 1,
+          },
+        ],
+      })
+      .expect(201)
+      .expect((res) => expect(res.body.data.sections[0].audience).toBe('SELF'));
   });
 });

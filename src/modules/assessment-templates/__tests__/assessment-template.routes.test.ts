@@ -60,13 +60,18 @@ describe('AssessmentTemplate routes', () => {
 
     const id = created.body.data.id;
     expect(created.body.data.sections[0].questions).toHaveLength(2);
+    expect(created.body.data.classificationThresholds).toBeUndefined();
 
     await request(app)
       .get('/api/v1/assessment-templates')
       .set('Authorization', `Bearer ${token}`)
       .query({ search: 'Route Template', isActive: 'true' })
       .expect(200)
-      .expect((res) => expect(res.body.meta.total).toBeGreaterThanOrEqual(1));
+      .expect((res) => {
+        expect(res.body.meta.total).toBeGreaterThanOrEqual(1);
+        expect(res.body.data[0].sections).toBeUndefined();
+        expect(res.body.data[0].classificationThresholds).toBeUndefined();
+      });
 
     await request(app)
       .get(`/api/v1/assessment-templates/${id}`)
@@ -85,13 +90,21 @@ describe('AssessmentTemplate routes', () => {
       .post(`/api/v1/assessment-templates/${id}/deactivate`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect((res) => expect(res.body.data.isActive).toBe(false));
+      .expect((res) => {
+        expect(res.body.data.isActive).toBe(false);
+        expect(res.body.data.sections).toBeUndefined();
+        expect(res.body.data.classificationThresholds).toBeUndefined();
+      });
 
     await request(app)
       .post(`/api/v1/assessment-templates/${id}/activate`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect((res) => expect(res.body.data.isActive).toBe(true));
+      .expect((res) => {
+        expect(res.body.data.isActive).toBe(true);
+        expect(res.body.data.sections).toBeUndefined();
+        expect(res.body.data.classificationThresholds).toBeUndefined();
+      });
 
     await request(app)
       .delete(`/api/v1/assessment-templates/${id}`)

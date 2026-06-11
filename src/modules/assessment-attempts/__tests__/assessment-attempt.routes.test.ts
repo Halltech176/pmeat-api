@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-var-requires */
 const request = require('supertest') as typeof import('supertest');
 const { RoleNames } =
   require('../../../common/constants/app.constants') as typeof import('../../../common/constants/app.constants');
@@ -21,6 +22,13 @@ type RecommendForSubmissionInput = Parameters<
 type AttemptQuestion = {
   id: string;
   questionType: string;
+  narrativePrompt?: string | null;
+  requiresNarrative?: boolean;
+  isAnswered?: boolean;
+  requiresFollowUp?: boolean;
+  response?: {
+    selectedOptionValue?: string | null;
+  } | null;
   options: Array<Record<string, unknown>>;
 };
 
@@ -35,11 +43,9 @@ type FullAttemptResponseBody = {
   assessmentCycle: {
     sections: Array<{ questions: AttemptQuestion[] }>;
   };
-  responses?: CompactAttemptResponseBody['responses'];
 };
 
 type CompactAttemptResponseBody = {
-  aiValidationStatus?: string;
   nextAction?: string;
   nextQuestion?: {
     id: string;
@@ -47,17 +53,6 @@ type CompactAttemptResponseBody = {
     answerEndpoint?: string;
   } | null;
   canSubmit?: boolean;
-  responses: Array<{
-    selectedOptionValue?: string | null;
-    aiValidationStatus?: string;
-    aiFollowUps?: Array<{
-      id: string;
-      questionText: string;
-      questionType: string;
-      status: string;
-      textValue?: string | null;
-    }>;
-  }>;
 };
 
 function choiceQuestionOptions(payload: FullAttemptResponseBody) {
@@ -164,6 +159,10 @@ describe('AssessmentAttempt routes', () => {
             ? 'AI needs more evidence for this answer.'
             : 'AI validation passed for this answer.',
           confidenceScore: needsFollowUp ? 45 : 90,
+          discrepancyScore: needsFollowUp ? 7 : 2,
+          evidenceQuality: needsFollowUp ? 'WEAK' : 'STRONG',
+          reasonCode: needsFollowUp ? 'RATING_EVIDENCE_MISMATCH' : 'CONSISTENT',
+          expectedEvidence: 'A concrete example with an observable outcome.',
           followUpQuestion: needsFollowUp
             ? 'What specific evidence supports this low rating?'
             : null,
@@ -202,6 +201,11 @@ describe('AssessmentAttempt routes', () => {
     expect(started.body.data.status).toBe('IN_PROGRESS');
     const startedData = started.body.data as FullAttemptResponseBody;
     expect(choiceQuestionOptions(startedData).every((option) => !('score' in option))).toBe(true);
+    expect(
+      startedData.assessmentCycle.sections[0].questions.every(
+        (question) => !question.requiresNarrative || Boolean(question.narrativePrompt),
+      ),
+    ).toBe(true);
 
     await request(app)
       .post('/api/v1/assessment-attempts/start')
@@ -224,9 +228,8 @@ describe('AssessmentAttempt routes', () => {
       })
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.responses).toHaveLength(1);
-        expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED');
-        expect(res.body.data.aiValidationStatus).toBeUndefined();
+        expect(res.body.data.responses).toBeUndefined();
+        expect(res.body.data.aiValidationSummary).toBeUndefined();
         expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
         expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
         expect(res.body.data.assessmentCycle).toBeUndefined();
@@ -242,7 +245,11 @@ describe('AssessmentAttempt routes', () => {
         expect(data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
         expect(data.nextQuestion?.id).toBe(questions[1].id);
         expect(data.nextQuestion?.source).toBe('CYCLE');
-        expect(data.responses).toHaveLength(1);
+        expect(res.body.data.responses).toBeUndefined();
+        expect(data.assessmentCycle.sections[0].questions[0]).toMatchObject({
+          isAnswered: true,
+          response: { ratingValue: 4 },
+        });
       });
 
     await request(app)
@@ -257,7 +264,7 @@ describe('AssessmentAttempt routes', () => {
         },
       })
       .expect(200)
-      .expect((res) => expect(res.body.data.responses).toHaveLength(2));
+      .expect((res) => expect(res.body.data.responses).toBeUndefined());
 
     await request(app)
       .post(`/api/v1/assessment-attempts/${attemptId}/submit`)
@@ -265,7 +272,7 @@ describe('AssessmentAttempt routes', () => {
       .expect(422)
       .expect((res) => expect(res.body.error.message).toBe('Required questions are missing.'));
 
-    const saved = await request(app)
+    await request(app)
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
@@ -279,42 +286,32 @@ describe('AssessmentAttempt routes', () => {
         ],
       })
       .expect(200);
-    const savedData = saved.body.data as CompactAttemptResponseBody;
-    const savedChoiceResponse = savedData.responses.find(
-      (response) => response.selectedOptionValue === 'B',
-    );
-    expect(savedChoiceResponse).toBeTruthy();
-    if (!savedChoiceResponse) throw new Error('Saved choice response not found');
-    expect(saved.body.data.assessmentCycle).toBeUndefined();
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/me/${attemptId}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        const questions = res.body.data.assessmentCycle.sections[0].questions as AttemptQuestion[];
+        const choice = questions.find(
+          (question: AttemptQuestion) => question.questionType === 'SINGLE_CHOICE',
+        );
+        expect(choice).toMatchObject({
+          isAnswered: true,
+          requiresFollowUp: false,
+          response: { selectedOptionValue: 'B' },
+        });
+        expect(res.body.data.responses).toBeUndefined();
+        expect(choice?.response).not.toHaveProperty('aiValidationSummary');
+        expect(choice?.response).not.toHaveProperty('aiValidationStatus');
+        expect(choice?.response).not.toHaveProperty('aiFollowUps');
+      });
 
     await request(app)
       .post(`/api/v1/assessment-attempts/${attemptId}/submit`)
       .set('Authorization', `Bearer ${pmToken}`)
       .expect(200)
       .expect((res) => expect(res.body.data.status).toBe('SUBMITTED'));
-
-    await request(app)
-      .post(`/api/v1/assessment-attempts/${attemptId}/review`)
-      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
-      .send({ reviewStatus: 'APPROVED', notes: 'Looks ready for cycle review.' })
-      .expect(422)
-      .expect((res) =>
-        expect(res.body.error.message).toBe(
-          'Supervisor review is available only after the assessment cycle closes.',
-        ),
-      );
-
-    await prisma.assessmentCycle.update({
-      where: { id: cycle.id },
-      data: { status: 'UNDER_REVIEW' },
-    });
-
-    await request(app)
-      .post(`/api/v1/assessment-attempts/${attemptId}/review`)
-      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
-      .send({ reviewStatus: 'APPROVED', notes: 'Looks ready for cycle review.' })
-      .expect(200)
-      .expect((res) => expect(res.body.data.reviewStatus).toBe('APPROVED'));
 
     await request(app)
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
@@ -347,6 +344,15 @@ describe('AssessmentAttempt routes', () => {
 
     await request(app)
       .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id, targetPmId: pm.id })
+      .expect(422)
+      .expect((res) =>
+        expect(res.body.error.message).toBe('targetPmId is only allowed for BA or LCI feedback.'),
+      );
+
+    await request(app)
+      .post('/api/v1/assessment-attempts/start')
       .set('Authorization', `Bearer ${getAuthToken(ba.id, RoleNames.BA)}`)
 
       .send({ assessmentCycleId: cycle.id })
@@ -373,7 +379,42 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${pmToken}`)
       .send({ responses: [{ cycleQuestionId: questions[0].id, textValue: 'Wrong type' }] })
       .expect(422)
-      .expect((res) => expect(res.body.error.message).toBe('Invalid response type for question.'));
+      .expect((res) => {
+        expect(res.body.error.message).toBe(
+          'This RATING question accepts only ratingValue; remove textValue.',
+        );
+        expect(res.body.error.details).toMatchObject({
+          questionType: 'RATING',
+          expectedField: 'ratingValue',
+          providedFields: ['textValue'],
+          unexpectedFields: ['textValue'],
+        });
+      });
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        responses: [
+          {
+            cycleQuestionId: questions[0].id,
+            ratingValue: 2,
+            booleanValue: false,
+            narrativeEvidence: 'This is supporting narrative evidence for the selected response.',
+          },
+        ],
+      })
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.error.message).toBe(
+          'This RATING question accepts only ratingValue; remove booleanValue.',
+        );
+        expect(res.body.error.details).toMatchObject({
+          expectedField: 'ratingValue',
+          providedFields: ['ratingValue', 'booleanValue'],
+          unexpectedFields: ['booleanValue'],
+        });
+      });
   });
 
   it('requires AI follow-up before moving to the next main question', async () => {
@@ -397,16 +438,14 @@ describe('AssessmentAttempt routes', () => {
       })
       .expect(200);
 
-    expect(first.body.data.responses[0].aiValidationStatus).toBe('NEEDS_FOLLOW_UP');
     const firstData = first.body.data as CompactAttemptResponseBody;
-    const followUp = firstData.responses[0].aiFollowUps?.[0];
-    expect(firstData.aiValidationStatus).toBeUndefined();
+    const followUp = firstData.nextQuestion;
+    expect(first.body.data.responses).toBeUndefined();
+    expect(first.body.data.aiValidationSummary).toBeUndefined();
     expect(firstData.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
-    expect(firstData.nextQuestion?.id).toBe(followUp?.id);
     expect(followUp).toMatchObject({
       questionType: 'TEXT',
-      status: 'PENDING',
-      textValue: null,
+      source: 'AI',
     });
 
     await request(app)
@@ -418,7 +457,11 @@ describe('AssessmentAttempt routes', () => {
         expect(data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
         expect(data.nextQuestion?.id).toBe(followUp?.id);
         expect(data.nextQuestion?.source).toBe('AI');
-        expect(data.responses?.[0].aiFollowUps?.[0].status).toBe('PENDING');
+        expect(res.body.data.responses).toBeUndefined();
+        expect(data.assessmentCycle.sections[0].questions[0]).toMatchObject({
+          isAnswered: true,
+          requiresFollowUp: true,
+        });
       });
 
     await request(app)
@@ -468,14 +511,76 @@ describe('AssessmentAttempt routes', () => {
       })
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.responses[0].aiValidationStatus).toBe('PASSED');
-        expect(res.body.data.responses[0].aiFollowUps[0]).toMatchObject({
-          id: followUp.id,
-          status: 'ANSWERED',
-        });
-        expect(res.body.data.aiValidationStatus).toBeUndefined();
+        expect(res.body.data.responses).toBeUndefined();
+        expect(res.body.data.aiValidationSummary).toBeUndefined();
         expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
         expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+      });
+  });
+
+  it('advances after AI review is exhausted instead of returning an answered question', async () => {
+    jest.spyOn(AssessmentAttemptAiService, 'validateQuestion').mockResolvedValueOnce({
+      aiValidationStatus: 'EXHAUSTED_REVIEW_REQUIRED',
+      aiValidationSummary: 'Manual review is required.',
+      confidenceScore: 40,
+      discrepancyScore: 8,
+      evidenceQuality: 'WEAK',
+      reasonCode: 'INSUFFICIENT_DETAIL',
+      expectedEvidence: 'Specific evidence.',
+      followUpQuestion: null,
+    });
+
+    const { pm, cycle, questions } = await context();
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+    const started = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[0].id,
+          ratingValue: 2,
+          narrativeEvidence: 'Evidence was provided but requires manual review.',
+        },
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
+        expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/me/${started.body.data.id}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+        expect(res.body.data.assessmentCycle.sections[0].questions[0]).toMatchObject({
+          isAnswered: true,
+          requiresFollowUp: false,
+        });
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-attempts/me')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        const attempts = res.body.data as Array<{
+          id: string;
+          nextQuestion: { id: string };
+          responses?: Array<{ aiValidationSummary?: string }>;
+        }>;
+        const attempt = attempts.find((item: { id: string }) => item.id === started.body.data.id);
+        expect(attempt).toBeDefined();
+        if (!attempt) throw new Error('Attempt not found in self attempt list');
+        expect(attempt.nextQuestion.id).toBe(questions[1].id);
+        expect(attempt.responses?.[0]?.aiValidationSummary).toBeUndefined();
       });
   });
 

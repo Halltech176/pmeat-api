@@ -24,7 +24,7 @@ describe('Notification routes', () => {
     await prisma.notification.create({
       data: {
         userId: user.id,
-        type: 'feedback_reviewed',
+        type: 'report_generated',
         title: 'Feedback reviewed',
         message: 'Your feedback was reviewed.',
         readAt: new Date(),

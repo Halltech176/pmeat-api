@@ -14,6 +14,7 @@ import {
   UpdateAssessmentTemplateQuestionDto,
   UpdateAssessmentTemplateSectionDto,
   UpdateAssessmentTemplateDto,
+  DEFAULT_NARRATIVE_PROMPT,
 } from './assessment-template.dto';
 
 const templateInclude = {
@@ -51,7 +52,10 @@ function questionCreateData(question: CreateAssessmentTemplateQuestionDto) {
     questionText: question.questionText,
     description: question.description,
     helpText: question.helpText,
-    narrativePrompt: question.narrativePrompt,
+    narrativePrompt:
+      question.requiresNarrative
+        ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
+        : question.narrativePrompt,
     requiresNarrative: question.requiresNarrative,
     questionType: question.questionType,
     isRequired: question.isRequired,
@@ -125,7 +129,6 @@ export const AssessmentTemplateRepository = {
     const [data, total] = await Promise.all([
       prisma.assessmentTemplate.findMany({
         where: { ...where, deletedAt: null },
-        include: templateInclude,
         orderBy: toPrismaOrderBy(query.sort),
         skip: query.skip,
         take: query.limit,
@@ -145,6 +148,7 @@ export const AssessmentTemplateRepository = {
         data: {
           name: data.name,
           description: data.description,
+          classificationThresholds: data.classificationThresholds,
           isActive: data.isActive,
           createdById: data.createdById,
           sections: {
@@ -270,6 +274,7 @@ export const AssessmentTemplateRepository = {
       data: {
         name,
         description: source.description,
+        classificationThresholds: source.classificationThresholds as Prisma.InputJsonValue,
         isActive: false,
         createdById: actorId,
         sections: {
@@ -443,7 +448,10 @@ export const AssessmentTemplateRepository = {
           questionText: data.questionText,
           description: data.description,
           helpText: data.helpText,
-          narrativePrompt: data.narrativePrompt,
+          narrativePrompt:
+            data.requiresNarrative === true && data.narrativePrompt == null
+              ? DEFAULT_NARRATIVE_PROMPT
+              : data.narrativePrompt,
           requiresNarrative: data.requiresNarrative,
           questionType: data.questionType,
           isRequired: data.isRequired,

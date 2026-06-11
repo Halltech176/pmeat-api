@@ -8,6 +8,7 @@ const DeprecatedPermissions = [
   'assessment.read',
   'assessment.update',
   'assessment.delete',
+  'dashboards.read',
 ];
 
 export async function seedPermissions(): Promise<void> {

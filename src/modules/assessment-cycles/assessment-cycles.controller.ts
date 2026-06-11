@@ -69,6 +69,7 @@ export const AssessmentCycleController = {
       message: 'Assessment cycle published successfully. Eligible participants are being notified.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.publishAssessmentCycle(req.params.id, actorId(req)),
+        { includeStructure: false },
       ),
     }),
   ),
@@ -78,6 +79,7 @@ export const AssessmentCycleController = {
       message: 'Assessment cycle cancelled successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.cancelAssessmentCycle(req.params.id, req.body, actorId(req)),
+        { includeStructure: false },
       ),
     }),
   ),
@@ -87,6 +89,7 @@ export const AssessmentCycleController = {
       message: 'Assessment cycle marked as completed successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.completeAssessmentCycle(req.params.id, actorId(req)),
+        { includeStructure: false },
       ),
     }),
   ),

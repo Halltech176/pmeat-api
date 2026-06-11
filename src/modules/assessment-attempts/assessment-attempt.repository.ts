@@ -6,7 +6,6 @@ import {
   AssessmentResponseValueDto,
   IAssessmentAttempt,
   StartAssessmentAttemptDto,
-  SupervisorReviewDto,
 } from './assessment-attempt.dto';
 
 const attemptUserSelect = {
@@ -22,7 +21,6 @@ const attemptUserSelect = {
 const attemptInclude = {
   user: { select: attemptUserSelect },
   targetPm: { select: attemptUserSelect },
-  reviewedBy: { select: attemptUserSelect },
   assessmentCycle: {
     include: {
       sections: {
@@ -77,7 +75,7 @@ function buildWhere(params: Record<string, unknown>): AttemptWhere {
   if (typeof params.userId === 'string') where.userId = params.userId;
   if (typeof params.targetPmId === 'string') where.targetPmId = params.targetPmId;
   if (typeof params.status === 'string') where.status = params.status as never;
-  if (typeof params.reviewStatus === 'string') where.reviewStatus = params.reviewStatus as never;
+  if (typeof params.audience === 'string') where.audience = params.audience as never;
   if (typeof params.regionId === 'string') userWhere.regionId = params.regionId;
   if (typeof params.supervisorId === 'string') userWhere.supervisorId = params.supervisorId;
   if (typeof params.role === 'string') {
@@ -125,6 +123,56 @@ export const AssessmentAttemptRepository = {
     }) as Promise<IAssessmentAttempt | null>;
   },
 
+  findParticipant(assessmentCycleId: string, userId: string) {
+    return prisma.assessmentParticipant.findFirst({
+      where: { assessmentCycleId, userId, role: 'PM' },
+    });
+  },
+
+  findFeedbackRequest(assessmentCycleId: string, stakeholderId: string, targetPmId: string) {
+    return prisma.feedbackRequest.findUnique({
+      where: {
+        assessmentCycleId_stakeholderId_targetPmId: {
+          assessmentCycleId,
+          stakeholderId,
+          targetPmId,
+        },
+      },
+    });
+  },
+
+  markOwnershipStarted(input: { participantId?: string; feedbackRequestId?: string }) {
+    if (input.participantId) {
+      return prisma.assessmentParticipant.update({
+        where: { id: input.participantId },
+        data: { status: 'IN_PROGRESS', startedAt: new Date() },
+      });
+    }
+    if (input.feedbackRequestId) {
+      return prisma.feedbackRequest.update({
+        where: { id: input.feedbackRequestId },
+        data: { status: 'IN_PROGRESS', startedAt: new Date() },
+      });
+    }
+    return Promise.resolve(null);
+  },
+
+  markOwnershipSubmitted(attempt: IAssessmentAttempt) {
+    if (attempt.participantId) {
+      return prisma.assessmentParticipant.update({
+        where: { id: attempt.participantId },
+        data: { status: 'SUBMITTED', submittedAt: new Date() },
+      });
+    }
+    if (attempt.feedbackRequestId) {
+      return prisma.feedbackRequest.update({
+        where: { id: attempt.feedbackRequestId },
+        data: { status: 'SUBMITTED', submittedAt: new Date() },
+      });
+    }
+    return Promise.resolve(null);
+  },
+
   findById(id: string) {
     return prisma.assessmentAttempt.findUnique({
       where: { id },
@@ -132,9 +180,22 @@ export const AssessmentAttemptRepository = {
     }) as Promise<IAssessmentAttempt | null>;
   },
 
-  createAttempt(dto: StartAssessmentAttemptDto, userId: string) {
+  createAttempt(
+    dto: StartAssessmentAttemptDto,
+    userId: string,
+    ownership: {
+      audience: 'SELF' | 'STAKEHOLDER';
+      participantId?: string;
+      feedbackRequestId?: string;
+    },
+  ) {
     return prisma.assessmentAttempt.create({
-      data: { assessmentCycleId: dto.assessmentCycleId, userId, targetPmId: dto.targetPmId },
+      data: {
+        assessmentCycleId: dto.assessmentCycleId,
+        userId,
+        targetPmId: dto.targetPmId,
+        ...ownership,
+      },
       include: attemptInclude,
     }) as Promise<IAssessmentAttempt>;
   },
@@ -143,7 +204,7 @@ export const AssessmentAttemptRepository = {
     attemptId: string,
     response: AssessmentResponseValueDto,
     ai: {
-      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
+      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP' | 'EXHAUSTED_REVIEW_REQUIRED';
       aiValidationSummary: string;
       aiFollowUps: unknown;
     },
@@ -189,7 +250,7 @@ export const AssessmentAttemptRepository = {
     attemptId: string,
     responseId: string,
     ai: {
-      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
+      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP' | 'EXHAUSTED_REVIEW_REQUIRED';
       aiValidationSummary: string;
       aiFollowUps: unknown;
     },
@@ -227,19 +288,6 @@ export const AssessmentAttemptRepository = {
     }) as Promise<IAssessmentAttempt>;
   },
 
-  reviewAttempt(attemptId: string, reviewerId: string, dto: SupervisorReviewDto) {
-    return prisma.assessmentAttempt.update({
-      where: { id: attemptId },
-      data: {
-        reviewStatus: dto.reviewStatus,
-        supervisorReviewNotes: dto.notes,
-        reviewedById: reviewerId,
-        reviewedAt: new Date(),
-      },
-      include: attemptInclude,
-    }) as Promise<IAssessmentAttempt>;
-  },
-
   findSubmittedFeedbackByCycle(assessmentCycleId: string) {
     return prisma.assessmentAttempt.findMany({
       where: { assessmentCycleId, status: 'SUBMITTED', targetPmId: { not: null } },
@@ -261,7 +309,7 @@ export const AssessmentAttemptRepository = {
       select: {
         id: true,
         status: true,
-        reviewStatus: true,
+        audience: true,
         userId: true,
         targetPmId: true,
         targetPm: { select: { supervisorId: true } },
@@ -277,7 +325,7 @@ export const AssessmentAttemptRepository = {
         'userId',
         'targetPmId',
         'status',
-        'reviewStatus',
+        'audience',
         'role',
         'regionId',
         'submittedFrom',

@@ -12,7 +12,6 @@ import {
   listAssessmentAttemptsQuerySchema,
   saveAssessmentResponsesSchema,
   startAssessmentAttemptSchema,
-  supervisorReviewSchema,
 } from './assessment-attempt.dto';
 
 export const assessmentAttemptRoutes = Router();
@@ -55,13 +54,6 @@ assessmentAttemptRoutes.post(
   authorize('assessmentAttempt.submit'),
   validateRequest({ params: idParamSchema }),
   AssessmentAttemptController.submit,
-);
-assessmentAttemptRoutes.post(
-  '/:id/review',
-  authorize('assessmentAttempt.review'),
-  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
-  validateRequest({ params: idParamSchema, body: supervisorReviewSchema }),
-  AssessmentAttemptController.review,
 );
 assessmentAttemptRoutes.get(
   '/cycle/:id/aggregation',

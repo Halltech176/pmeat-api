@@ -71,36 +71,20 @@ export const UserController = {
     });
   }),
   onboard: asyncWrapper(async (req: Request, res: Response) => {
-    const user = await UserService.onboardUser(
-      req.body,
-      {
-        actorId: req.currentUser?.id.toString() ?? '',
-        actorRole: req.currentUserRole ?? RoleNames.ADMIN,
-        actorRoles: req.currentUserRoleNames,
-        actorRegionId: req.currentUser?.regionId,
-      },
-    );
-
-    return ApiResponse.created(res, {
-      message: onboardUserMessage(user),
-      data: user,
+    const isBatch = Array.isArray(req.body);
+    const users = await UserService.onboardUsers(req.body, {
+      actorId: req.currentUser?.id.toString() ?? '',
+      actorRole: req.currentUserRole ?? RoleNames.ADMIN,
+      actorRoles: req.currentUserRoleNames,
+      actorRegionId: req.currentUser?.regionId,
     });
-  }),
-  bulkOnboard: asyncWrapper(async (req: Request, res: Response) => {
-    const users = await UserService.bulkOnboardUsers(
-      req.body,
-      {
-        actorId: req.currentUser?.id.toString() ?? '',
-        actorRole: req.currentUserRole ?? RoleNames.ADMIN,
-        actorRoles: req.currentUserRoleNames,
-        actorRegionId: req.currentUser?.regionId,
-      },
-    );
 
     return ApiResponse.created(res, {
-      message: `${users.length} user${users.length === 1 ? '' : 's'} invited successfully.`,
-      data: users,
-      meta: { total: users.length },
+      message: isBatch
+        ? `${users.length} user${users.length === 1 ? '' : 's'} invited successfully.`
+        : onboardUserMessage(users[0]),
+      data: isBatch ? users : users[0],
+      ...(isBatch ? { meta: { total: users.length } } : {}),
     });
   }),
   resendInvite: asyncWrapper(async (req: Request, res: Response) => {

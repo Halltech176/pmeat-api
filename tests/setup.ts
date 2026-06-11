@@ -22,8 +22,20 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
+  await prisma.reportExport.deleteMany();
+  await prisma.riskAlert.deleteMany();
+  await prisma.recommendedLearningResource.deleteMany();
+  await prisma.developmentRecommendation.deleteMany();
+  await prisma.assessmentInsight.deleteMany();
+  await prisma.competencyResult.deleteMany();
+  await prisma.partnershipHealthResult.deleteMany();
+  await prisma.assessmentResult.deleteMany();
+  await prisma.supervisorCommentary.deleteMany();
   await prisma.assessmentResponse.deleteMany();
   await prisma.assessmentAttempt.deleteMany();
+  await prisma.feedbackRequest.deleteMany();
+  await prisma.assessmentParticipant.deleteMany();
+  await prisma.learningResource.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.pmAssignment.deleteMany();

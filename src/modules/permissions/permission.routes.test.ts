@@ -21,9 +21,9 @@ describe('Permission routes', () => {
       .post('/api/v1/permissions')
       .set('Authorization', `Bearer ${getAuthToken(admin.id)}`)
       .send({
-        action: 'reports.read',
-        description: 'Read reports',
-        module: 'reports',
+        action: 'integrations.read',
+        description: 'Read integrations',
+        module: 'integrations',
         roleIds: [pmRole.id, supervisorRole.id, pmRole.id],
       })
       .expect(201);
@@ -33,7 +33,7 @@ describe('Permission routes', () => {
       orderBy: { roleId: 'asc' },
     });
 
-    expect(response.body.data.action).toBe('reports.read');
+    expect(response.body.data.action).toBe('integrations.read');
     expect(mappings.map((mapping) => mapping.roleId).sort()).toEqual(
       [adminRole?.id, pmRole.id, supervisorRole.id].sort(),
     );
@@ -67,15 +67,15 @@ describe('Permission routes', () => {
       .post('/api/v1/permissions')
       .set('Authorization', `Bearer ${getAuthToken(admin.id)}`)
       .send({
-        action: 'reports.export',
-        description: 'Export reports',
-        module: 'reports',
+        action: 'integrations.export',
+        description: 'Export integrations',
+        module: 'integrations',
         roleIds: ['11111111-1111-4111-8111-111111111111'],
       })
       .expect(404);
 
     await expect(
-      prisma.permission.findUnique({ where: { action: 'reports.export' } }),
+      prisma.permission.findUnique({ where: { action: 'integrations.export' } }),
     ).resolves.toBe(null);
   });
 });

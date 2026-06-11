@@ -18,7 +18,6 @@ import {
   IAssessmentAttemptResponse,
   SaveAssessmentResponsesDto,
   StartAssessmentAttemptDto,
-  SupervisorReviewDto,
 } from './assessment-attempt.dto';
 import {
   AssessmentAttemptRepository,
@@ -53,7 +52,7 @@ type CycleWithStructure = {
   endDate: Date;
   regionId: string;
   targetRoles: RoleName[];
-  sections?: Array<{ questions: Question[] }>;
+  sections?: Array<{ audience?: 'SELF' | 'STAKEHOLDER'; questions: Question[] }>;
 };
 
 function nowInWindow(cycle: Pick<CycleWithStructure, 'startDate' | 'endDate'>): boolean {
@@ -66,7 +65,11 @@ function assertCycleCanAcceptResponses(cycle: CycleWithStructure): void {
   if (!nowInWindow(cycle)) throw UnprocessableError('Assessment submission period has ended.');
 }
 
-function assertEligible(cycle: CycleWithStructure, scope: ActorScope): void {
+function assertEligible(
+  cycle: CycleWithStructure,
+  scope: ActorScope,
+  audience: 'SELF' | 'STAKEHOLDER',
+): void {
   assertCycleCanAcceptResponses(cycle);
   if (!scope.regionId || scope.regionId !== cycle.regionId) {
     throw ForbiddenError('You are not eligible to take this assessment.');
@@ -74,18 +77,33 @@ function assertEligible(cycle: CycleWithStructure, scope: ActorScope): void {
   if (!scope.actorRoles?.some((role) => cycle.targetRoles.includes(role))) {
     throw ForbiddenError('You are not eligible to take this assessment.');
   }
-  if (!cycle.sections?.length || cycle.sections.some((section) => section.questions.length === 0)) {
+  const sections = cycle.sections?.filter((section) => (section.audience ?? 'SELF') === audience);
+  if (!sections?.length || sections.some((section) => section.questions.length === 0)) {
     throw NotFoundError('Assessment cycle questionnaire not found.');
   }
 }
 
-function questionsById(cycle: CycleWithStructure): Map<string, Question> {
-  const questions = cycle.sections?.flatMap((section) => section.questions) ?? [];
+function questionsForAudience(
+  cycle: CycleWithStructure,
+  audience: 'SELF' | 'STAKEHOLDER',
+): Question[] {
+  return (
+    cycle.sections
+      ?.filter((section) => (section.audience ?? 'SELF') === audience)
+      .flatMap((section) => section.questions) ?? []
+  );
+}
+
+function questionsById(
+  cycle: CycleWithStructure,
+  audience: 'SELF' | 'STAKEHOLDER',
+): Map<string, Question> {
+  const questions = questionsForAudience(cycle, audience);
   return new Map(questions.map((question) => [question.id, question]));
 }
 
-function orderedQuestions(cycle: CycleWithStructure): Question[] {
-  return cycle.sections?.flatMap((section) => section.questions) ?? [];
+function orderedQuestions(cycle: CycleWithStructure, audience: 'SELF' | 'STAKEHOLDER'): Question[] {
+  return questionsForAudience(cycle, audience);
 }
 
 function providedValues(response: AssessmentResponseValueDto): string[] {
@@ -98,10 +116,30 @@ function providedValues(response: AssessmentResponseValueDto): string[] {
   ].filter(Boolean);
 }
 
-function assertOnlyOneValue(response: AssessmentResponseValueDto): void {
-  if (providedValues(response).length !== 1) {
-    throw UnprocessableError('Invalid response type for question.');
-  }
+const responseFieldByQuestionType: Record<string, string> = {
+  RATING: 'ratingValue',
+  TEXT: 'textValue',
+  BOOLEAN: 'booleanValue',
+  SINGLE_CHOICE: 'selectedOptionValue',
+  MULTIPLE_CHOICE: 'selectedOptionValues',
+};
+
+function assertExpectedValue(response: AssessmentResponseValueDto, question: Question): void {
+  const provided = providedValues(response);
+  const expected = responseFieldByQuestionType[question.questionType];
+  const unexpected = provided.filter((field) => field !== expected);
+  if (provided.length === 1 && provided[0] === expected) return;
+
+  const message =
+    unexpected.length > 0
+      ? `This ${question.questionType} question accepts only ${expected}; remove ${unexpected.join(', ')}.`
+      : `This ${question.questionType} question requires ${expected}.`;
+  throw UnprocessableError(message, {
+    questionType: question.questionType,
+    expectedField: expected,
+    providedFields: provided,
+    unexpectedFields: unexpected,
+  });
 }
 
 function assertOptionExists(question: Question, value: string): void {
@@ -114,13 +152,15 @@ function validateResponseForQuestion(
   response: AssessmentResponseValueDto,
   question: Question,
 ): void {
-  assertOnlyOneValue(response);
+  assertExpectedValue(response, question);
   if (question.questionType === 'RATING') {
-    if (response.ratingValue === undefined)
-      throw UnprocessableError('Invalid response type for question.');
+    const ratingValue = response.ratingValue;
+    if (ratingValue === undefined) {
+      throw UnprocessableError('This RATING question requires ratingValue.');
+    }
     const min = question.minScore ?? Number.MIN_SAFE_INTEGER;
     const max = question.maxScore ?? Number.MAX_SAFE_INTEGER;
-    if (response.ratingValue < min || response.ratingValue > max) {
+    if (ratingValue < min || ratingValue > max) {
       throw UnprocessableError('Rating value is outside the allowed range.');
     }
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
@@ -129,8 +169,8 @@ function validateResponseForQuestion(
     return;
   }
   if (question.questionType === 'TEXT') {
-    if (response.textValue === undefined || response.textValue.trim().length === 0) {
-      throw UnprocessableError('Invalid response type for question.');
+    if (!response.textValue?.trim()) {
+      throw UnprocessableError('textValue cannot be empty for a TEXT question.');
     }
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
       throw UnprocessableError('Narrative evidence is required for this question.');
@@ -138,16 +178,15 @@ function validateResponseForQuestion(
     return;
   }
   if (question.questionType === 'BOOLEAN') {
-    if (response.booleanValue === undefined)
-      throw UnprocessableError('Invalid response type for question.');
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
       throw UnprocessableError('Narrative evidence is required for this question.');
     }
     return;
   }
   if (question.questionType === 'SINGLE_CHOICE') {
-    if (!response.selectedOptionValue)
-      throw UnprocessableError('Invalid response type for question.');
+    if (!response.selectedOptionValue) {
+      throw UnprocessableError('selectedOptionValue cannot be empty for a SINGLE_CHOICE question.');
+    }
     assertOptionExists(question, response.selectedOptionValue);
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
       throw UnprocessableError('Narrative evidence is required for this question.');
@@ -156,7 +195,9 @@ function validateResponseForQuestion(
   }
   if (question.questionType === 'MULTIPLE_CHOICE') {
     if (!response.selectedOptionValues?.length) {
-      throw UnprocessableError('Invalid response type for question.');
+      throw UnprocessableError(
+        'selectedOptionValues must contain at least one value for a MULTIPLE_CHOICE question.',
+      );
     }
     for (const value of response.selectedOptionValues) assertOptionExists(question, value);
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
@@ -251,12 +292,37 @@ function scopedListQuery(
   return { ...query, userId: scope.actorId };
 }
 
-function requiresTargetPm(scope: ActorScope): boolean {
-  return Boolean(scope.actorRoles?.some((role) => stakeholderRoles.has(role)));
+function resolveAudience(
+  cycle: CycleWithStructure,
+  dto: StartAssessmentAttemptDto,
+  scope: ActorScope,
+): 'SELF' | 'STAKEHOLDER' {
+  if (dto.targetPmId) {
+    const canGiveFeedback = scope.actorRoles?.some(
+      (role) => stakeholderRoles.has(role) && cycle.targetRoles.includes(role),
+    );
+    if (!canGiveFeedback) {
+      throw UnprocessableError('targetPmId is only allowed for BA or LCI feedback.');
+    }
+    return 'STAKEHOLDER';
+  }
+  if (scope.actorRoles?.includes(RoleNames.PM) && cycle.targetRoles.includes(RoleNames.PM)) {
+    return 'SELF';
+  }
+  if (
+    scope.actorRoles?.some((role) => stakeholderRoles.has(role) && cycle.targetRoles.includes(role))
+  ) {
+    throw UnprocessableError('targetPmId is required for BA or LCI feedback.');
+  }
+  throw ForbiddenError('You are not eligible to take this assessment.');
 }
 
-async function assertTargetPmEligible(dto: StartAssessmentAttemptDto, scope: ActorScope) {
-  if (!requiresTargetPm(scope)) return;
+async function assertTargetPmEligible(
+  dto: StartAssessmentAttemptDto,
+  scope: ActorScope,
+  audience: 'SELF' | 'STAKEHOLDER',
+) {
+  if (audience !== 'STAKEHOLDER') return;
   if (!dto.targetPmId) throw UnprocessableError('targetPmId is required for stakeholder feedback.');
   const pm = await UserRepository.findById(dto.targetPmId);
   if (!pm) throw NotFoundError('Target PM not found.');
@@ -331,10 +397,15 @@ function pendingAiFollowUp(response?: Pick<IAssessmentAttemptResponse, 'aiFollow
 
 function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithStructure): Question | null {
   const responseMap = existingResponsesByQuestion(attempt);
-  for (const question of orderedQuestions(cycle)) {
+  for (const question of orderedQuestions(cycle, attempt.audience)) {
     const response = responseMap.get(question.id);
     if (!response) return question;
-    if (response.aiValidationStatus !== 'PASSED') return question;
+    if (
+      response.aiValidationStatus !== 'PASSED' &&
+      response.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'
+    ) {
+      return question;
+    }
   }
   return null;
 }
@@ -376,7 +447,7 @@ function createAiFollowUp(
 async function buildSubmissionScore(
   responses: AssessmentResponseValueDto[],
   questionMap: Map<string, Question>,
-  scope: ActorScope,
+  isStakeholder: boolean,
 ) {
   let totalScore = 0;
   let maxScore = 0;
@@ -389,19 +460,24 @@ async function buildSubmissionScore(
     maxScore += maxScoreForQuestion(question);
   }
   const averageScore = maxScore > 0 ? Number(((totalScore / maxScore) * 100).toFixed(2)) : 0;
-  const isStakeholder = requiresTargetPm(scope);
-  const recommendation = await AssessmentAttemptAiService.recommendForSubmission({
-    score: { totalScore, averageScore, maxScore, isStakeholder },
-    responses: responses.map((response) => {
-      const question = questionMap.get(response.cycleQuestionId);
-      return {
-        cycleQuestionId: response.cycleQuestionId,
-        questionText: question?.questionText ?? '',
-        questionType: question?.questionType ?? '',
-        answer: response,
-      };
-    }),
-  });
+  const recommendation = isStakeholder
+    ? {
+        aiValidationStatus: 'PASSED' as const,
+        aiValidationSummary: 'Stakeholder feedback submitted without AI validation.',
+        aiFollowUpQuestions: [],
+      }
+    : await AssessmentAttemptAiService.recommendForSubmission({
+        score: { totalScore, averageScore, maxScore, isStakeholder },
+        responses: responses.map((response) => {
+          const question = questionMap.get(response.cycleQuestionId);
+          return {
+            cycleQuestionId: response.cycleQuestionId,
+            questionText: question?.questionText ?? '',
+            questionType: question?.questionType ?? '',
+            answer: response,
+          };
+        }),
+      });
 
   return {
     totalScore,
@@ -505,7 +581,7 @@ function aggregateFeedbackRows(rows: SubmittedFeedbackRow[], scope: ActorScope) 
 }
 
 function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
-  const counts = new Map<string, { status: string; reviewStatus: string; count: number }>();
+  const counts = new Map<string, { status: string; audience: string; count: number }>();
   let totalAttempts = 0;
   for (const row of rows) {
     if (
@@ -515,10 +591,10 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
       continue;
     }
     totalAttempts += 1;
-    const key = `${row.status}:${row.reviewStatus}`;
+    const key = `${row.status}:${row.audience}`;
     const current = counts.get(key) ?? {
       status: row.status,
-      reviewStatus: row.reviewStatus,
+      audience: row.audience,
       count: 0,
     };
     current.count += 1;
@@ -528,25 +604,17 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
 }
 
 type AttemptNotificationEmail = {
-  type: 'assessment_started' | 'feedback_submitted' | 'feedback_reviewed';
+  type: 'assessment_started' | 'feedback_submitted';
   userId?: string;
   to: string;
   firstName: string;
   pmName?: string;
   submitterName?: string;
-  reviewerName?: string;
-  reviewStatus?: string;
 };
 
 function attemptNotificationTitle(email: AttemptNotificationEmail): string {
   if (email.type === 'assessment_started') return 'Assessment attempt started';
-  if (email.type === 'feedback_submitted') return 'Assessment submitted for review';
-  return 'Supervisor review completed';
-}
-
-function readableReviewStatus(status?: string): string {
-  if (!status) return 'completed';
-  return status.toLowerCase().replace(/_/g, ' ');
+  return 'Assessment submitted';
 }
 
 function attemptNotificationMessage(
@@ -560,19 +628,16 @@ function attemptNotificationMessage(
     return `${submitterName} started ${cycleName} for ${pmName}. Review action is not needed until the attempt is submitted and the cycle moves to review.`;
   }
   if (email.type === 'feedback_submitted') {
-    return `${submitterName} submitted ${cycleName} for ${pmName}. You can review it when the assessment cycle is under review.`;
+    return `${submitterName} submitted ${cycleName} for ${pmName}. Supervisor commentary becomes available after the cycle closes.`;
   }
-  const reviewer = email.reviewerName ?? 'the supervisor';
-  const status = readableReviewStatus(email.reviewStatus);
-  return `${reviewer} marked your ${cycleName} feedback for ${pmName} as ${status}. Open the assessment to see the review details.`;
+  return `${submitterName} updated ${cycleName} for ${pmName}.`;
 }
 
 async function emitAttemptEvent(
   event:
     | 'ASSESSMENT_ATTEMPT_STARTED'
     | 'ASSESSMENT_ATTEMPT_UPDATED'
-    | 'ASSESSMENT_ATTEMPT_SUBMITTED'
-    | 'ASSESSMENT_ATTEMPT_REVIEWED',
+    | 'ASSESSMENT_ATTEMPT_SUBMITTED',
   attempt: IAssessmentAttempt,
   scope: ActorScope,
   newValue?: unknown,
@@ -589,7 +654,7 @@ async function emitAttemptEvent(
       assessmentCycleId: attempt.assessmentCycleId,
       targetPmId: attempt.targetPmId,
       status: attempt.status,
-      reviewStatus: attempt.reviewStatus,
+      audience: attempt.audience,
       email: email
         ? {
             ...email,
@@ -615,7 +680,6 @@ async function emitAttemptEvent(
         metadata: {
           assessmentCycleId: attempt.assessmentCycleId,
           targetPmId: attempt.targetPmId,
-          reviewStatus: email.reviewStatus,
           pmName: email.pmName,
         },
       },
@@ -627,8 +691,34 @@ export const AssessmentAttemptService = {
   async startAssessmentAttempt(dto: StartAssessmentAttemptDto, scope: ActorScope) {
     const cycle = await AssessmentAttemptRepository.findCycleById(dto.assessmentCycleId);
     if (!cycle) throw NotFoundError('Assessment cycle not found.');
-    assertEligible(cycle as CycleWithStructure, scope);
-    await assertTargetPmEligible(dto, scope);
+    const audience = resolveAudience(cycle as CycleWithStructure, dto, scope);
+    assertEligible(cycle as CycleWithStructure, scope, audience);
+    await assertTargetPmEligible(dto, scope, audience);
+    const ownership =
+      audience === 'STAKEHOLDER'
+        ? await AssessmentAttemptRepository.findFeedbackRequest(
+            dto.assessmentCycleId,
+            scope.actorId,
+            dto.targetPmId!,
+          )
+        : await AssessmentAttemptRepository.findParticipant(dto.assessmentCycleId, scope.actorId);
+    if (!ownership) {
+      throw ForbiddenError('You were not included when this assessment cycle was launched.');
+    }
+    const attemptOwnership: {
+      audience: 'SELF' | 'STAKEHOLDER';
+      participantId?: string;
+      feedbackRequestId?: string;
+    } =
+      audience === 'STAKEHOLDER'
+        ? {
+            audience,
+            feedbackRequestId: ownership.id,
+          }
+        : {
+            audience,
+            participantId: ownership.id,
+          };
 
     const existing = await AssessmentAttemptRepository.findAttemptByCycleUserAndTarget(
       dto.assessmentCycleId,
@@ -641,7 +731,12 @@ export const AssessmentAttemptService = {
     if (existing) return existing;
 
     try {
-      const created = await AssessmentAttemptRepository.createAttempt(dto, scope.actorId);
+      const created = await AssessmentAttemptRepository.createAttempt(
+        dto,
+        scope.actorId,
+        attemptOwnership,
+      );
+      await AssessmentAttemptRepository.markOwnershipStarted(attemptOwnership);
       const supervisorEmail = await supervisorEmailForAttempt(created, 'assessment_started');
       await emitAttemptEvent(
         'ASSESSMENT_ATTEMPT_STARTED',
@@ -691,7 +786,10 @@ export const AssessmentAttemptService = {
     assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithStructure);
 
     const response = normalizeSingleResponse(dto);
-    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure);
+    const questionMap = questionsById(
+      attempt.assessmentCycle as CycleWithStructure,
+      attempt.audience,
+    );
     const cycle = attempt.assessmentCycle as CycleWithStructure;
     assertCanAnswerQuestion(response, attempt, cycle);
     const question = ensureQuestionBelongsToCycle(response, questionMap);
@@ -709,12 +807,24 @@ export const AssessmentAttemptService = {
     }
 
     const currentFollowUps = aiFollowUpsFrom(existing).slice(0, aiConfig.maxFollowUps);
-    const aiValidation = await AssessmentAttemptAiService.validateQuestion({
-      response,
-      question,
-      followUps: currentFollowUps,
-      maxFollowUps: aiConfig.maxFollowUps,
-    });
+    const aiValidation =
+      attempt.audience === 'STAKEHOLDER'
+        ? {
+            aiValidationStatus: 'PASSED' as const,
+            aiValidationSummary: 'AI validation is not required for stakeholder feedback.',
+            confidenceScore: 100,
+            discrepancyScore: 0,
+            evidenceQuality: 'ADEQUATE' as const,
+            reasonCode: 'CONSISTENT' as const,
+            expectedEvidence: null,
+            followUpQuestion: null,
+          }
+        : await AssessmentAttemptAiService.validateQuestion({
+            response,
+            question,
+            followUps: currentFollowUps,
+            maxFollowUps: aiConfig.maxFollowUps,
+          });
     const aiFollowUps =
       aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' &&
       !pendingAiFollowUp({ aiFollowUps: currentFollowUps }) &&
@@ -737,6 +847,9 @@ export const AssessmentAttemptService = {
       cycleQuestionId: response.cycleQuestionId,
       aiValidationStatus: aiValidation.aiValidationStatus,
       confidenceScore: aiValidation.confidenceScore,
+      discrepancyScore: aiValidation.discrepancyScore,
+      evidenceQuality: aiValidation.evidenceQuality,
+      reasonCode: aiValidation.reasonCode,
       nextFollowUpQuestion,
       nextCycleQuestionId: nextQuestion?.id ?? null,
     });
@@ -768,7 +881,10 @@ export const AssessmentAttemptService = {
       throw UnprocessableError('AI follow-up question has already been answered.');
     }
 
-    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure);
+    if (attempt.audience !== 'SELF') {
+      throw NotFoundError('AI follow-up question not found.');
+    }
+    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure, 'SELF');
     const question = questionMap.get(response.cycleQuestionId);
     if (!question) throw NotFoundError('Assessment question not found for AI follow-up.');
 
@@ -809,6 +925,9 @@ export const AssessmentAttemptService = {
       cycleQuestionId: response.cycleQuestionId,
       aiValidationStatus: aiValidation.aiValidationStatus,
       confidenceScore: aiValidation.confidenceScore,
+      discrepancyScore: aiValidation.discrepancyScore,
+      evidenceQuality: aiValidation.evidenceQuality,
+      reasonCode: aiValidation.reasonCode,
       answeredFollowUpId: followUpId,
       nextFollowUpQuestion,
       nextCycleQuestionId: nextQuestion?.id ?? null,
@@ -825,7 +944,10 @@ export const AssessmentAttemptService = {
     }
     assertCycleCanAcceptResponses(attempt.assessmentCycle as CycleWithStructure);
 
-    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure);
+    const questionMap = questionsById(
+      attempt.assessmentCycle as CycleWithStructure,
+      attempt.audience,
+    );
     const responseMap = new Map(
       (attempt.responses ?? []).map((response) => [response.cycleQuestionId, response]),
     );
@@ -838,7 +960,10 @@ export const AssessmentAttemptService = {
           missing.push({ id: question.id, questionText: question.questionText });
         continue;
       }
-      if (existing.aiValidationStatus !== 'PASSED') {
+      if (
+        existing.aiValidationStatus !== 'PASSED' &&
+        existing.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'
+      ) {
         missing.push({ id: question.id, questionText: question.questionText });
         continue;
       }
@@ -858,9 +983,14 @@ export const AssessmentAttemptService = {
     const responses = (attempt.responses ?? [])
       .map(responseToValueDto)
       .filter(Boolean) as AssessmentResponseValueDto[];
-    const score = await buildSubmissionScore(responses, questionMap, scope);
+    const score = await buildSubmissionScore(
+      responses,
+      questionMap,
+      attempt.audience === 'STAKEHOLDER',
+    );
 
     const submitted = await AssessmentAttemptRepository.submitAttempt(id, score);
+    await AssessmentAttemptRepository.markOwnershipSubmitted(submitted);
     const supervisorEmail = await supervisorEmailForAttempt(submitted, 'feedback_submitted');
     await emitAttemptEvent(
       'ASSESSMENT_ATTEMPT_SUBMITTED',
@@ -881,46 +1011,6 @@ export const AssessmentAttemptService = {
     if (!attempt) throw NotFoundError('Assessment attempt not found.');
     assertCanReadAttempt(attempt, scope);
     return attempt;
-  },
-
-  async reviewAssessmentAttempt(id: string, dto: SupervisorReviewDto, scope: ActorScope) {
-    const attempt = await AssessmentAttemptRepository.findById(id);
-    if (!attempt) throw NotFoundError('Assessment attempt not found.');
-    if (attempt.status !== 'SUBMITTED') {
-      throw UnprocessableError('Only submitted feedback can be reviewed.');
-    }
-    if (attempt.assessmentCycle?.status !== 'UNDER_REVIEW') {
-      throw UnprocessableError(
-        'Supervisor review is available only after the assessment cycle closes.',
-      );
-    }
-    const supervisedUser = attempt.targetPm ?? attempt.user;
-    if (!scope.actorRoles?.includes(RoleNames.ADMIN)) {
-      if (
-        !scope.actorRoles?.includes(RoleNames.SUPERVISOR) ||
-        supervisedUser?.supervisorId !== scope.actorId
-      ) {
-        throw ForbiddenError('Only the PM supervisor can review this feedback.');
-      }
-    }
-    const reviewed = await AssessmentAttemptRepository.reviewAttempt(id, scope.actorId, dto);
-    await emitAttemptEvent(
-      'ASSESSMENT_ATTEMPT_REVIEWED',
-      reviewed,
-      scope,
-      dto,
-      reviewed.user?.email
-        ? {
-            type: 'feedback_reviewed',
-            to: reviewed.user.email,
-            firstName: reviewed.user.firstName,
-            pmName: userFullName(reviewed.targetPm ?? reviewed.user),
-            reviewerName: userFullName(reviewed.reviewedBy),
-            reviewStatus: reviewed.reviewStatus,
-          }
-        : undefined,
-    );
-    return reviewed;
   },
 
   async getFeedbackAggregation(assessmentCycleId: string, scope: ActorScope) {

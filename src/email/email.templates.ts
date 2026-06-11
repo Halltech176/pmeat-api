@@ -27,7 +27,6 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
   assessment_reminder: { subject: `${appConfig.name} assessment reminder` },
   assessment_started: { subject: `${appConfig.name} assessment started` },
   feedback_submitted: { subject: `${appConfig.name} feedback submitted` },
-  feedback_reviewed: { subject: `${appConfig.name} feedback review completed` },
 };
 
 const templateCache = new Map<string, string>();
@@ -93,8 +92,6 @@ function contextFrom(data: EmailJobData): TemplateContext {
     assessmentKind: data.assessmentKind,
     roleLabel: data.roleLabel,
     pmName: data.pmName,
-    reviewerName: data.reviewerName,
-    reviewStatus: data.reviewStatus,
   };
 }
 

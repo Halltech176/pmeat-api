@@ -1,9 +1,11 @@
 import { IAssessmentAttempt } from './assessment-attempt.dto';
 import { serializeUser } from '../users/user.serializer';
+import { DEFAULT_NARRATIVE_PROMPT } from '../assessment-templates/assessment-template.dto';
 
 type AttemptSerializeOptions = {
   includeCycleStructure?: boolean;
   compact?: boolean;
+  includeInternal?: boolean;
 };
 
 function serializeQuestion(question: Record<string, unknown>) {
@@ -12,7 +14,9 @@ function serializeQuestion(question: Record<string, unknown>) {
     questionText: question.questionText,
     description: question.description,
     helpText: question.helpText,
-    narrativePrompt: question.narrativePrompt,
+    narrativePrompt: question.requiresNarrative
+      ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+      : question.narrativePrompt,
     requiresNarrative: question.requiresNarrative,
     questionType: question.questionType,
     isRequired: question.isRequired,
@@ -33,7 +37,12 @@ function serializeQuestion(question: Record<string, unknown>) {
   };
 }
 
-function serializeAssessmentCycle(cycle: unknown, options: AttemptSerializeOptions) {
+function serializeAssessmentCycle(
+  cycle: unknown,
+  options: AttemptSerializeOptions,
+  audience?: 'SELF' | 'STAKEHOLDER',
+  responses?: Map<string, Record<string, unknown>>,
+) {
   if (!cycle || typeof cycle !== 'object') return cycle;
   const source = cycle as Record<string, unknown>;
   const summary = {
@@ -48,36 +57,40 @@ function serializeAssessmentCycle(cycle: unknown, options: AttemptSerializeOptio
   return {
     ...summary,
     sections: Array.isArray(source.sections)
-      ? source.sections.map((section) => {
-          const sectionObject = section as Record<string, unknown>;
-          return {
-            id: sectionObject.id,
-            title: sectionObject.title,
-            description: sectionObject.description,
-            order: sectionObject.order,
-            questions: Array.isArray(sectionObject.questions)
-              ? sectionObject.questions.map((question) =>
-                  serializeQuestion(question as Record<string, unknown>),
-                )
-              : sectionObject.questions,
-          };
-        })
+      ? source.sections
+          .filter((section) => {
+            const sectionObject = section as Record<string, unknown>;
+            return !audience || (sectionObject.audience ?? 'SELF') === audience;
+          })
+          .map((section) => {
+            const sectionObject = section as Record<string, unknown>;
+            return {
+              id: sectionObject.id,
+              title: sectionObject.title,
+              description: sectionObject.description,
+              order: sectionObject.order,
+              audience: sectionObject.audience,
+              questions: Array.isArray(sectionObject.questions)
+                ? sectionObject.questions.map((question) => {
+                    const serializedQuestion = serializeQuestion(
+                      question as Record<string, unknown>,
+                    );
+                    const response = responses?.get(String(serializedQuestion.id));
+                    return {
+                      ...serializedQuestion,
+                      isAnswered: Boolean(response),
+                      requiresFollowUp: responseHasPendingFollowUp(response),
+                      response: response ? serializeResponse(response) : null,
+                    };
+                  })
+                : sectionObject.questions,
+            };
+          })
       : source.sections,
   };
 }
 
 function serializeResponse(response: unknown) {
-  if (!response || typeof response !== 'object') return response;
-  const source = response as Record<string, unknown>;
-  return {
-    ...source,
-    question: source.question
-      ? serializeQuestion(source.question as Record<string, unknown>)
-      : source.question,
-  };
-}
-
-function serializeCompactResponse(response: unknown) {
   if (!response || typeof response !== 'object') return response;
   const source = response as Record<string, unknown>;
   return {
@@ -89,11 +102,16 @@ function serializeCompactResponse(response: unknown) {
     selectedOptionValue: source.selectedOptionValue,
     selectedOptionValues: source.selectedOptionValues,
     narrativeEvidence: source.narrativeEvidence,
-    aiValidationStatus: source.aiValidationStatus,
-    aiValidationSummary: source.aiValidationSummary,
-    aiFollowUps: source.aiFollowUps,
     updatedAt: source.updatedAt,
   };
+}
+
+function responseHasPendingFollowUp(response?: Record<string, unknown>) {
+  if (!response || !Array.isArray(response.aiFollowUps)) return false;
+  return response.aiFollowUps.some((followUp) => {
+    const source = followUp as Record<string, unknown>;
+    return source.status === 'PENDING';
+  });
 }
 
 function responseMapByQuestion(attempt: IAssessmentAttempt) {
@@ -134,7 +152,12 @@ function nextCycleQuestion(attempt: IAssessmentAttempt) {
   for (const question of orderedCycleQuestions(attempt)) {
     const response = responses.get(String(question.id));
     if (!response) return question;
-    if (response.aiValidationStatus !== 'PASSED') return question;
+    if (
+      response.aiValidationStatus !== 'PASSED' &&
+      response.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'
+    ) {
+      return question;
+    }
   }
   return null;
 }
@@ -150,7 +173,13 @@ function serializeNextStep(attempt: IAssessmentAttempt) {
     return {
       nextAction: 'ANSWER_AI_FOLLOW_UP',
       nextQuestion: {
-        ...followUp,
+        id: followUp.id,
+        order: followUp.order,
+        source: 'AI',
+        questionText: followUp.questionText,
+        questionType: followUp.questionType,
+        isRequired: followUp.isRequired,
+        parentCycleQuestionId: followUp.parentCycleQuestionId,
         answerEndpoint: `/assessment-attempts/${attempt.id}/follow-up-responses/${followUpId}`,
       },
       canSubmit: false,
@@ -178,18 +207,12 @@ function serializeCompactAssessmentAttempt(attempt: IAssessmentAttempt) {
   return {
     id: attempt.id,
     assessmentCycleId: attempt.assessmentCycleId,
-    userId: attempt.userId,
     targetPmId: attempt.targetPmId,
+    audience: attempt.audience,
     status: attempt.status,
-    reviewStatus: attempt.reviewStatus,
-    totalScore: attempt.totalScore,
-    averageScore: attempt.averageScore,
-    maxScore: attempt.maxScore,
-    startedAt: attempt.startedAt,
     submittedAt: attempt.submittedAt,
     updatedAt: attempt.updatedAt,
     ...nextStep,
-    responses: attempt.responses?.map(serializeCompactResponse),
   };
 }
 
@@ -205,16 +228,37 @@ export function serializeAssessmentAttempt(
 ): IAssessmentAttempt | unknown | null {
   if (!attempt) return null;
   if (options.compact) return serializeCompactAssessmentAttempt(attempt);
+  if (options.includeInternal) {
+    return {
+      ...attempt,
+      ...serializeNextStep(attempt),
+      user: attempt.user ? (serializeUser(attempt.user) as never) : attempt.user,
+      targetPm: attempt.targetPm ? (serializeUser(attempt.targetPm) as never) : attempt.targetPm,
+      assessmentCycle: serializeAssessmentCycle(
+        attempt.assessmentCycle,
+        options,
+        attempt.audience,
+        responseMapByQuestion(attempt),
+      ) as never,
+    };
+  }
   return {
-    ...attempt,
+    id: attempt.id,
+    assessmentCycleId: attempt.assessmentCycleId,
+    targetPmId: attempt.targetPmId,
+    audience: attempt.audience,
+    status: attempt.status,
+    startedAt: attempt.startedAt,
+    submittedAt: attempt.submittedAt,
+    updatedAt: attempt.updatedAt,
     ...serializeNextStep(attempt),
-    user: attempt.user ? (serializeUser(attempt.user) as never) : attempt.user,
     targetPm: attempt.targetPm ? (serializeUser(attempt.targetPm) as never) : attempt.targetPm,
-    reviewedBy: attempt.reviewedBy
-      ? (serializeUser(attempt.reviewedBy) as never)
-      : attempt.reviewedBy,
-    assessmentCycle: serializeAssessmentCycle(attempt.assessmentCycle, options) as never,
-    responses: attempt.responses?.map((response) => serializeResponse(response) as never),
+    assessmentCycle: serializeAssessmentCycle(
+      attempt.assessmentCycle,
+      options,
+      attempt.audience,
+      responseMapByQuestion(attempt),
+    ) as never,
   };
 }
 

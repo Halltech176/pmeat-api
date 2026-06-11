@@ -109,6 +109,143 @@ describe('AssessmentCycleService', () => {
     ).toBe(false);
   });
 
+  it('creates an empty custom draft without an assessment template', async () => {
+    const { region, actor } = await seedContext();
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM],
+      },
+      actor.id,
+    );
+
+    expect(created).toMatchObject({
+      status: 'DRAFT',
+      creationMode: 'CUSTOM',
+      assessmentTemplateId: null,
+      stakeholderFeedbackTemplateId: null,
+      regionId: region.id,
+      sections: [],
+    });
+  });
+
+  it('publishes a complete custom cycle and enforces audience-specific sections', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Stakeholder Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'TEXT',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: [],
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
+    ).rejects.toThrow(
+      'An external stakeholder feedback section is required when BA or LCI is targeted.',
+    );
+
+    const withStakeholderSection = await AssessmentCycleService.addSection(
+      custom.id,
+      {
+        title: 'Stakeholder Feedback',
+        order: 1,
+        audience: 'STAKEHOLDER',
+        questions: [
+          {
+            questionText: 'How effectively did the PM coordinate delivery?',
+            questionType: 'RATING',
+            order: 1,
+            minScore: 1,
+            maxScore: 5,
+            requiresNarrative: true,
+            isRequired: true,
+            options: [],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    expect(withStakeholderSection.sections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ audience: 'SELF' }),
+        expect.objectContaining({ audience: 'STAKEHOLDER' }),
+      ]),
+    );
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
+    ).resolves.toHaveProperty('status', 'SCHEDULED');
+  });
+
+  it('snapshots template thresholds and accepts custom thresholds only for custom cycles', async () => {
+    const { actor, template } = await seedContext();
+    const thresholds = [
+      { classification: 'EXCEPTIONAL' as const, minPercent: 95 },
+      { classification: 'STRONG' as const, minPercent: 80 },
+      { classification: 'DEVELOPING' as const, minPercent: 65 },
+      { classification: 'NEEDS_SUPPORT' as const, minPercent: 0 },
+    ];
+    await prisma.assessmentTemplate.update({
+      where: { id: template.id },
+      data: { classificationThresholds: thresholds },
+    });
+
+    const templateCycle = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id),
+      actor.id,
+    );
+    expect(templateCycle.classificationThresholds).toEqual(thresholds);
+
+    const customCycle = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Threshold Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(30),
+        endDate: daysFromNow(40),
+        targetRoles: [RoleNames.PM],
+        classificationThresholds: thresholds,
+      },
+      actor.id,
+    );
+    expect(customCycle.classificationThresholds).toEqual(thresholds);
+
+    await expect(
+      AssessmentCycleService.updateAssessmentCycle(
+        templateCycle.id,
+        { classificationThresholds: thresholds },
+        actor.id,
+      ),
+    ).rejects.toThrow('Classification thresholds can only be edited directly on custom cycles.');
+  });
+
   it('emails targeted users when a cycle is published', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
@@ -176,7 +313,10 @@ describe('AssessmentCycleService', () => {
     });
 
     const draft = await AssessmentCycleService.createAssessmentCycle(
-      cycle(template.id, { targetRoles: [RoleNames.BA, RoleNames.LCI] }),
+      cycle(template.id, {
+        targetRoles: [RoleNames.BA, RoleNames.LCI],
+        stakeholderFeedbackTemplateId: template.id,
+      }),
       actor.id,
     );
     BackgroundJobService.clearRecordedEvents();
@@ -261,6 +401,7 @@ describe('AssessmentCycleService', () => {
       cycle(template.id, {
         name: 'Current Cycle',
         targetRoles: [RoleNames.LCI],
+        stakeholderFeedbackTemplateId: template.id,
         startDate: new Date(Date.now() - 86_400_000),
         endDate: new Date(Date.now() + 86_400_000),
       }),
@@ -337,6 +478,7 @@ describe('AssessmentCycleService', () => {
       cycle(template.id, {
         startDate: daysFromNow(-5),
         endDate: daysFromNow(-1),
+        reviewEndDate: daysFromNow(-0.5),
       }),
       actor.id,
     );
@@ -388,6 +530,7 @@ describe('AssessmentCycleService', () => {
       data: {
         assessmentCycleId: published.id,
         userId: startedPm.id,
+        audience: 'SELF',
       },
     });
     BackgroundJobService.clearRecordedEvents();

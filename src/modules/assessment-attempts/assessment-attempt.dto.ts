@@ -3,7 +3,6 @@ import { RoleName } from '../../common/constants/app.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 
 export const AttemptStatuses = ['IN_PROGRESS', 'SUBMITTED'] as const;
-export const ReviewStatuses = ['PENDING', 'APPROVED', 'CHANGES_REQUESTED'] as const;
 
 export const startAssessmentAttemptSchema = z
   .object({
@@ -59,20 +58,13 @@ export const listAssessmentAttemptsQuerySchema = z
     userId: uuidSchema.optional(),
     targetPmId: uuidSchema.optional(),
     status: z.enum(AttemptStatuses).optional(),
-    reviewStatus: z.enum(ReviewStatuses).optional(),
+    audience: z.enum(['SELF', 'STAKEHOLDER']).optional(),
     role: z.string().optional(),
     regionId: uuidSchema.optional(),
     submittedFrom: z.string().datetime().optional(),
     submittedTo: z.string().datetime().optional(),
   })
   .passthrough();
-
-export const supervisorReviewSchema = z
-  .object({
-    reviewStatus: z.enum(['APPROVED', 'CHANGES_REQUESTED']),
-    notes: z.string().trim().min(5).max(5000).optional(),
-  })
-  .strict();
 
 export interface IAssessmentAttemptResponse {
   id: string;
@@ -84,7 +76,12 @@ export interface IAssessmentAttemptResponse {
   selectedOptionValue?: string | null;
   selectedOptionValues?: string[];
   narrativeEvidence?: string | null;
-  aiValidationStatus?: 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP';
+  aiValidationStatus?:
+    | 'NOT_RUN'
+    | 'PASSED'
+    | 'NEEDS_FOLLOW_UP'
+    | 'EXHAUSTED_REVIEW_REQUIRED'
+    | 'FAILED';
   aiValidationSummary?: string | null;
   aiFollowUps?: unknown;
   createdAt: Date;
@@ -96,15 +93,19 @@ export interface IAssessmentAttempt {
   assessmentCycleId: string;
   userId: string;
   targetPmId?: string | null;
+  audience: 'SELF' | 'STAKEHOLDER';
+  participantId?: string | null;
+  feedbackRequestId?: string | null;
   status: AttemptStatus;
-  reviewStatus?: ReviewStatus;
-  reviewedById?: string | null;
-  supervisorReviewNotes?: string | null;
-  reviewedAt?: Date | null;
   totalScore?: number | null;
   averageScore?: number | null;
   maxScore?: number | null;
-  aiValidationStatus?: 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP';
+  aiValidationStatus?:
+    | 'NOT_RUN'
+    | 'PASSED'
+    | 'NEEDS_FOLLOW_UP'
+    | 'EXHAUSTED_REVIEW_REQUIRED'
+    | 'FAILED';
   aiValidationSummary?: string | null;
   aiFollowUpQuestions?: string[];
   startedAt: Date;
@@ -130,22 +131,13 @@ export interface IAssessmentAttempt {
     supervisorId?: string | null;
     roles?: Array<{ role: { name: RoleName } }>;
   } | null;
-  reviewedBy?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    regionId?: string | null;
-    supervisorId?: string | null;
-    roles?: Array<{ role: { name: RoleName } }>;
-  } | null;
   assessmentCycle?: {
     id: string;
     name: string;
     status: string;
     startDate: Date;
     endDate: Date;
-    assessmentTemplateId: string;
+    assessmentTemplateId?: string | null;
     regionId: string;
     targetRoles: RoleName[];
     sections?: Array<{
@@ -168,10 +160,8 @@ export interface IAssessmentAttempt {
 }
 
 export type AttemptStatus = (typeof AttemptStatuses)[number];
-export type ReviewStatus = (typeof ReviewStatuses)[number];
 export type QuestionType = 'RATING' | 'TEXT' | 'BOOLEAN' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
 export type StartAssessmentAttemptDto = z.infer<typeof startAssessmentAttemptSchema>;
 export type SaveAssessmentResponsesDto = z.infer<typeof saveAssessmentResponsesSchema>;
 export type AssessmentResponseValueDto = z.infer<typeof responseValueSchema>;
 export type AnswerAiFollowUpDto = z.infer<typeof answerAiFollowUpSchema>;
-export type SupervisorReviewDto = z.infer<typeof supervisorReviewSchema>;

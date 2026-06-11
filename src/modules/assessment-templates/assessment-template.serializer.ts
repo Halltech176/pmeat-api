@@ -1,7 +1,17 @@
-import { IAssessmentTemplate } from './assessment-template.dto';
+import {
+  DEFAULT_NARRATIVE_PROMPT,
+  IAssessmentTemplate,
+} from './assessment-template.dto';
 
-export function serializeAssessmentTemplate(template: IAssessmentTemplate) {
-  return {
+type AssessmentTemplateSerializeOptions = {
+  includeStructure?: boolean;
+};
+
+export function serializeAssessmentTemplate(
+  template: IAssessmentTemplate,
+  options: AssessmentTemplateSerializeOptions = { includeStructure: true },
+) {
+  const summary = {
     id: template.id,
     name: template.name,
     description: template.description,
@@ -10,6 +20,10 @@ export function serializeAssessmentTemplate(template: IAssessmentTemplate) {
     updatedById: template.updatedById,
     createdAt: template.createdAt,
     updatedAt: template.updatedAt,
+  };
+  if (!options.includeStructure) return summary;
+  return {
+    ...summary,
     sections: template.sections.map((section) => ({
       id: section.id,
       templateId: section.templateId,
@@ -24,7 +38,10 @@ export function serializeAssessmentTemplate(template: IAssessmentTemplate) {
         questionText: question.questionText,
         description: question.description,
         helpText: question.helpText,
-        narrativePrompt: question.narrativePrompt,
+        narrativePrompt:
+          question.requiresNarrative
+            ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
+            : question.narrativePrompt,
         requiresNarrative: question.requiresNarrative,
         questionType: question.questionType,
         isRequired: question.isRequired,
@@ -49,5 +66,7 @@ export function serializeAssessmentTemplate(template: IAssessmentTemplate) {
 }
 
 export function serializeAssessmentTemplates(templates: IAssessmentTemplate[]) {
-  return templates.map(serializeAssessmentTemplate);
+  return templates.map((template) =>
+    serializeAssessmentTemplate(template, { includeStructure: false }),
+  );
 }

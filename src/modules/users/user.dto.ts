@@ -54,7 +54,10 @@ export const onboardUserSchema = onboardUserBaseSchema.extend({
   frontendUrl: urlSchema.optional(),
 });
 
-export const bulkOnboardUsersSchema = z.array(onboardUserSchema).min(1).max(100);
+export const onboardUsersSchema = z.union([
+  onboardUserSchema,
+  z.array(onboardUserSchema).min(1).max(100),
+]);
 
 export const assignRolesSchema = z.object({
   roleIds: z.array(uuidSchema).min(1),
@@ -107,7 +110,7 @@ export interface IUserRecord extends IUser {
 export type CreateUserDto = z.infer<typeof createUserSchema>;
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
 export type OnboardUserDto = z.infer<typeof onboardUserSchema>;
-export type BulkOnboardUsersDto = z.infer<typeof bulkOnboardUsersSchema>;
+export type OnboardUsersDto = z.infer<typeof onboardUsersSchema>;
 export type AssignPmDto = z.infer<typeof assignPmSchema>;
 export type ResendInviteDto = z.infer<typeof resendInviteSchema>;
 

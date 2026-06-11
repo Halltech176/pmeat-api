@@ -77,15 +77,6 @@ export const AssessmentAttemptController = {
       ),
     }),
   ),
-  review: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.success(res, {
-      message: 'Assessment review saved successfully.',
-      data: serializeAssessmentAttempt(
-        await AssessmentAttemptService.reviewAssessmentAttempt(req.params.id, req.body, scope(req)),
-        { compact: true },
-      ),
-    }),
-  ),
   aggregation: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment feedback aggregation retrieved successfully.',
@@ -113,6 +104,7 @@ export const AssessmentAttemptController = {
       message: 'Assessment attempt details retrieved successfully.',
       data: serializeAssessmentAttempt(
         await AssessmentAttemptService.getAssessmentAttemptById(req.params.id, scope(req)),
+        { includeCycleStructure: true, includeInternal: true },
       ),
     }),
   ),

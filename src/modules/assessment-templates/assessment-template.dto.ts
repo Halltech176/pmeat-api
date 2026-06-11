@@ -2,11 +2,32 @@ import { z } from 'zod';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 import { descriptionSchema, labelSchema } from '../../common/validation/common.schemas';
 
-export const QuestionTypes = ['RATING', 'TEXT', 'BOOLEAN', 'SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
+export const QuestionTypes = [
+  'RATING',
+  'TEXT',
+  'BOOLEAN',
+  'SINGLE_CHOICE',
+  'MULTIPLE_CHOICE',
+] as const;
+export const DEFAULT_NARRATIVE_PROMPT =
+  'Please explain your answer and provide specific evidence or examples.';
 const OptionQuestionTypes = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
 
 const orderSchema = z.coerce.number().int().positive();
 const scoreSchema = z.coerce.number().int();
+const classificationThresholdSchema = z
+  .object({
+    classification: z.enum(['EXCEPTIONAL', 'STRONG', 'DEVELOPING', 'NEEDS_SUPPORT']),
+    minPercent: z.number().min(0).max(100),
+  })
+  .strict();
+export const classificationThresholdsSchema = z
+  .array(classificationThresholdSchema)
+  .length(4)
+  .refine(
+    (items) => new Set(items.map((item) => item.classification)).size === items.length,
+    'Each classification may appear only once.',
+  );
 
 const optionShape = {
   id: uuidSchema.optional(),
@@ -122,12 +143,9 @@ function validateOptionRules(
   }
 }
 
-const questionBaseSchema = z
-  .object(questionShape)
-  .strict()
-  .superRefine(validateOptionRules);
+const questionBaseSchema = z.object(questionShape).strict().superRefine(validateOptionRules);
 
-const sectionSchema = z
+export const assessmentTemplateSectionSchema = z
   .object({
     id: uuidSchema.optional(),
     title: labelSchema,
@@ -150,7 +168,7 @@ const sectionSchema = z
     }
   });
 
-export const createAssessmentTemplateSectionSchema = sectionSchema;
+export const createAssessmentTemplateSectionSchema = assessmentTemplateSectionSchema;
 
 export const updateAssessmentTemplateSectionSchema = z
   .object({
@@ -236,7 +254,8 @@ export const createAssessmentTemplateSchema = z
   .object({
     name: labelSchema,
     description: descriptionSchema.optional(),
-    sections: z.array(sectionSchema).optional().default([]),
+    classificationThresholds: classificationThresholdsSchema.optional(),
+    sections: z.array(assessmentTemplateSectionSchema).optional().default([]),
   })
   .strict()
   .superRefine((template, ctx) => {
@@ -258,7 +277,8 @@ export const updateAssessmentTemplateSchema = z
     name: labelSchema.optional(),
     description: descriptionSchema.optional().nullable(),
     isActive: z.boolean().optional(),
-    sections: z.array(sectionSchema).min(1).optional(),
+    classificationThresholds: classificationThresholdsSchema.optional(),
+    sections: z.array(assessmentTemplateSectionSchema).min(1).optional(),
   })
   .strict()
   .superRefine((template, ctx) => {
@@ -332,6 +352,7 @@ export interface IAssessmentTemplate {
   id: string;
   name: string;
   description?: string | null;
+  classificationThresholds: unknown;
   isActive: boolean;
   createdById?: string | null;
   updatedById?: string | null;
@@ -341,11 +362,7 @@ export interface IAssessmentTemplate {
   sections: IAssessmentTemplateSection[];
 }
 
-export const AssessmentTemplateAllowedFilters = [
-  'isActive',
-  'createdById',
-  'createdAt',
-] as const;
+export const AssessmentTemplateAllowedFilters = ['isActive', 'createdById', 'createdAt'] as const;
 export const AssessmentTemplateAllowedSortFields = ['name', 'isActive', 'createdAt'] as const;
 export const AssessmentTemplateSearchableFields = ['name', 'description'] as const;
 export const AssessmentTemplateSelectableFields = [
@@ -362,8 +379,18 @@ export const AssessmentTemplateSelectableFields = [
 export type QuestionType = (typeof QuestionTypes)[number];
 export type CreateAssessmentTemplateDto = z.infer<typeof createAssessmentTemplateSchema>;
 export type UpdateAssessmentTemplateDto = z.infer<typeof updateAssessmentTemplateSchema>;
-export type CreateAssessmentTemplateSectionDto = z.infer<typeof createAssessmentTemplateSectionSchema>;
-export type UpdateAssessmentTemplateSectionDto = z.infer<typeof updateAssessmentTemplateSectionSchema>;
-export type CreateAssessmentTemplateQuestionDto = z.infer<typeof createAssessmentTemplateQuestionSchema>;
-export type CreateAssessmentTemplateQuestionsDto = z.infer<typeof createAssessmentTemplateQuestionsSchema>;
-export type UpdateAssessmentTemplateQuestionDto = z.infer<typeof updateAssessmentTemplateQuestionSchema>;
+export type CreateAssessmentTemplateSectionDto = z.infer<
+  typeof createAssessmentTemplateSectionSchema
+>;
+export type UpdateAssessmentTemplateSectionDto = z.infer<
+  typeof updateAssessmentTemplateSectionSchema
+>;
+export type CreateAssessmentTemplateQuestionDto = z.infer<
+  typeof createAssessmentTemplateQuestionSchema
+>;
+export type CreateAssessmentTemplateQuestionsDto = z.infer<
+  typeof createAssessmentTemplateQuestionsSchema
+>;
+export type UpdateAssessmentTemplateQuestionDto = z.infer<
+  typeof updateAssessmentTemplateQuestionSchema
+>;

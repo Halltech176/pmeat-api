@@ -19,7 +19,10 @@ import {
   UpdateAssessmentCycleSectionDto,
   UpdateAssessmentCycleDto,
 } from './assessment-cycles.dto';
-import { QuestionType } from '../assessment-templates/assessment-template.dto';
+import {
+  DEFAULT_NARRATIVE_PROMPT,
+  QuestionType,
+} from '../assessment-templates/assessment-template.dto';
 
 type CreateCycleData = CreateAssessmentCycleDto & { regionId: string; createdById: string };
 type UpdateCycleData = UpdateAssessmentCycleDto & {
@@ -82,7 +85,10 @@ function questionCreateData(
     questionText: question.questionText,
     description: question.description,
     helpText: question.helpText,
-    narrativePrompt: question.narrativePrompt,
+    narrativePrompt:
+      question.requiresNarrative !== false
+        ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
+        : question.narrativePrompt,
     requiresNarrative: question.requiresNarrative ?? true,
     questionType: question.questionType,
     isRequired: question.isRequired ?? true,
@@ -104,7 +110,47 @@ function questionCreateData(
   };
 }
 
-function singleOrManyQuestions(dto: CreateAssessmentCycleQuestionsDto): CreateAssessmentCycleQuestionDto[] {
+function sectionCreateData(
+  sections: Array<{
+    id: string;
+    title: string;
+    description?: string | null;
+    order: number;
+    questions: Array<Record<string, unknown>>;
+  }>,
+  audience: 'SELF' | 'STAKEHOLDER',
+) {
+  return sections.map((section) => ({
+    sourceSectionId: section.id,
+    title: section.title,
+    description: section.description,
+    order: section.order,
+    audience,
+    questions: {
+      create: section.questions.map((question) => questionCreateData(question as never, false)),
+    },
+  }));
+}
+
+function customSectionCreateData(
+  sections: NonNullable<CreateAssessmentCycleDto['sections']>,
+) {
+  return sections.map((section) => ({
+    title: section.title,
+    description: section.description,
+    order: section.order,
+    audience: section.audience,
+    questions: {
+      create: section.questions.map((question) =>
+        questionCreateData(question as never, true),
+      ),
+    },
+  }));
+}
+
+function singleOrManyQuestions(
+  dto: CreateAssessmentCycleQuestionsDto,
+): CreateAssessmentCycleQuestionDto[] {
   return Array.isArray(dto) ? dto : [dto];
 }
 
@@ -115,7 +161,7 @@ export const AssessmentCycleRepository = {
         where: {
           deletedAt: null,
           status: 'UNDER_REVIEW',
-          endDate: { lt: now },
+          reviewEndDate: { lt: now },
         },
         data: { status: 'COMPLETED', completedAt: now },
       }),
@@ -187,43 +233,82 @@ export const AssessmentCycleRepository = {
   },
 
   async create(data: CreateCycleData): Promise<IAssessmentCycle> {
-    const { status = 'DRAFT', ...cycleData } = data;
-    const template = await prisma.assessmentTemplate.findFirst({
-      where: { id: data.assessmentTemplateId, deletedAt: null },
-      include: {
-        sections: {
-          orderBy: { order: 'asc' },
-          include: {
-            questions: {
-              orderBy: { order: 'asc' },
-              include: { options: { orderBy: { order: 'asc' } } },
+    const {
+      status = 'DRAFT',
+      sections,
+      classificationThresholds,
+      ...cycleData
+    } = data;
+    if (data.creationMode === 'CUSTOM') {
+      return prisma.assessmentCycle.create({
+        data: {
+          ...cycleData,
+          assessmentTemplateId: null,
+          stakeholderFeedbackTemplateId: null,
+          classificationThresholds:
+            classificationThresholds as Prisma.InputJsonValue | undefined,
+          status,
+          sections: sections?.length
+            ? { create: customSectionCreateData(sections) }
+            : undefined,
+        },
+        include: cycleStructureInclude,
+      }) as Promise<IAssessmentCycle>;
+    }
+    const [template, stakeholderTemplate] = await Promise.all([
+      prisma.assessmentTemplate.findFirst({
+        where: { id: data.assessmentTemplateId!, deletedAt: null },
+        include: {
+          sections: {
+            orderBy: { order: 'asc' },
+            include: {
+              questions: {
+                orderBy: { order: 'asc' },
+                include: { options: { orderBy: { order: 'asc' } } },
+              },
             },
           },
         },
-      },
-    });
+      }),
+      data.stakeholderFeedbackTemplateId
+        ? prisma.assessmentTemplate.findFirst({
+            where: { id: data.stakeholderFeedbackTemplateId, deletedAt: null },
+            include: {
+              sections: {
+                orderBy: { order: 'asc' },
+                include: {
+                  questions: {
+                    orderBy: { order: 'asc' },
+                    include: { options: { orderBy: { order: 'asc' } } },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve(null),
+    ]);
     if (!template) {
       return prisma.assessmentCycle.create({
-        data: { ...cycleData, status },
+        data: {
+          ...cycleData,
+          classificationThresholds:
+            classificationThresholds as Prisma.InputJsonValue | undefined,
+          status,
+        },
         include: cycleStructureInclude,
       }) as Promise<IAssessmentCycle>;
     }
     return prisma.assessmentCycle.create({
       data: {
         ...cycleData,
+        classificationThresholds:
+          template.classificationThresholds as Prisma.InputJsonValue,
         status,
         sections: {
-          create: template.sections.map((section) => ({
-            sourceSectionId: section.id,
-            title: section.title,
-            description: section.description,
-            order: section.order,
-            questions: {
-              create: section.questions.map((question) =>
-                questionCreateData(question as never, false),
-              ),
-            },
-          })),
+          create: [
+            ...sectionCreateData(template.sections as never, 'SELF'),
+            ...sectionCreateData((stakeholderTemplate?.sections ?? []) as never, 'STAKEHOLDER'),
+          ],
         },
       },
       include: cycleStructureInclude,
@@ -236,7 +321,11 @@ export const AssessmentCycleRepository = {
       select: { id: true },
     });
     if (!existing) return null;
-    return prisma.assessmentCycle.update({ where: { id }, data, include: cycleStructureInclude }) as Promise<IAssessmentCycle>;
+    return prisma.assessmentCycle.update({
+      where: { id },
+      data,
+      include: cycleStructureInclude,
+    }) as Promise<IAssessmentCycle>;
   },
 
   softDelete(id: string) {
@@ -271,7 +360,7 @@ export const AssessmentCycleRepository = {
   findOverlapping(cycle: {
     id?: string;
     regionId: string;
-    assessmentTemplateId: string;
+    assessmentTemplateId?: string | null;
     targetRoles: RoleName[];
     startDate: Date;
     endDate: Date;
@@ -280,7 +369,7 @@ export const AssessmentCycleRepository = {
       where: {
         deletedAt: null,
         regionId: cycle.regionId,
-        assessmentTemplateId: cycle.assessmentTemplateId,
+        assessmentTemplateId: cycle.assessmentTemplateId ?? null,
         status: { in: ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'] },
         targetRoles: { hasSome: cycle.targetRoles },
         ...(cycle.id ? { id: { not: cycle.id } } : {}),
@@ -290,17 +379,96 @@ export const AssessmentCycleRepository = {
     });
   },
 
-  findActiveForUser(user: { regionId: string; roles: RoleName[] }) {
+  findActiveForUser(user: { id: string; regionId: string; roles: RoleName[] }) {
     return prisma.assessmentCycle.findMany({
       where: {
         deletedAt: null,
         status: 'ACTIVE',
         regionId: user.regionId,
-        targetRoles: { hasSome: user.roles },
+        OR: [
+          { participants: { some: { userId: user.id } } },
+          { feedbackRequests: { some: { stakeholderId: user.id } } },
+        ],
         startDate: { lte: new Date() },
         endDate: { gte: new Date() },
       },
       orderBy: { startDate: 'desc' },
+    });
+  },
+
+  async ensureParticipationSnapshot(cycleId: string): Promise<void> {
+    const cycle = await prisma.assessmentCycle.findUnique({
+      where: { id: cycleId },
+      select: { id: true, regionId: true, targetRoles: true, endDate: true },
+    });
+    if (!cycle) return;
+
+    const pms = cycle.targetRoles.includes('PM')
+      ? await prisma.user.findMany({
+          where: {
+            deletedAt: null,
+            status: 'active',
+            regionId: cycle.regionId,
+            roles: { some: { role: { name: 'PM' } } },
+          },
+          select: { id: true, supervisorId: true },
+        })
+      : [];
+    const stakeholderRoles = cycle.targetRoles.filter(
+      (role): role is 'BA' | 'LCI' => role === 'BA' || role === 'LCI',
+    );
+    const assignments =
+      stakeholderRoles.length > 0
+        ? await prisma.pmAssignment.findMany({
+            where: {
+              pm: { deletedAt: null, status: 'active', regionId: cycle.regionId },
+              assignee: {
+                deletedAt: null,
+                status: 'active',
+                regionId: cycle.regionId,
+                roles: { some: { role: { name: { in: stakeholderRoles } } } },
+              },
+            },
+            select: {
+              pmId: true,
+              assigneeId: true,
+              assignee: { select: { roles: { select: { role: { select: { name: true } } } } } },
+            },
+          })
+        : [];
+
+    await prisma.$transaction(async (tx) => {
+      if (pms.length > 0) {
+        await tx.assessmentParticipant.createMany({
+          data: pms.map((pm) => ({
+            assessmentCycleId: cycle.id,
+            userId: pm.id,
+            role: 'PM',
+          })),
+          skipDuplicates: true,
+        });
+        await tx.supervisorCommentary.createMany({
+          data: pms
+            .filter((pm): pm is typeof pm & { supervisorId: string } => Boolean(pm.supervisorId))
+            .map((pm) => ({
+              assessmentCycleId: cycle.id,
+              pmId: pm.id,
+              supervisorId: pm.supervisorId,
+            })),
+          skipDuplicates: true,
+        });
+      }
+      if (assignments.length > 0) {
+        await tx.feedbackRequest.createMany({
+          data: assignments.map((assignment) => ({
+            assessmentCycleId: cycle.id,
+            stakeholderId: assignment.assigneeId,
+            targetPmId: assignment.pmId,
+            dueAt: cycle.endDate,
+          })),
+          skipDuplicates: true,
+        });
+      }
     });
   },
 
@@ -414,6 +582,7 @@ export const AssessmentCycleRepository = {
             title: dto.title,
             description: dto.description,
             order: dto.order,
+            audience: dto.audience,
             questions: dto.questions.length
               ? {
                   create: dto.questions.map((question) =>
@@ -457,11 +626,7 @@ export const AssessmentCycleRepository = {
     return this.findById(section.cycleId);
   },
 
-  async addQuestions(
-    sectionId: string,
-    dto: CreateAssessmentCycleQuestionsDto,
-    actorId: string,
-  ) {
+  async addQuestions(sectionId: string, dto: CreateAssessmentCycleQuestionsDto, actorId: string) {
     const section = await this.findSectionById(sectionId);
     if (!section) return null;
     await prisma.$transaction([
@@ -471,7 +636,10 @@ export const AssessmentCycleRepository = {
           questionText: question.questionText,
           description: question.description,
           helpText: question.helpText,
-          narrativePrompt: question.narrativePrompt,
+          narrativePrompt:
+            question.requiresNarrative
+              ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
+              : question.narrativePrompt,
           requiresNarrative: question.requiresNarrative,
           questionType: question.questionType,
           isRequired: question.isRequired,
@@ -512,11 +680,7 @@ export const AssessmentCycleRepository = {
     return this.findById(section.cycleId);
   },
 
-  async updateQuestion(
-    questionId: string,
-    dto: UpdateAssessmentCycleQuestionDto,
-    actorId: string,
-  ) {
+  async updateQuestion(questionId: string, dto: UpdateAssessmentCycleQuestionDto, actorId: string) {
     const existing = await this.findQuestionById(questionId);
     if (!existing) return null;
     const { options, ...questionData } = dto;
@@ -526,7 +690,9 @@ export const AssessmentCycleRepository = {
         data: questionData,
       });
       if (options) {
-        await tx.assessmentCycleQuestionOption.deleteMany({ where: { cycleQuestionId: questionId } });
+        await tx.assessmentCycleQuestionOption.deleteMany({
+          where: { cycleQuestionId: questionId },
+        });
         if (options.length > 0) {
           await tx.assessmentCycleQuestionOption.createMany({
             data: options.map((option) => ({

@@ -9,15 +9,14 @@ import {
 
 type MutableCycle = Pick<IAssessmentCycle, 'startDate' | 'endDate'> | CreateAssessmentCycleDto;
 
-const activeStatuses = new Set<IAssessmentCycle['status']>([
-  'SCHEDULED',
-  'ACTIVE',
-  'UNDER_REVIEW',
-]);
+const activeStatuses = new Set<IAssessmentCycle['status']>(['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW']);
 
 function validateDateRange(data: MutableCycle): void {
   if (data.startDate >= data.endDate) {
     throw UnprocessableError('Start date must be before end date.');
+  }
+  if ('reviewEndDate' in data && data.reviewEndDate && data.reviewEndDate <= data.endDate) {
+    throw UnprocessableError('Review end date must be after the assessment end date.');
   }
 }
 
@@ -32,10 +31,7 @@ export const AssessmentCyclePolicy = {
     validateDateRange(data);
   },
 
-  mergeCycle(
-    existing: IAssessmentCycle,
-    dto: UpdateAssessmentCycleDto,
-  ): IAssessmentCycle {
+  mergeCycle(existing: IAssessmentCycle, dto: UpdateAssessmentCycleDto): IAssessmentCycle {
     return { ...existing, ...dto } as IAssessmentCycle;
   },
 
@@ -48,7 +44,13 @@ export const AssessmentCyclePolicy = {
     }
 
     if (existing.status === 'ACTIVE') {
-      const blocked = attempted(dto, ['assessmentTemplateId', 'targetRoles', 'startDate']);
+      const blocked = attempted(dto, [
+        'assessmentTemplateId',
+        'stakeholderFeedbackTemplateId',
+        'classificationThresholds',
+        'targetRoles',
+        'startDate',
+      ]);
       if (blocked) throw UnprocessableError(`ACTIVE cycles cannot update ${blocked}`);
     }
 
@@ -57,7 +59,10 @@ export const AssessmentCyclePolicy = {
         'startDate',
         'endDate',
         'assessmentTemplateId',
+        'stakeholderFeedbackTemplateId',
+        'classificationThresholds',
         'targetRoles',
+        'reviewEndDate',
       ]);
       if (blocked) throw UnprocessableError(`UNDER_REVIEW cycles cannot update ${blocked}`);
     }
@@ -71,7 +76,9 @@ export const AssessmentCyclePolicy = {
     validateDateRange(existing);
   },
 
-  publishedStatus(cycle: Pick<IAssessmentCycle, 'startDate' | 'endDate'>): IAssessmentCycle['status'] {
+  publishedStatus(
+    cycle: Pick<IAssessmentCycle, 'startDate' | 'endDate'>,
+  ): IAssessmentCycle['status'] {
     const now = new Date();
     if (now < cycle.startDate) return 'SCHEDULED';
     if (now <= cycle.endDate) return 'ACTIVE';
@@ -90,7 +97,10 @@ export const AssessmentCyclePolicy = {
     }
   },
 
-  assertEligible(cycle: IAssessmentCycle, user: { regionId?: string | null; roles: RoleName[] }): void {
+  assertEligible(
+    cycle: IAssessmentCycle,
+    user: { regionId?: string | null; roles: RoleName[] },
+  ): void {
     if (cycle.status !== 'ACTIVE') throw ForbiddenError('Cycle is not active.');
     if (!user.regionId || user.regionId !== cycle.regionId) {
       throw ForbiddenError('You are not eligible for this assessment cycle.');

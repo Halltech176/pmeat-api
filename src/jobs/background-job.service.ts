@@ -28,7 +28,10 @@ function userEntity(data: DomainEventData): string | undefined {
   return data.entityId ?? data.userId ?? data.actorId;
 }
 
-function notificationFor(data: DomainEventData, input: Omit<NotificationJobData, 'userId'>): NotificationJobData | undefined {
+function notificationFor(
+  data: DomainEventData,
+  input: Omit<NotificationJobData, 'userId'>,
+): NotificationJobData | undefined {
   const userId = data.userId ?? data.actorId;
   if (!userId) return undefined;
   return { userId, actorId: data.actorId, ...input };
@@ -69,9 +72,10 @@ function cycleNotificationCopy(event: JobEvent, data: DomainEventData) {
     case JobEvents.ASSESSMENT_CYCLE_PUBLISHED:
       return {
         title: 'Assessment cycle published',
-        message: status === 'active'
-          ? `${cycleName} is active. Eligible PMs, LCIs, and BAs are being notified to start their assessments.`
-          : `${cycleName} was published and is ${status ?? 'scheduled'}. Eligible participants will be notified when it becomes active.`,
+        message:
+          status === 'active'
+            ? `${cycleName} is active. Eligible PMs, LCIs, and BAs are being notified to start their assessments.`
+            : `${cycleName} was published and is ${status ?? 'scheduled'}. Eligible participants will be notified when it becomes active.`,
       };
     case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
       return {
@@ -115,12 +119,7 @@ function attemptNotificationCopy(event: JobEvent, data: DomainEventData) {
     case JobEvents.ASSESSMENT_ATTEMPT_SUBMITTED:
       return {
         title: 'Assessment submitted',
-        message: `${cycleName} was submitted for ${pmName}. Supervisor review is available when the cycle is under review.`,
-      };
-    case JobEvents.ASSESSMENT_ATTEMPT_REVIEWED:
-      return {
-        title: 'Assessment review completed',
-        message: `${cycleName} feedback for ${pmName} has been reviewed. The respondent can now see the review outcome.`,
+        message: `${cycleName} was submitted for ${pmName}. Supervisor commentary and report generation become available after the cycle closes.`,
       };
     default:
       return {
@@ -403,9 +402,6 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
 
     case JobEvents.ASSESSMENT_ATTEMPT_SUBMITTED:
       return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_SUBMITTED);
-
-    case JobEvents.ASSESSMENT_ATTEMPT_REVIEWED:
-      return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_REVIEWED);
 
     default:
       return {};

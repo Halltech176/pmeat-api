@@ -163,8 +163,33 @@ describe('User routes supervisor assignment', () => {
   });
 });
 
-describe('User routes bulk onboarding', () => {
-  it('bulk onboards pending users with the default region and invite emails', async () => {
+describe('User routes onboarding', () => {
+  it('onboards a single user object', async () => {
+    await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+
+    await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send({
+        firstName: 'Single',
+        lastName: 'Invitee',
+        email: 'single-invitee@test.com',
+        roleIds: [baRole.id],
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          email: 'single-invitee@test.com',
+          status: 'pending',
+        });
+        expect(res.body.data).not.toBeInstanceOf(Array);
+        expect(res.body).not.toHaveProperty('meta');
+      });
+  });
+
+  it('onboards multiple pending users with the default region and invite emails', async () => {
     const region = await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
@@ -182,7 +207,7 @@ describe('User routes bulk onboarding', () => {
     BackgroundJobService.clearRecordedEvents();
 
     await request(app)
-      .post('/api/v1/users/bulk-onboard')
+      .post('/api/v1/users/onboard')
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .send([
         {
@@ -236,13 +261,13 @@ describe('User routes bulk onboarding', () => {
     );
   });
 
-  it('rejects duplicate emails in the same bulk onboarding payload before creating users', async () => {
+  it('rejects duplicate emails in the same onboarding payload before creating users', async () => {
     await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
     const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
 
     await request(app)
-      .post('/api/v1/users/bulk-onboard')
+      .post('/api/v1/users/onboard')
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .send([
         {
@@ -265,12 +290,12 @@ describe('User routes bulk onboarding', () => {
     ).resolves.toBe(0);
   });
 
-  it('rejects invalid role ids in bulk onboarding before creating users', async () => {
+  it('rejects invalid role ids before creating users', async () => {
     await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
 
     await request(app)
-      .post('/api/v1/users/bulk-onboard')
+      .post('/api/v1/users/onboard')
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .send([
         {
@@ -285,5 +310,49 @@ describe('User routes bulk onboarding', () => {
     await expect(
       prisma.user.count({ where: { email: { equals: 'invalid-role@test.com' } } }),
     ).resolves.toBe(0);
+  });
+
+  it('validates every user before creating any user in the batch', async () => {
+    await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+
+    await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send([
+        {
+          firstName: 'Valid',
+          lastName: 'Invitee',
+          email: 'preflight-valid@test.com',
+          roleIds: [baRole.id],
+        },
+        {
+          firstName: 'Invalid',
+          lastName: 'Pm',
+          email: 'preflight-invalid@test.com',
+          roleIds: [pmRole.id],
+        },
+      ])
+      .expect(400);
+
+    await expect(
+      prisma.user.count({
+        where: {
+          email: { in: ['preflight-valid@test.com', 'preflight-invalid@test.com'] },
+        },
+      }),
+    ).resolves.toBe(0);
+  });
+
+  it('does not expose the removed bulk onboarding route', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+
+    await request(app)
+      .post('/api/v1/users/bulk-onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send([])
+      .expect(404);
   });
 });

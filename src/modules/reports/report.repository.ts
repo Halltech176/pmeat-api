@@ -1,0 +1,394 @@
+import {
+  InsightType,
+  PartnershipHealthClassification,
+  Prisma,
+  RecommendationPriority,
+  ResultClassification,
+  RiskSeverity,
+} from '@prisma/client';
+import { PaginationUtil } from '../../common/query/query.builder';
+import { prisma } from '../../database/prisma';
+import { CreateLearningResourceDto, UpdateLearningResourceDto } from './report.dto';
+
+export const reportInclude = {
+  assessmentCycle: {
+    select: {
+      id: true,
+      name: true,
+      frequency: true,
+      startDate: true,
+      endDate: true,
+      reviewEndDate: true,
+      status: true,
+    },
+  },
+  pm: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      regionId: true,
+      supervisorId: true,
+    },
+  },
+  competencies: { orderBy: { order: 'asc' } },
+  insights: { orderBy: { order: 'asc' } },
+  recommendations: {
+    orderBy: { order: 'asc' },
+    include: { resources: { orderBy: { order: 'asc' } } },
+  },
+  partnershipHealth: true,
+  risks: { orderBy: [{ severity: 'desc' }, { createdAt: 'asc' }] },
+} satisfies Prisma.AssessmentResultInclude;
+
+export const ReportRepository = {
+  sourceBundle(assessmentCycleId: string, pmId: string) {
+    return prisma.assessmentCycle.findUnique({
+      where: { id: assessmentCycleId },
+      include: {
+        attempts: {
+          where: {
+            status: 'SUBMITTED',
+            OR: [
+              { audience: 'SELF', userId: pmId, targetPmId: null },
+              { audience: 'STAKEHOLDER', targetPmId: pmId },
+            ],
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                roles: { select: { role: { select: { name: true } } } },
+              },
+            },
+            responses: {
+              include: {
+                question: {
+                  include: {
+                    cycleSection: true,
+                    options: { orderBy: { order: 'asc' } },
+                  },
+                },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+          orderBy: { submittedAt: 'asc' },
+        },
+        supervisorCommentaries: {
+          where: { pmId },
+          include: {
+            supervisor: {
+              select: { id: true, firstName: true, lastName: true, email: true },
+            },
+          },
+        },
+      },
+    });
+  },
+
+  findPm(pmId: string) {
+    return prisma.user.findUnique({
+      where: { id: pmId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        supervisorId: true,
+        regionId: true,
+        roles: { select: { role: { select: { name: true } } } },
+      },
+    });
+  },
+
+  upsertPending(assessmentCycleId: string, pmId: string) {
+    return prisma.assessmentResult.upsert({
+      where: { assessmentCycleId_pmId: { assessmentCycleId, pmId } },
+      update: {
+        status: 'PROCESSING',
+        failureReason: null,
+      },
+      create: {
+        assessmentCycleId,
+        pmId,
+        status: 'PROCESSING',
+      },
+    });
+  },
+
+  markFailed(id: string, failureReason: string) {
+    return prisma.assessmentResult.update({
+      where: { id },
+      data: { status: 'FAILED', failureReason: failureReason.slice(0, 2000) },
+    });
+  },
+
+  async replaceGenerated(
+    id: string,
+    data: {
+      overallScore: number | null;
+      overallClassification: ResultClassification;
+      responseCount: number;
+      stakeholderCount: number;
+      sourceSnapshot: Prisma.InputJsonValue;
+      executiveSummary: string;
+      analysisModel: string;
+      competencies: Array<{
+        competencyKey: string;
+        competencyName: string;
+        selfScore: number | null;
+        stakeholderScore: number | null;
+        combinedScore: number | null;
+        classification: ResultClassification;
+        alignmentGap: number | null;
+        evidenceCount: number;
+        order: number;
+      }>;
+      insights: Array<{
+        type: InsightType;
+        title: string;
+        narrative: string;
+        competencyKey: string | null;
+        evidence: Prisma.InputJsonValue;
+        confidence: number;
+        order: number;
+      }>;
+      recommendations: Array<{
+        title: string;
+        rationale: string;
+        action: string;
+        successMeasure: string;
+        competencyKey: string | null;
+        priority: RecommendationPriority;
+        order: number;
+        resources: Array<{
+          sourceResourceId: string;
+          title: string;
+          description: string | null;
+          provider: string;
+          url: string;
+          resourceType: string;
+          order: number;
+        }>;
+      }>;
+      partnershipHealth: {
+        classification: PartnershipHealthClassification;
+        alignmentScore: number | null;
+        trustScore: number | null;
+        executionScore: number | null;
+        narrative: string;
+        dimensions: Prisma.InputJsonValue;
+      };
+      risks: Array<{
+        severity: RiskSeverity;
+        title: string;
+        description: string;
+        competencyKey: string | null;
+        evidence: Prisma.InputJsonValue;
+      }>;
+    },
+  ) {
+    return prisma.$transaction(async (tx) => {
+      await tx.competencyResult.deleteMany({ where: { assessmentResultId: id } });
+      await tx.assessmentInsight.deleteMany({ where: { assessmentResultId: id } });
+      await tx.developmentRecommendation.deleteMany({ where: { assessmentResultId: id } });
+      await tx.partnershipHealthResult.deleteMany({ where: { assessmentResultId: id } });
+      await tx.riskAlert.deleteMany({ where: { assessmentResultId: id } });
+
+      await tx.assessmentResult.update({
+        where: { id },
+        data: {
+          status: 'COMPLETED',
+          overallScore: data.overallScore,
+          overallClassification: data.overallClassification,
+          responseCount: data.responseCount,
+          stakeholderCount: data.stakeholderCount,
+          sourceSnapshot: data.sourceSnapshot,
+          executiveSummary: data.executiveSummary,
+          analysisModel: data.analysisModel,
+          analysisSchemaVersion: 1,
+          generatedAt: new Date(),
+          failureReason: null,
+          competencies: { create: data.competencies },
+          insights: { create: data.insights },
+          recommendations: {
+            create: data.recommendations.map(({ resources, ...recommendation }) => ({
+              ...recommendation,
+              resources: { create: resources },
+            })),
+          },
+          partnershipHealth: { create: data.partnershipHealth },
+          risks: { create: data.risks },
+        },
+      });
+      return tx.assessmentResult.findUnique({ where: { id }, include: reportInclude });
+    });
+  },
+
+  findById(id: string) {
+    return prisma.assessmentResult.findUnique({ where: { id }, include: reportInclude });
+  },
+
+  findByCycleAndPm(assessmentCycleId: string, pmId: string) {
+    return prisma.assessmentResult.findUnique({
+      where: { assessmentCycleId_pmId: { assessmentCycleId, pmId } },
+      include: reportInclude,
+    });
+  },
+
+  async list(query: Record<string, unknown>, scope: { pmId?: string; supervisorId?: string }) {
+    const { skip, limit, page } = PaginationUtil.compute(
+      query.page as string | undefined,
+      query.limit as string | undefined,
+    );
+    const where: Prisma.AssessmentResultWhereInput = {
+      ...(typeof query.assessmentCycleId === 'string'
+        ? { assessmentCycleId: query.assessmentCycleId }
+        : {}),
+      ...(typeof query.pmId === 'string' ? { pmId: query.pmId } : {}),
+      ...(typeof query.status === 'string' ? { status: query.status as never } : {}),
+      ...(scope.pmId ? { pmId: scope.pmId } : {}),
+      ...(scope.supervisorId ? { pm: { supervisorId: scope.supervisorId } } : {}),
+    };
+    const sortBy = typeof query.sortBy === 'string' ? query.sortBy : 'generatedAt';
+    const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
+    const [data, total] = await Promise.all([
+      prisma.assessmentResult.findMany({
+        where,
+        include: reportInclude,
+        orderBy: { [sortBy]: sortOrder },
+        skip,
+        take: limit,
+      }),
+      prisma.assessmentResult.count({ where }),
+    ]);
+    return { data, meta: PaginationUtil.buildMeta(total, page, limit) };
+  },
+
+  findCommentary(id: string) {
+    return prisma.supervisorCommentary.findUnique({
+      where: { id },
+      include: {
+        assessmentCycle: { select: { id: true, name: true, status: true, reviewEndDate: true } },
+        pm: { select: { id: true, firstName: true, lastName: true, supervisorId: true } },
+        supervisor: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+  },
+
+  saveCommentary(id: string, commentary: string, submit: boolean) {
+    return prisma.supervisorCommentary.update({
+      where: { id },
+      data: {
+        commentary,
+        status: submit ? 'SUBMITTED' : 'PENDING',
+        submittedAt: submit ? new Date() : null,
+      },
+      include: {
+        assessmentCycle: { select: { id: true, name: true, status: true, reviewEndDate: true } },
+        pm: { select: { id: true, firstName: true, lastName: true, supervisorId: true } },
+        supervisor: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+  },
+
+  async listCommentaries(query: Record<string, unknown>, scope: { supervisorId?: string }) {
+    const { skip, limit, page } = PaginationUtil.compute(
+      query.page as string | undefined,
+      query.limit as string | undefined,
+    );
+    const where: Prisma.SupervisorCommentaryWhereInput = {
+      ...(typeof query.assessmentCycleId === 'string'
+        ? { assessmentCycleId: query.assessmentCycleId }
+        : {}),
+      ...(typeof query.pmId === 'string' ? { pmId: query.pmId } : {}),
+      ...(typeof query.status === 'string' ? { status: query.status as never } : {}),
+      ...(scope.supervisorId ? { supervisorId: scope.supervisorId } : {}),
+    };
+    const [data, total] = await Promise.all([
+      prisma.supervisorCommentary.findMany({
+        where,
+        include: {
+          assessmentCycle: { select: { id: true, name: true, status: true, reviewEndDate: true } },
+          pm: { select: { id: true, firstName: true, lastName: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.supervisorCommentary.count({ where }),
+    ]);
+    return { data, meta: PaginationUtil.buildMeta(total, page, limit) };
+  },
+
+  activeResources() {
+    return prisma.learningResource.findMany({
+      where: { isActive: true },
+      orderBy: [{ provider: 'asc' }, { title: 'asc' }],
+    });
+  },
+
+  async listResources(query: Record<string, unknown>) {
+    const { skip, limit, page } = PaginationUtil.compute(
+      query.page as string | undefined,
+      query.limit as string | undefined,
+    );
+    const where: Prisma.LearningResourceWhereInput = {
+      ...(query.isActive ? { isActive: query.isActive === 'true' } : {}),
+      ...(typeof query.provider === 'string'
+        ? { provider: { contains: query.provider, mode: 'insensitive' } }
+        : {}),
+      ...(typeof query.competency === 'string'
+        ? { competencyTags: { has: query.competency } }
+        : {}),
+      ...(typeof query.search === 'string'
+        ? {
+            OR: [
+              { title: { contains: query.search, mode: 'insensitive' } },
+              { description: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const [data, total] = await Promise.all([
+      prisma.learningResource.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.learningResource.count({ where }),
+    ]);
+    return { data, meta: PaginationUtil.buildMeta(total, page, limit) };
+  },
+
+  createResource(data: CreateLearningResourceDto, createdById: string) {
+    return prisma.learningResource.create({ data: { ...data, createdById } });
+  },
+
+  updateResource(id: string, data: UpdateLearningResourceDto) {
+    return prisma.learningResource.update({ where: { id }, data });
+  },
+
+  deleteResource(id: string) {
+    return prisma.learningResource.delete({ where: { id } });
+  },
+
+  acknowledgeRisk(id: string, acknowledgedById: string) {
+    return prisma.riskAlert.update({
+      where: { id },
+      data: { acknowledgedById, acknowledgedAt: new Date() },
+    });
+  },
+
+  findRisk(id: string) {
+    return prisma.riskAlert.findUnique({
+      where: { id },
+      select: { id: true, assessmentResultId: true },
+    });
+  },
+};

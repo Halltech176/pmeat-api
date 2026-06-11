@@ -19,7 +19,7 @@ const envSchema = z.object({
 
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('3d'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   PASSWORD_RESET_TOKEN_EXPIRES_IN: z.string().default('1h'),
   INVITE_TOKEN_EXPIRES_IN: z.string().default('72h'),
@@ -46,7 +46,7 @@ const envSchema = z.object({
   AI_GATEWAY_API_KEY: z.string().optional(),
   AI_API_GATEWAY_KEY: z.string().optional(),
   AI_MODEL: z.string().default('openai/gpt-4.1-mini'),
-  AI_MAX_FOLLOW_UPS: z.coerce.number().int().positive().default(3),
+  AI_MAX_FOLLOW_UPS: z.coerce.number().int().min(1).max(3).default(1),
 
   DEFAULT_REGION_CODE: z.string().default('AFRICA'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -170,14 +170,8 @@ export const emailConfig = {
   provider: env.EMAIL_PROVIDER,
   from: env.EMAIL_FROM,
   smtp: {
-    host:
-      env.EMAIL_PROVIDER === 'gmail'
-        ? env.GMAIL_HOST ?? 'smtp.gmail.com'
-        : env.MAILTRAP_HOST,
-    port:
-      env.EMAIL_PROVIDER === 'gmail'
-        ? env.GMAIL_PORT ?? 465
-        : env.MAILTRAP_PORT,
+    host: env.EMAIL_PROVIDER === 'gmail' ? (env.GMAIL_HOST ?? 'smtp.gmail.com') : env.MAILTRAP_HOST,
+    port: env.EMAIL_PROVIDER === 'gmail' ? (env.GMAIL_PORT ?? 465) : env.MAILTRAP_PORT,
     user: env.EMAIL_PROVIDER === 'gmail' ? env.GMAIL_USER : env.MAILTRAP_USER,
     pass: env.EMAIL_PROVIDER === 'gmail' ? env.GMAIL_PASS : env.MAILTRAP_PASS,
   },

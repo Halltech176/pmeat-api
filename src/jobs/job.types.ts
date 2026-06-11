@@ -21,7 +21,6 @@ export const JobEvents = {
   ASSESSMENT_ATTEMPT_STARTED: 'ASSESSMENT_ATTEMPT_STARTED',
   ASSESSMENT_ATTEMPT_UPDATED: 'ASSESSMENT_ATTEMPT_UPDATED',
   ASSESSMENT_ATTEMPT_SUBMITTED: 'ASSESSMENT_ATTEMPT_SUBMITTED',
-  ASSESSMENT_ATTEMPT_REVIEWED: 'ASSESSMENT_ATTEMPT_REVIEWED',
   TOKEN_REFRESHED: 'TOKEN_REFRESHED',
   AUDIT_LOG: 'AUDIT_LOG',
   SEND_EMAIL: 'SEND_EMAIL',
@@ -56,8 +55,7 @@ export interface EmailJobData {
     | 'assessment_assigned'
     | 'assessment_reminder'
     | 'assessment_started'
-    | 'feedback_submitted'
-    | 'feedback_reviewed';
+    | 'feedback_submitted';
   to: string;
   firstName: string;
   token?: string;
@@ -70,8 +68,6 @@ export interface EmailJobData {
   assessmentKind?: string;
   roleLabel?: string;
   pmName?: string;
-  reviewerName?: string;
-  reviewStatus?: string;
 }
 export interface NotificationJobData {
   userId: string;

@@ -14,8 +14,6 @@ describe('Email templates', () => {
     assessmentKind: 'PM feedback assessment available',
     roleLabel: 'BA',
     pmName: 'Pat Manager',
-    reviewerName: 'Sam Supervisor',
-    reviewStatus: 'APPROVED',
   };
 
   it.each<EmailJobData['type']>([
@@ -29,7 +27,6 @@ describe('Email templates', () => {
     'assessment_reminder',
     'assessment_started',
     'feedback_submitted',
-    'feedback_reviewed',
   ])('renders %s email consistently', (type) => {
     const rendered = renderEmailTemplate({ ...base, type });
 

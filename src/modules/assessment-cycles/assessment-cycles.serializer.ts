@@ -1,71 +1,78 @@
 import { IAssessmentCycle } from './assessment-cycles.dto';
+import { DEFAULT_NARRATIVE_PROMPT } from '../assessment-templates/assessment-template.dto';
 
-export type SerializedAssessmentCycle = Omit<
-  IAssessmentCycle,
-  | 'regionId'
-  | 'deletedAt'
-  | 'cancelledAt'
-  | 'cancelledById'
-  | 'completedAt'
-  | 'completedById'
-  | 'publishedById'
->;
+type AssessmentCycleSerializeOptions = {
+  includeStructure?: boolean;
+};
 
-export function serializeAssessmentCycle(cycle: IAssessmentCycle): SerializedAssessmentCycle;
+export function serializeAssessmentCycle(cycle: IAssessmentCycle): Record<string, unknown>;
 export function serializeAssessmentCycle(cycle: null): null;
-export function serializeAssessmentCycle(cycle: IAssessmentCycle | null): SerializedAssessmentCycle | null;
 export function serializeAssessmentCycle(
   cycle: IAssessmentCycle | null,
-): SerializedAssessmentCycle | null {
+  options?: AssessmentCycleSerializeOptions,
+): Record<string, unknown> | null;
+export function serializeAssessmentCycle(
+  cycle: IAssessmentCycle | null,
+  options: AssessmentCycleSerializeOptions = { includeStructure: true },
+): Record<string, unknown> | null {
   if (!cycle) return null;
-  const rest: Partial<IAssessmentCycle> = { ...cycle };
-  if (cycle.sections) {
-    (rest as Record<string, unknown>).sections = cycle.sections.map((section) => ({
+  const summary: Record<string, unknown> = {
+    id: cycle.id,
+    name: cycle.name,
+    description: cycle.description,
+    frequency: cycle.frequency,
+    creationMode: cycle.creationMode,
+    startDate: cycle.startDate,
+    endDate: cycle.endDate,
+    assessmentTemplateId: cycle.assessmentTemplateId,
+    stakeholderFeedbackTemplateId: cycle.stakeholderFeedbackTemplateId,
+    targetRoles: cycle.targetRoles,
+    status: cycle.status,
+    publishedAt: cycle.publishedAt,
+    reviewEndDate: cycle.reviewEndDate,
+    cancellationReason: cycle.cancellationReason,
+    createdById: cycle.createdById,
+    updatedById: cycle.updatedById,
+    createdAt: cycle.createdAt,
+    updatedAt: cycle.updatedAt,
+  };
+  if (!options.includeStructure || !cycle.sections) return summary;
+  return {
+    ...summary,
+    sections: cycle.sections.map((section) => ({
       id: section.id,
-      cycleId: section.cycleId,
       title: section.title,
       description: section.description,
       order: section.order,
+      audience: section.audience,
       createdAt: section.createdAt,
       updatedAt: section.updatedAt,
       questions: section.questions.map((question) => ({
         id: question.id,
-        cycleSectionId: question.cycleSectionId,
         questionText: question.questionText,
         description: question.description,
         helpText: question.helpText,
-        narrativePrompt: question.narrativePrompt,
+        narrativePrompt:
+          question.requiresNarrative
+            ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
+            : question.narrativePrompt,
         requiresNarrative: question.requiresNarrative,
         questionType: question.questionType,
         isRequired: question.isRequired,
         order: question.order,
         minScore: question.minScore,
         maxScore: question.maxScore,
-        isCustom: question.isCustom,
-        createdAt: question.createdAt,
-        updatedAt: question.updatedAt,
         options: question.options.map((option) => ({
           id: option.id,
-          cycleQuestionId: option.cycleQuestionId,
           label: option.label,
           value: option.value,
           order: option.order,
-          createdAt: option.createdAt,
-          updatedAt: option.updatedAt,
         })),
       })),
-    }));
-  }
-  delete rest.regionId;
-  delete rest.deletedAt;
-  delete rest.cancelledAt;
-  delete rest.cancelledById;
-  delete rest.completedAt;
-  delete rest.completedById;
-  delete rest.publishedById;
-  return rest as SerializedAssessmentCycle;
+    })),
+  };
 }
 
-export function serializeAssessmentCycles(cycles: IAssessmentCycle[]): SerializedAssessmentCycle[] {
-  return cycles.map((cycle) => serializeAssessmentCycle(cycle));
+export function serializeAssessmentCycles(cycles: IAssessmentCycle[]) {
+  return cycles.map((cycle) => serializeAssessmentCycle(cycle, { includeStructure: false }));
 }

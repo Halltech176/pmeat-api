@@ -14,9 +14,9 @@ import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from './user.repository';
 import {
   AssignPmDto,
-  BulkOnboardUsersDto,
   CreateUserDto,
   OnboardUserDto,
+  OnboardUsersDto,
   ResendInviteDto,
   UpdateUserDto,
 } from './user.dto';
@@ -70,7 +70,7 @@ async function assertPmAssignmentUsers(dto: AssignPmDto) {
   return { pm, assignee };
 }
 
-function duplicateEmails(users: BulkOnboardUsersDto): string[] {
+function duplicateEmails(users: OnboardUserDto[]): string[] {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const user of users) {
@@ -86,25 +86,26 @@ function inviteUrl(frontendUrl: string | undefined, token: string): string | und
   return `${frontendUrl.replace(/\/+$/, '')}/accept-invite?token=${encodeURIComponent(token)}`;
 }
 
-async function assertBulkOnboardValid(users: BulkOnboardUsersDto): Promise<string[]> {
+async function assertOnboardBatchValid(users: OnboardUserDto[]): Promise<void> {
   const duplicates = duplicateEmails(users);
   if (duplicates.length > 0) {
-    throw BadRequestError('Duplicate emails in bulk onboarding payload', { emails: duplicates });
+    throw BadRequestError('Duplicate emails in onboarding payload', { emails: duplicates });
   }
 
   const emails = users.map((user) => user.email);
   const existingUsers = await UserRepository.findByEmails(emails);
   if (existingUsers.length > 0) {
-    throw ConflictError('One or more emails are already registered', {
-      emails: existingUsers.map((user) => user.email),
-    });
+    throw ConflictError(
+      users.length === 1 ? 'Email already registered' : 'One or more emails are already registered',
+      {
+        emails: existingUsers.map((user) => user.email),
+      },
+    );
   }
 
   const roleIds = [...new Set(users.flatMap((user) => user.roleIds))];
   const roleCount = await RoleRepository.countByIds(roleIds);
   if (roleCount !== roleIds.length) throw BadRequestError('One or more roles do not exist');
-
-  return roleIds;
 }
 
 type OnboardingScope = {
@@ -130,7 +131,8 @@ function assertRoleSpecificOnboarding(
   scope: OnboardingScope,
 ): void {
   const names = new Set(roleNames(roles));
-  const isAdmin = scope.actorRoles?.includes(RoleNames.ADMIN) || scope.actorRole === RoleNames.ADMIN;
+  const isAdmin =
+    scope.actorRoles?.includes(RoleNames.ADMIN) || scope.actorRole === RoleNames.ADMIN;
   const isSupervisor =
     scope.actorRoles?.includes(RoleNames.SUPERVISOR) || scope.actorRole === RoleNames.SUPERVISOR;
   const isPm = scope.actorRoles?.includes(RoleNames.PM) || scope.actorRole === RoleNames.PM;
@@ -160,9 +162,13 @@ function assertRoleSpecificOnboarding(
   throw ForbiddenError('Onboarder role cannot onboard users');
 }
 
-async function resolveOnboardRegionId(dto: OnboardUserDto, scope: OnboardingScope): Promise<string> {
+async function resolveOnboardRegionId(
+  dto: OnboardUserDto,
+  scope: OnboardingScope,
+): Promise<string> {
   if (dto.regionId) await assertActiveRegion(dto.regionId);
-  const isAdmin = scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN);
+  const isAdmin =
+    scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN);
   if (isAdmin) return dto.regionId ?? (await requiredDefaultRegionId());
   if (scope.actorRegionId) return scope.actorRegionId;
   return dto.regionId ?? (await requiredDefaultRegionId());
@@ -176,7 +182,8 @@ async function resolveOnboardSupervisorId(
   const names = new Set(roleNames(roles));
   if (!names.has(RoleNames.PM)) return dto.supervisorId;
 
-  const isAdmin = scope.actorRoles?.includes(RoleNames.ADMIN) || scope.actorRole === RoleNames.ADMIN;
+  const isAdmin =
+    scope.actorRoles?.includes(RoleNames.ADMIN) || scope.actorRole === RoleNames.ADMIN;
   const isSupervisor =
     scope.actorRoles?.includes(RoleNames.SUPERVISOR) || scope.actorRole === RoleNames.SUPERVISOR;
   const supervisorId = isSupervisor && !isAdmin ? scope.actorId : dto.supervisorId;
@@ -198,7 +205,8 @@ async function resolveInitialLciAssignments(
   const lciIds = [...new Set(dto.lciIds ?? [])];
 
   if (!isPmOnboard) {
-    if (lciIds.length > 0) throw BadRequestError('lciIds can only be provided when onboarding a PM');
+    if (lciIds.length > 0)
+      throw BadRequestError('lciIds can only be provided when onboarding a PM');
     return [];
   }
 
@@ -221,7 +229,83 @@ async function resolveInitialLciAssignments(
     }
   }
 
-  return lcis.filter(Boolean);
+  return lcis.map((lci) => ({ id: lci!.id }));
+}
+
+type PreparedOnboarding = {
+  dto: OnboardUserDto;
+  roles: RoleLike[];
+  regionId: string;
+  supervisorId?: string;
+  initialLcis: Array<{ id: string }>;
+  pmId?: string;
+};
+
+async function prepareOnboarding(
+  dto: OnboardUserDto,
+  scope: OnboardingScope,
+): Promise<PreparedOnboarding> {
+  const existingRoles = await Promise.all(dto.roleIds.map((id) => RoleRepository.findById(id)));
+  if (existingRoles.some((role) => !role)) {
+    throw BadRequestError('One or more roles do not exist');
+  }
+  const roles = existingRoles.filter(Boolean) as RoleLike[];
+  assertRoleSpecificOnboarding(dto, roles, scope);
+
+  const regionId = await resolveOnboardRegionId(dto, scope);
+  const supervisorId = await resolveOnboardSupervisorId(dto, roles, scope);
+  const initialLcis = await resolveInitialLciAssignments(dto, roles, regionId);
+  const pmId = scope.actorRole === RoleNames.PM ? scope.actorId : dto.pmId;
+  if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
+    const pm = await UserRepository.findById(pmId);
+    if (!pm) throw NotFoundError('PM not found');
+    UserPolicy.assertIsPm(pm);
+    UserPolicy.assertCanManagePm(pm, {
+      actorId: scope.actorId,
+      actorRoles: scope.actorRoles ?? [scope.actorRole],
+    });
+  }
+
+  return { dto, roles, regionId, supervisorId, initialLcis, pmId };
+}
+
+async function createOnboardedUser(prepared: PreparedOnboarding, scope: OnboardingScope) {
+  const { dto, roles, regionId, supervisorId, initialLcis, pmId } = prepared;
+  const token = TokenHashUtil.generate();
+  const { frontendUrl, ...userDto } = dto;
+  const user = await UserRepository.create({
+    ...userDto,
+    roles: dto.roleIds,
+    status: UserStatus.PENDING,
+    regionId,
+    supervisorId,
+    onboardedBy: scope.actorId,
+    onboardedByRole: scope.actorRole,
+  });
+  await UserRepository.update(user.id, {
+    inviteToken: token.hashed,
+    inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
+  });
+
+  if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
+    await UserRepository.createPmAssignment(pmId, user.id, scope.actorId);
+  }
+  for (const lci of initialLcis) {
+    await UserRepository.createPmAssignment(user.id, lci.id, scope.actorId);
+  }
+
+  await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
+    actorId: scope.actorId,
+    actorRole: scope.actorRole,
+    userId: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    token: token.raw,
+    inviteUrl: inviteUrl(frontendUrl, token.raw),
+  });
+
+  const onboarded = await UserRepository.findById(user.id);
+  return serializeUser(onboarded ?? user);
 }
 
 export const UserService = {
@@ -254,76 +338,22 @@ export const UserService = {
   },
 
   async onboardUser(dto: OnboardUserDto, scope: OnboardingScope) {
-    UserPolicy.assertCanOnboard(scope.actorRole);
-    if (await UserRepository.findByEmail(dto.email))
-      throw ConflictError('Email already registered');
-    const existingRoles = await Promise.all(dto.roleIds.map((id) => RoleRepository.findById(id)));
-    if (existingRoles.some((role) => !role))
-      throw BadRequestError('One or more roles do not exist');
-    const roles = existingRoles.filter(Boolean) as RoleLike[];
-    assertRoleSpecificOnboarding(dto, roles, scope);
-
-    const regionId = await resolveOnboardRegionId(dto, scope);
-    const supervisorId = await resolveOnboardSupervisorId(dto, roles, scope);
-    const initialLcis = await resolveInitialLciAssignments(dto, roles, regionId);
-    const pmId = scope.actorRole === RoleNames.PM ? scope.actorId : dto.pmId;
-    if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
-      const pm = await UserRepository.findById(pmId);
-      if (!pm) throw NotFoundError('PM not found');
-      UserPolicy.assertIsPm(pm);
-      UserPolicy.assertCanManagePm(pm, {
-        actorId: scope.actorId,
-        actorRoles: scope.actorRoles ?? [scope.actorRole],
-      });
-    }
-
-    const token = TokenHashUtil.generate();
-    const { frontendUrl, ...userDto } = dto;
-    const user = await UserRepository.create({
-      ...userDto,
-      roles: dto.roleIds,
-      status: UserStatus.PENDING,
-      regionId,
-      supervisorId,
-      onboardedBy: scope.actorId,
-      onboardedByRole: scope.actorRole,
-    });
-    await UserRepository.update(user.id, {
-      inviteToken: token.hashed,
-      inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
-    });
-
-    if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
-      await UserRepository.createPmAssignment(pmId, user.id, scope.actorId);
-    }
-
-    for (const lci of initialLcis) {
-      await UserRepository.createPmAssignment(user.id, lci!.id, scope.actorId);
-    }
-
-    await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
-      actorId: scope.actorId,
-      actorRole: scope.actorRole,
-      userId: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      token: token.raw,
-      inviteUrl: inviteUrl(frontendUrl, token.raw),
-    });
-
-    const onboarded = await UserRepository.findById(user.id);
-    return serializeUser(onboarded ?? user);
+    const users = await this.onboardUsers(dto, scope);
+    return users[0];
   },
 
-  async bulkOnboardUsers(
-    users: BulkOnboardUsersDto,
-    scope: OnboardingScope,
-  ) {
+  async onboardUsers(input: OnboardUsersDto, scope: OnboardingScope) {
     UserPolicy.assertCanOnboard(scope.actorRole);
-    await assertBulkOnboardValid(users);
-    const createdUsers = [];
+    const users = Array.isArray(input) ? input : [input];
+    await assertOnboardBatchValid(users);
+    const preparedUsers = [];
     for (const user of users) {
-      createdUsers.push(await this.onboardUser(user, scope));
+      preparedUsers.push(await prepareOnboarding(user, scope));
+    }
+
+    const createdUsers = [];
+    for (const prepared of preparedUsers) {
+      createdUsers.push(await createOnboardedUser(prepared, scope));
     }
     return createdUsers;
   },

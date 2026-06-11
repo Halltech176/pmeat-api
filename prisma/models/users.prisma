@@ -1,51 +1,59 @@
 model User {
-  id                          String     @id @default(uuid()) @db.Uuid
-  firstName                   String     @map("first_name")
-  lastName                    String     @map("last_name")
-  email                       String     @unique
+  id                          String              @id @default(uuid()) @db.Uuid
+  firstName                   String              @map("first_name")
+  lastName                    String              @map("last_name")
+  email                       String              @unique
   password                    String?
-  phoneNumber                 String?    @map("phone_number")
-  organizationName            String?    @map("organization_name")
+  phoneNumber                 String?             @map("phone_number")
+  organizationName            String?             @map("organization_name")
   location                    String?
   avatar                      String?
-  status                      UserStatus @default(active)
-  regionId                    String?    @map("region_id") @db.Uuid
-  onboardedById               String?    @map("onboarded_by_id") @db.Uuid
-  onboardedByRole             String?    @map("onboarded_by_role")
-  supervisorId                String?    @map("supervisor_id") @db.Uuid
-  failedLoginAttempts         Int        @default(0) @map("failed_login_attempts")
-  lockedUntil                 DateTime?  @map("locked_until")
-  lastFailedLoginAt           DateTime?  @map("last_failed_login_at")
+  status                      UserStatus          @default(active)
+  regionId                    String?             @map("region_id") @db.Uuid
+  onboardedById               String?             @map("onboarded_by_id") @db.Uuid
+  onboardedByRole             String?             @map("onboarded_by_role")
+  supervisorId                String?             @map("supervisor_id") @db.Uuid
+  failedLoginAttempts         Int                 @default(0) @map("failed_login_attempts")
+  lockedUntil                 DateTime?           @map("locked_until")
+  lastFailedLoginAt           DateTime?           @map("last_failed_login_at")
   socialAuthProvider          SocialAuthProvider? @map("social_auth_provider")
-  lastLoginAt                 DateTime?  @map("last_login_at")
-  deletedAt                   DateTime?  @map("deleted_at")
-  resetPasswordToken          String?    @map("reset_password_token")
-  resetPasswordTokenExpiresAt DateTime?  @map("reset_password_token_expires_at")
-  inviteToken                 String?    @map("invite_token")
-  inviteTokenExpiresAt        DateTime?  @map("invite_token_expires_at")
-  createdAt                   DateTime   @default(now()) @map("created_at")
-  updatedAt                   DateTime   @updatedAt @map("updated_at")
+  lastLoginAt                 DateTime?           @map("last_login_at")
+  deletedAt                   DateTime?           @map("deleted_at")
+  resetPasswordToken          String?             @map("reset_password_token")
+  resetPasswordTokenExpiresAt DateTime?           @map("reset_password_token_expires_at")
+  inviteToken                 String?             @map("invite_token")
+  inviteTokenExpiresAt        DateTime?           @map("invite_token_expires_at")
+  createdAt                   DateTime            @default(now()) @map("created_at")
+  updatedAt                   DateTime            @updatedAt @map("updated_at")
 
-  region                Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
-  onboardedBy           User?             @relation("UserOnboarding", fields: [onboardedById], references: [id], onDelete: SetNull)
-  onboardedUsers        User[]            @relation("UserOnboarding")
-  supervisor            User?             @relation("SupervisorAssignments", fields: [supervisorId], references: [id], onDelete: SetNull)
-  supervisees           User[]            @relation("SupervisorAssignments")
-  pmAssignments         PmAssignment[]    @relation("PmAssignmentsAsPm")
-  assignedPmAssignments PmAssignment[]    @relation("PmAssignmentsAsAssignee")
-  createdPmAssignments  PmAssignment[]    @relation("PmAssignmentsCreatedBy")
-  roles                 UserRole[]
-  refreshTokens         RefreshToken[]
-  createdCycles         AssessmentCycle[] @relation("CycleCreatedBy")
-  updatedCycles         AssessmentCycle[] @relation("CycleUpdatedBy")
-  publishedCycles       AssessmentCycle[] @relation("CyclePublishedBy")
-  completedCycles       AssessmentCycle[] @relation("CycleCompletedBy")
-  cancelledCycles       AssessmentCycle[] @relation("CycleCancelledBy")
-  createdAssessmentTemplates AssessmentTemplate[] @relation("AssessmentTemplateCreatedBy")
-  updatedAssessmentTemplates AssessmentTemplate[] @relation("AssessmentTemplateUpdatedBy")
-  assessmentAttempts    AssessmentAttempt[]
-  targetedAssessmentAttempts AssessmentAttempt[] @relation("AttemptTargetPm")
-  reviewedAssessmentAttempts AssessmentAttempt[] @relation("AttemptReviewedBy")
+  region                         Region?                 @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  onboardedBy                    User?                   @relation("UserOnboarding", fields: [onboardedById], references: [id], onDelete: SetNull)
+  onboardedUsers                 User[]                  @relation("UserOnboarding")
+  supervisor                     User?                   @relation("SupervisorAssignments", fields: [supervisorId], references: [id], onDelete: SetNull)
+  supervisees                    User[]                  @relation("SupervisorAssignments")
+  pmAssignments                  PmAssignment[]          @relation("PmAssignmentsAsPm")
+  assignedPmAssignments          PmAssignment[]          @relation("PmAssignmentsAsAssignee")
+  createdPmAssignments           PmAssignment[]          @relation("PmAssignmentsCreatedBy")
+  roles                          UserRole[]
+  refreshTokens                  RefreshToken[]
+  createdCycles                  AssessmentCycle[]       @relation("CycleCreatedBy")
+  updatedCycles                  AssessmentCycle[]       @relation("CycleUpdatedBy")
+  publishedCycles                AssessmentCycle[]       @relation("CyclePublishedBy")
+  completedCycles                AssessmentCycle[]       @relation("CycleCompletedBy")
+  cancelledCycles                AssessmentCycle[]       @relation("CycleCancelledBy")
+  createdAssessmentTemplates     AssessmentTemplate[]    @relation("AssessmentTemplateCreatedBy")
+  updatedAssessmentTemplates     AssessmentTemplate[]    @relation("AssessmentTemplateUpdatedBy")
+  assessmentAttempts             AssessmentAttempt[]
+  targetedAssessmentAttempts     AssessmentAttempt[]     @relation("AttemptTargetPm")
+  assessmentParticipants         AssessmentParticipant[]
+  feedbackRequests               FeedbackRequest[]       @relation("FeedbackRequestStakeholder")
+  targetedFeedbackRequests       FeedbackRequest[]       @relation("FeedbackRequestTargetPm")
+  supervisorCommentaries         SupervisorCommentary[]  @relation("SupervisorCommentarySupervisor")
+  receivedSupervisorCommentaries SupervisorCommentary[]  @relation("SupervisorCommentaryPm")
+  assessmentResults              AssessmentResult[]      @relation("AssessmentResultPm")
+  acknowledgedRisks              RiskAlert[]             @relation("RiskAcknowledgedBy")
+  reportExports                  ReportExport[]          @relation("ReportExportRequestedBy")
+  createdLearningResources       LearningResource[]      @relation("LearningResourceCreatedBy")
 
   @@index([status, createdAt])
   @@index([regionId, status])

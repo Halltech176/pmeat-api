@@ -314,6 +314,24 @@ describe('AssessmentAttempt routes', () => {
       .expect((res) => expect(res.body.data.status).toBe('SUBMITTED'));
 
     await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${attemptId}/aggregation`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              targetPmId: pm.id,
+              selfAssessmentSubmitted: true,
+              selfAssessmentScore: expect.any(Number),
+              submittedFeedbackCount: 0,
+              stakeholderAverageScore: null,
+            }),
+          ]),
+        );
+      });
+
+    await request(app)
       .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({ responses: [{ cycleQuestionId: questions[0].id, ratingValue: 5 }] })

@@ -3,6 +3,7 @@ import { maintenanceQueue } from '../queues';
 import { MaintenanceJobNames } from '../workers/maintenance.worker';
 
 const ASSESSMENT_REMINDER_REPEAT_JOB_ID = 'daily-assessment-cycle-reminders';
+const ASSESSMENT_STATUS_SYNC_REPEAT_JOB_ID = 'assessment-cycle-status-sync';
 
 export async function ensureRecurringJobs(): Promise<void> {
   await maintenanceQueue.add(
@@ -13,6 +14,16 @@ export async function ensureRecurringJobs(): Promise<void> {
       repeat: {
         pattern: '0 8 * * *',
         tz: 'Africa/Lagos',
+      },
+    },
+  );
+  await maintenanceQueue.add(
+    MaintenanceJobNames.ASSESSMENT_STATUS_SYNC,
+    {},
+    {
+      jobId: ASSESSMENT_STATUS_SYNC_REPEAT_JOB_ID,
+      repeat: {
+        every: 5 * 60 * 1000,
       },
     },
   );

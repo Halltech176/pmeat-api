@@ -20,17 +20,21 @@ function jsonValue(value: unknown): Prisma.InputJsonValue | undefined {
   return value === undefined ? undefined : (value as Prisma.InputJsonValue);
 }
 
-function buildWhere(userId: string, params: Record<string, unknown>): Prisma.NotificationWhereInput {
+function buildWhere(
+  userId: string,
+  params: Record<string, unknown>,
+): Prisma.NotificationWhereInput {
   const where: Prisma.NotificationWhereInput = { userId };
+  const search = typeof params.search === 'string' ? params.search : params.q;
   if (typeof params.type === 'string') where.type = params.type;
   if (typeof params.entityType === 'string') where.entityType = params.entityType;
   if (typeof params.entityId === 'string') where.entityId = params.entityId;
   if (params.read === 'true') where.readAt = { not: null };
   if (params.read === 'false') where.readAt = null;
-  if (typeof params.search === 'string' && params.search.trim()) {
+  if (typeof search === 'string' && search.trim()) {
     where.OR = [
-      { title: { contains: params.search, mode: 'insensitive' } },
-      { message: { contains: params.search, mode: 'insensitive' } },
+      { title: { contains: search, mode: 'insensitive' } },
+      { message: { contains: search, mode: 'insensitive' } },
     ];
   }
   const createdAt: Prisma.DateTimeFilter = {};

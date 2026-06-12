@@ -1,0 +1,590 @@
+[
+  {
+    "intendedRoles": ["PM"],
+    "template": {
+      "name": "PM Core Self Assessment",
+      "description": "A balanced PM self-assessment covering strategy, relationships, delivery, learning, and integrity.",
+      "classificationThresholds": [
+        { "classification": "EXCEPTIONAL", "minPercent": 90 },
+        { "classification": "STRONG", "minPercent": 75 },
+        { "classification": "DEVELOPING", "minPercent": 60 },
+        { "classification": "NEEDS_SUPPORT", "minPercent": 0 }
+      ],
+      "sections": [
+        {
+          "title": "Partnership Strategy and Planning",
+          "order": 1,
+          "questions": [
+            {
+              "questionText": "How clearly did you translate organizational priorities into a partnership plan?",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Describe one priority and the plan it informed."
+            },
+            {
+              "questionText": "Which planning practices did you use consistently?",
+              "questionType": "MULTIPLE_CHOICE",
+              "order": 2,
+              "options": [
+                {
+                  "label": "Stakeholder mapping",
+                  "value": "stakeholder_mapping",
+                  "score": 5,
+                  "order": 1
+                },
+                { "label": "Risk planning", "value": "risk_planning", "score": 5, "order": 2 },
+                {
+                  "label": "Milestone tracking",
+                  "value": "milestone_tracking",
+                  "score": 5,
+                  "order": 3
+                },
+                {
+                  "label": "Outcome measurement",
+                  "value": "outcome_measurement",
+                  "score": 5,
+                  "order": 4
+                }
+              ]
+            },
+            {
+              "questionText": "Did you review and adjust the partnership plan during this cycle?",
+              "questionType": "BOOLEAN",
+              "order": 3,
+              "narrativePrompt": "Explain what changed and why."
+            }
+          ]
+        },
+        {
+          "title": "Communication and Collaboration",
+          "order": 2,
+          "questions": [
+            {
+              "questionText": "Rate the clarity and timeliness of your communication.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Provide a recent example."
+            },
+            {
+              "questionText": "How reliably did you close communication loops?",
+              "questionType": "SINGLE_CHOICE",
+              "order": 2,
+              "options": [
+                { "label": "Rarely", "value": "rarely", "score": 1, "order": 1 },
+                { "label": "Sometimes", "value": "sometimes", "score": 3, "order": 2 },
+                { "label": "Consistently", "value": "consistently", "score": 5, "order": 3 }
+              ]
+            },
+            {
+              "questionText": "What collaboration behavior had the greatest positive effect?",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        },
+        {
+          "title": "Stakeholder Engagement and Relationships",
+          "order": 3,
+          "questions": [
+            {
+              "questionText": "Rate the trust you built with key stakeholders.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Cite observable evidence of trust."
+            },
+            {
+              "questionText": "Did you address difficult stakeholder concerns directly?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Describe the concern and your response."
+            },
+            {
+              "questionText": "Which engagement methods produced useful feedback?",
+              "questionType": "MULTIPLE_CHOICE",
+              "order": 3,
+              "options": [
+                { "label": "One-to-one meetings", "value": "one_to_one", "score": 5, "order": 1 },
+                { "label": "Review sessions", "value": "review_sessions", "score": 5, "order": 2 },
+                { "label": "Surveys", "value": "surveys", "score": 4, "order": 3 },
+                { "label": "Informal check-ins", "value": "check_ins", "score": 4, "order": 4 }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Delivery Accountability and Impact",
+          "order": 4,
+          "questions": [
+            {
+              "questionText": "Rate your delivery against agreed partnership commitments.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Reference milestones or outcomes."
+            },
+            {
+              "questionText": "What best describes your handling of delayed commitments?",
+              "questionType": "SINGLE_CHOICE",
+              "order": 2,
+              "options": [
+                {
+                  "label": "Late or unclear escalation",
+                  "value": "late_escalation",
+                  "score": 1,
+                  "order": 1
+                },
+                {
+                  "label": "Escalated after impact",
+                  "value": "reactive_escalation",
+                  "score": 3,
+                  "order": 2
+                },
+                {
+                  "label": "Early escalation with recovery plan",
+                  "value": "early_recovery",
+                  "score": 5,
+                  "order": 3
+                }
+              ]
+            },
+            {
+              "questionText": "Describe the most measurable partnership outcome you influenced.",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        },
+        {
+          "title": "Learning Integrity and Growth",
+          "order": 5,
+          "questions": [
+            {
+              "questionText": "Rate how effectively you applied feedback during this cycle.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Name the feedback and changed behavior."
+            },
+            {
+              "questionText": "Did you identify and disclose material risks or mistakes promptly?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Provide an example or explain why none arose."
+            },
+            {
+              "questionText": "What capability will you deliberately strengthen next cycle?",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "intendedRoles": ["BA", "LCI"],
+    "template": {
+      "name": "BA and LCI Stakeholder Feedback",
+      "description": "Evidence-based stakeholder feedback about a PM's partnership behaviors and delivery.",
+      "sections": [
+        {
+          "title": "Strategic Alignment",
+          "order": 1,
+          "questions": [
+            {
+              "questionText": "How well did the PM connect partnership work to shared priorities?",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Give one example."
+            },
+            {
+              "questionText": "Was the PM's partnership plan clear to you?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Explain what was clear or missing."
+            },
+            {
+              "questionText": "Which planning strength did you observe most?",
+              "questionType": "SINGLE_CHOICE",
+              "order": 3,
+              "options": [
+                {
+                  "label": "Priority setting",
+                  "value": "priority_setting",
+                  "score": 5,
+                  "order": 1
+                },
+                {
+                  "label": "Risk anticipation",
+                  "value": "risk_anticipation",
+                  "score": 5,
+                  "order": 2
+                },
+                {
+                  "label": "Milestone discipline",
+                  "value": "milestone_discipline",
+                  "score": 5,
+                  "order": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Communication Quality",
+          "order": 2,
+          "questions": [
+            {
+              "questionText": "Rate the PM's clarity, responsiveness, and listening.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Describe a representative interaction."
+            },
+            {
+              "questionText": "Which communication behaviors did you observe?",
+              "questionType": "MULTIPLE_CHOICE",
+              "order": 2,
+              "options": [
+                { "label": "Clear decisions", "value": "clear_decisions", "score": 5, "order": 1 },
+                { "label": "Timely updates", "value": "timely_updates", "score": 5, "order": 2 },
+                {
+                  "label": "Active listening",
+                  "value": "active_listening",
+                  "score": 5,
+                  "order": 3
+                },
+                { "label": "Closed action loops", "value": "closed_loops", "score": 5, "order": 4 }
+              ]
+            },
+            {
+              "questionText": "What should the PM continue or change about communication?",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        },
+        {
+          "title": "Relationship Management",
+          "order": 3,
+          "questions": [
+            {
+              "questionText": "Rate the PM's ability to build trust and handle tension.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Use a concrete observation."
+            },
+            {
+              "questionText": "Did the PM make it safe to raise concerns?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Explain your answer."
+            },
+            {
+              "questionText": "How inclusive was the PM when making partnership decisions?",
+              "questionType": "SINGLE_CHOICE",
+              "order": 3,
+              "options": [
+                {
+                  "label": "Rarely inclusive",
+                  "value": "rarely_inclusive",
+                  "score": 1,
+                  "order": 1
+                },
+                {
+                  "label": "Sometimes inclusive",
+                  "value": "sometimes_inclusive",
+                  "score": 3,
+                  "order": 2
+                },
+                {
+                  "label": "Consistently inclusive",
+                  "value": "consistently_inclusive",
+                  "score": 5,
+                  "order": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Execution and Accountability",
+          "order": 4,
+          "questions": [
+            {
+              "questionText": "Rate the PM's follow-through on agreed actions.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Reference an action or deliverable."
+            },
+            {
+              "questionText": "Did the PM escalate blockers early enough?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Describe one blocker if applicable."
+            },
+            {
+              "questionText": "Which delivery practices were visible?",
+              "questionType": "MULTIPLE_CHOICE",
+              "order": 3,
+              "options": [
+                { "label": "Clear ownership", "value": "clear_ownership", "score": 5, "order": 1 },
+                {
+                  "label": "Progress tracking",
+                  "value": "progress_tracking",
+                  "score": 5,
+                  "order": 2
+                },
+                {
+                  "label": "Early escalation",
+                  "value": "early_escalation",
+                  "score": 5,
+                  "order": 3
+                },
+                { "label": "Outcome review", "value": "outcome_review", "score": 5, "order": 4 }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Impact and Development",
+          "order": 5,
+          "questions": [
+            {
+              "questionText": "Rate the PM's overall positive impact on this partnership.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Describe the strongest evidence."
+            },
+            {
+              "questionText": "What is the PM's most valuable strength?",
+              "questionType": "TEXT",
+              "order": 2,
+              "requiresNarrative": false
+            },
+            {
+              "questionText": "What one behavior would most improve the PM's impact?",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "intendedRoles": ["BA", "LCI"],
+    "template": {
+      "name": "BA and LCI Partnership Impact Review",
+      "description": "A deeper stakeholder review focused on outcomes, safeguarding, adaptability, and partnership sustainability.",
+      "sections": [
+        {
+          "title": "Outcome Contribution",
+          "order": 1,
+          "questions": [
+            {
+              "questionText": "Rate the PM's contribution to measurable partnership outcomes.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Name an outcome and the PM's contribution."
+            },
+            {
+              "questionText": "Were agreed outcomes reviewed with stakeholders?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "State when or how the review happened."
+            },
+            {
+              "questionText": "Which outcome areas improved?",
+              "questionType": "MULTIPLE_CHOICE",
+              "order": 3,
+              "options": [
+                { "label": "Quality", "value": "quality", "score": 5, "order": 1 },
+                { "label": "Timeliness", "value": "timeliness", "score": 5, "order": 2 },
+                { "label": "Reach", "value": "reach", "score": 5, "order": 3 },
+                { "label": "Sustainability", "value": "sustainability", "score": 5, "order": 4 }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Risk and Safeguarding",
+          "order": 2,
+          "questions": [
+            {
+              "questionText": "Rate how responsibly the PM identified and managed risk.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Provide evidence."
+            },
+            {
+              "questionText": "Did the PM follow required safeguarding and escalation practices?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Explain any concern without including sensitive personal data."
+            },
+            {
+              "questionText": "How proactive was risk communication?",
+              "questionType": "SINGLE_CHOICE",
+              "order": 3,
+              "options": [
+                { "label": "Mostly reactive", "value": "reactive", "score": 1, "order": 1 },
+                { "label": "Mixed", "value": "mixed", "score": 3, "order": 2 },
+                { "label": "Consistently proactive", "value": "proactive", "score": 5, "order": 3 }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Adaptability and Learning",
+          "order": 3,
+          "questions": [
+            {
+              "questionText": "Rate how effectively the PM adapted when circumstances changed.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Describe a change and response."
+            },
+            {
+              "questionText": "Did the PM visibly apply stakeholder feedback?",
+              "questionType": "BOOLEAN",
+              "order": 2,
+              "narrativePrompt": "Describe the changed behavior."
+            },
+            {
+              "questionText": "What lesson should be carried into the next cycle?",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        },
+        {
+          "title": "Equity and Partnership Practice",
+          "order": 4,
+          "questions": [
+            {
+              "questionText": "Rate how fairly the PM included affected stakeholders in decisions.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "Give an example of inclusion or exclusion."
+            },
+            {
+              "questionText": "Which equitable practices did you observe?",
+              "questionType": "MULTIPLE_CHOICE",
+              "order": 2,
+              "options": [
+                {
+                  "label": "Accessible communication",
+                  "value": "accessible_communication",
+                  "score": 5,
+                  "order": 1
+                },
+                {
+                  "label": "Shared decision making",
+                  "value": "shared_decisions",
+                  "score": 5,
+                  "order": 2
+                },
+                {
+                  "label": "Local knowledge respected",
+                  "value": "local_knowledge",
+                  "score": 5,
+                  "order": 3
+                },
+                {
+                  "label": "Feedback acted upon",
+                  "value": "feedback_acted",
+                  "score": 5,
+                  "order": 4
+                }
+              ]
+            },
+            {
+              "questionText": "Did the PM manage power differences constructively?",
+              "questionType": "BOOLEAN",
+              "order": 3,
+              "narrativePrompt": "Explain your answer."
+            }
+          ]
+        },
+        {
+          "title": "Sustainability and Next Steps",
+          "order": 5,
+          "questions": [
+            {
+              "questionText": "Rate the likelihood that the PM's improvements will be sustained.",
+              "questionType": "RATING",
+              "order": 1,
+              "minScore": 1,
+              "maxScore": 5,
+              "narrativePrompt": "State what supports your rating."
+            },
+            {
+              "questionText": "What should the PM prioritize next?",
+              "questionType": "SINGLE_CHOICE",
+              "order": 2,
+              "options": [
+                {
+                  "label": "Deepen relationships",
+                  "value": "relationships",
+                  "score": 3,
+                  "order": 1
+                },
+                { "label": "Strengthen delivery", "value": "delivery", "score": 3, "order": 2 },
+                {
+                  "label": "Improve strategic alignment",
+                  "value": "alignment",
+                  "score": 3,
+                  "order": 3
+                },
+                {
+                  "label": "Sustain current performance",
+                  "value": "sustain",
+                  "score": 5,
+                  "order": 4
+                }
+              ]
+            },
+            {
+              "questionText": "Add any final evidence the supervisor should consider.",
+              "questionType": "TEXT",
+              "order": 3,
+              "requiresNarrative": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

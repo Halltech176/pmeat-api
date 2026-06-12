@@ -97,6 +97,12 @@ export const AssessmentCyclePolicy = {
     }
   },
 
+  assertReviewable(existing: IAssessmentCycle): void {
+    if (existing.status !== 'ACTIVE') {
+      throw ForbiddenError('Only active cycles can be moved under review.');
+    }
+  },
+
   assertEligible(
     cycle: IAssessmentCycle,
     user: { regionId?: string | null; roles: RoleName[] },

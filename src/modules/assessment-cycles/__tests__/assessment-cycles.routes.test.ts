@@ -137,6 +137,12 @@ describe('AssessmentCycle routes', () => {
         const cycles = res.body.data as Array<{ id: string }>;
         expect(cycles.map((item) => item.id)).toContain(created.body.data.id as string);
       });
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${created.body.data.id}/review`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => expect(res.body.data.status).toBe('UNDER_REVIEW'));
   });
 
   it('supports template-free custom drafts with inline or incrementally added questions', async () => {

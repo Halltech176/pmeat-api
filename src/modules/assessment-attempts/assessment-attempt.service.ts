@@ -537,6 +537,8 @@ function aggregateFeedbackRows(rows: SubmittedFeedbackRow[], scope: ActorScope) 
     {
       targetPmId: string;
       targetPmName: string;
+      selfAssessmentSubmitted: boolean;
+      selfAssessmentScore: number | null;
       submittedFeedbackCount: number;
       totalScore: number;
       maxScore: number;
@@ -545,32 +547,44 @@ function aggregateFeedbackRows(rows: SubmittedFeedbackRow[], scope: ActorScope) 
   >();
 
   for (const row of rows) {
-    if (!row.targetPmId) continue;
-    if (
-      scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
-      row.targetPm?.supervisorId !== scope.actorId
-    ) {
+    const pm = row.targetPm ?? row.user;
+    const targetPmId = row.targetPmId ?? row.userId;
+    if (scope.actorRoles?.includes(RoleNames.SUPERVISOR) && pm.supervisorId !== scope.actorId) {
       continue;
     }
-    const current = grouped.get(row.targetPmId) ?? {
-      targetPmId: row.targetPmId,
-      targetPmName: userFullName(row.targetPm),
+    const current = grouped.get(targetPmId) ?? {
+      targetPmId,
+      targetPmName: userFullName(pm),
+      selfAssessmentSubmitted: false,
+      selfAssessmentScore: null,
       submittedFeedbackCount: 0,
       totalScore: 0,
       maxScore: 0,
       averageScoreTotal: 0,
     };
+    if (row.audience === 'SELF') {
+      current.selfAssessmentSubmitted = true;
+      current.selfAssessmentScore = row.averageScore;
+      grouped.set(targetPmId, current);
+      continue;
+    }
     current.submittedFeedbackCount += 1;
     current.totalScore += row.totalScore ?? 0;
     current.maxScore += row.maxScore ?? 0;
     current.averageScoreTotal += row.averageScore ?? 0;
-    grouped.set(row.targetPmId, current);
+    grouped.set(targetPmId, current);
   }
 
   return [...grouped.values()].map((row) => ({
     targetPmId: row.targetPmId,
     targetPmName: row.targetPmName,
+    selfAssessmentSubmitted: row.selfAssessmentSubmitted,
+    selfAssessmentScore: row.selfAssessmentScore,
     submittedFeedbackCount: row.submittedFeedbackCount,
+    stakeholderAverageScore:
+      row.submittedFeedbackCount > 0
+        ? Number((row.averageScoreTotal / row.submittedFeedbackCount).toFixed(2))
+        : null,
     averageScore:
       row.submittedFeedbackCount > 0
         ? Number((row.averageScoreTotal / row.submittedFeedbackCount).toFixed(2))
@@ -1015,7 +1029,9 @@ export const AssessmentAttemptService = {
 
   async getFeedbackAggregation(assessmentCycleId: string, scope: ActorScope) {
     if (!canReadReports(scope)) throw ForbiddenError('Cannot access feedback aggregation.');
-    const rows = await AssessmentAttemptRepository.findSubmittedFeedbackByCycle(assessmentCycleId);
+    const resolvedCycleId = await AssessmentAttemptRepository.resolveCycleId(assessmentCycleId);
+    if (!resolvedCycleId) throw NotFoundError('Assessment cycle or attempt not found.');
+    const rows = await AssessmentAttemptRepository.findSubmittedFeedbackByCycle(resolvedCycleId);
     return aggregateFeedbackRows(rows, scope);
   },
 

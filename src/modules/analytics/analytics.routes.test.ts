@@ -370,5 +370,41 @@ describe('Analytics routes', () => {
           ]),
         );
       });
+
+    await request(app)
+      .get('/api/v1/analytics/pm/me')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.latestResult).toBeNull();
+        expect(res.body.data.resultStatus).toBe('WAITING_FOR_SUPERVISOR_COMMENTARY');
+        expect(res.body.data.latestSelfAssessment).toMatchObject({
+          assessmentCycle: { id: cycle.id },
+          attempt: { id: attempt.id, status: 'SUBMITTED' },
+          basedOn: ['SELF'],
+          isDraftAnalysis: true,
+        });
+      });
+
+    await prisma.assessmentResponse.update({
+      where: {
+        id: (
+          await prisma.assessmentResponse.findFirstOrThrow({
+            where: { assessmentAttemptId: attempt.id },
+            select: { id: true },
+          })
+        ).id,
+      },
+      data: { ratingValue: 5 },
+    });
+
+    await request(app)
+      .get(`/api/v1/analytics/pm/self-assessment/${cycle.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.overallClassification).toBe('EXCEPTIONAL');
+        expect(res.body.data.recommendations).toEqual([]);
+      });
   });
 });

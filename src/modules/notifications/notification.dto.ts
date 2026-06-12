@@ -9,6 +9,7 @@ export const notificationQuerySchema = z
     sortBy: z.string().optional(),
     order: z.enum(['asc', 'desc']).optional(),
     search: z.string().optional(),
+    q: z.string().optional(),
     type: z.string().trim().min(2).max(120).optional(),
     entityType: z.string().trim().min(2).max(120).optional(),
     entityId: z.string().trim().min(1).max(120).optional(),

@@ -290,17 +290,34 @@ export const AssessmentAttemptRepository = {
 
   findSubmittedFeedbackByCycle(assessmentCycleId: string) {
     return prisma.assessmentAttempt.findMany({
-      where: { assessmentCycleId, status: 'SUBMITTED', targetPmId: { not: null } },
+      where: { assessmentCycleId, status: 'SUBMITTED' },
       select: {
         id: true,
+        assessmentCycleId: true,
+        audience: true,
+        userId: true,
         targetPmId: true,
         totalScore: true,
         averageScore: true,
         maxScore: true,
+        user: { select: attemptUserSelect },
         targetPm: { select: attemptUserSelect },
       },
       orderBy: { submittedAt: 'desc' },
     });
+  },
+
+  async resolveCycleId(id: string): Promise<string | null> {
+    const cycle = await prisma.assessmentCycle.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (cycle) return cycle.id;
+    const attempt = await prisma.assessmentAttempt.findUnique({
+      where: { id },
+      select: { assessmentCycleId: true },
+    });
+    return attempt?.assessmentCycleId ?? null;
   },
 
   findProgressAttemptsByCycle(assessmentCycleId: string) {

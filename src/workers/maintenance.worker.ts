@@ -6,6 +6,7 @@ import { attachWorkerEvents } from './worker.events';
 
 export const MaintenanceJobNames = {
   ASSESSMENT_REMINDERS: 'assessment-cycle-reminders',
+  ASSESSMENT_STATUS_SYNC: 'assessment-cycle-status-sync',
 } as const;
 
 type MaintenanceJobData = Record<string, never>;
@@ -15,13 +16,17 @@ export function createMaintenanceWorker(): Worker {
     new Worker<MaintenanceJobData>(
       'maintenance',
       async (job: Job<MaintenanceJobData>) => {
-        if (job.name !== MaintenanceJobNames.ASSESSMENT_REMINDERS) {
-          logger.warn({ jobId: job.id, name: job.name }, 'Unknown maintenance job ignored');
+        if (job.name === MaintenanceJobNames.ASSESSMENT_REMINDERS) {
+          const result = await AssessmentCycleService.sendPendingAssessmentReminders();
+          logger.info({ jobId: job.id, ...result }, 'Assessment reminder job completed');
           return;
         }
-
-        const result = await AssessmentCycleService.sendPendingAssessmentReminders();
-        logger.info({ jobId: job.id, ...result }, 'Assessment reminder job completed');
+        if (job.name === MaintenanceJobNames.ASSESSMENT_STATUS_SYNC) {
+          const result = await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
+          logger.info({ jobId: job.id, ...result }, 'Assessment cycle status sync completed');
+          return;
+        }
+        logger.warn({ jobId: job.id, name: job.name }, 'Unknown maintenance job ignored');
       },
       { connection: redisClient, concurrency: 1 },
     ),

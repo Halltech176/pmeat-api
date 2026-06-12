@@ -94,6 +94,16 @@ export const AssessmentCycleController = {
     }),
   ),
 
+  startReview: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle moved under review successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.startAssessmentCycleReview(req.params.id, actorId(req)),
+        { includeStructure: false },
+      ),
+    }),
+  ),
+
   remove: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle draft deleted successfully.',

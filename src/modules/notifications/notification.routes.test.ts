@@ -58,6 +58,15 @@ describe('Notification routes', () => {
       });
 
     await request(app)
+      .get('/api/v1/notifications?q=reviewed')
+      .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toHaveLength(1);
+        expect(res.body.data[0]).toMatchObject({ title: 'Feedback reviewed' });
+      });
+
+    await request(app)
       .patch('/api/v1/notifications/read')
       .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.PM)}`)
       .send({ ids: [ownUnread.id] })

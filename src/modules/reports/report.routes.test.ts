@@ -65,7 +65,14 @@ describe('Report, workspace, analytics, and export routes', () => {
             title: 'Clear communication',
             narrative: 'Submitted evidence consistently demonstrates clear communication.',
             competencyKey: 'communication',
-            evidence: [],
+            evidence: [
+              {
+                audience: 'STAKEHOLDER',
+                question: 'How clearly did the PM communicate?',
+                narrative: 'The PM communicated clearly.',
+                score: 80,
+              },
+            ],
             confidence: 90,
             order: 1,
           },
@@ -100,6 +107,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         expect(res.body.data.overallClassification).toBe('STRONG');
         expect(res.body.data.overallScore).toBeUndefined();
         expect(res.body.data.competencies[0].combinedScore).toBeUndefined();
+        expect(res.body.data.insights[0].evidence).toBeUndefined();
       });
 
     await request(app)
@@ -137,9 +145,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.resultsByClassification).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ overallClassification: 'STRONG' }),
-          ]),
+          expect.arrayContaining([expect.objectContaining({ overallClassification: 'STRONG' })]),
         );
       });
 
@@ -160,5 +166,22 @@ describe('Report, workspace, analytics, and export routes', () => {
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
       .expect('Content-Type', /application\/pdf/)
       .expect(200);
+
+    const jsonExport = await request(app)
+      .post('/api/v1/report-exports')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .set('Idempotency-Key', 'report-export-json-private')
+      .send({ assessmentResultId: result.id, format: 'JSON' })
+      .expect(201);
+
+    await request(app)
+      .get(`/api/v1/report-exports/${jsonExport.body.data.id}/download`)
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect('Content-Type', /application\/json/)
+      .expect(200)
+      .expect((res) => {
+        const report = JSON.parse(Buffer.isBuffer(res.body) ? res.body.toString('utf8') : res.text);
+        expect(report.insights[0].evidence).toBeUndefined();
+      });
   });
 });

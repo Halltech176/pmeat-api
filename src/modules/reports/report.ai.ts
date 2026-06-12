@@ -28,7 +28,6 @@ const reportAnalysisSchema = z.object({
         priority: z.enum(['LOW', 'MEDIUM', 'HIGH']),
       }),
     )
-    .min(1)
     .max(8),
   partnershipHealth: z.object({
     classification: z.enum(['THRIVING', 'STABLE', 'WATCH', 'AT_RISK', 'INSUFFICIENT_DATA']),

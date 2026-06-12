@@ -6,6 +6,7 @@ import {
   RiskSeverity,
   RoleName,
 } from '@prisma/client';
+import { RECOMMENDATION_SCORE_THRESHOLD } from '../../common/constants/assessment.constants';
 import { RoleNames } from '../../common/constants/app.constants';
 import { AuditActions } from '../../common/constants/audit.actions';
 import { ForbiddenError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
@@ -60,7 +61,6 @@ const defaultThresholds: Threshold[] = [
   { classification: 'DEVELOPING', minPercent: 60 },
   { classification: 'NEEDS_SUPPORT', minPercent: 0 },
 ];
-
 function slug(value: string): string {
   return value
     .trim()
@@ -215,7 +215,9 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
   const strengths = [...scored].sort(
     (left, right) => (right.combinedScore ?? 0) - (left.combinedScore ?? 0),
   );
-  const development = [...strengths].reverse();
+  const development = [...strengths]
+    .reverse()
+    .filter((item) => (item.combinedScore ?? 100) < RECOMMENDATION_SCORE_THRESHOLD);
   const gaps = scored.filter((item) => (item.alignmentGap ?? 0) >= 20);
   const insights: ReportAiAnalysis['insights'] = [];
 
@@ -260,7 +262,7 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
       competencyKey: item.competencyKey,
       priority: (item.combinedScore ?? 100) < 60 ? ('HIGH' as const) : ('MEDIUM' as const),
     }));
-  if (!recommendations.length) {
+  if (!recommendations.length && !scored.length) {
     recommendations.push({
       title: 'Build a measurable development plan',
       rationale:
@@ -335,10 +337,21 @@ function sanitizeAnalysis(
       evidenceRefs: validRefs(item.evidenceRefs),
       confidence: Math.round(item.confidence),
     })),
-    recommendations: analysis.recommendations.map((item) => ({
-      ...item,
-      competencyKey: validKey(item.competencyKey),
-    })),
+    recommendations: analysis.recommendations
+      .map((item) => ({
+        ...item,
+        competencyKey: validKey(item.competencyKey),
+      }))
+      .filter((item) => {
+        if (!item.competencyKey) {
+          const overall = average(competencies.map((competency) => competency.combinedScore));
+          return overall === null || overall < RECOMMENDATION_SCORE_THRESHOLD;
+        }
+        const competency = competencies.find(
+          (candidate) => candidate.competencyKey === item.competencyKey,
+        );
+        return (competency?.combinedScore ?? 100) < RECOMMENDATION_SCORE_THRESHOLD;
+      }),
     risks: analysis.risks.map((item) => ({
       ...item,
       competencyKey: validKey(item.competencyKey),

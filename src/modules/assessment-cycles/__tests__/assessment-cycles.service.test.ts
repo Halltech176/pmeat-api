@@ -246,7 +246,7 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow('Classification thresholds can only be edited directly on custom cycles.');
   });
 
-  it('emails targeted users when a cycle is published', async () => {
+  it('emails targeted users when a scheduled cycle becomes active', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
     const baRole = await seedRole(RoleNames.BA);
@@ -267,6 +267,11 @@ describe('AssessmentCycleService', () => {
     BackgroundJobService.clearRecordedEvents();
     await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
 
+    expect(
+      BackgroundJobService.recordedEvents().filter((event) => event.event === JobEvents.SEND_EMAIL),
+    ).toHaveLength(0);
+
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
       .map((event) => event.sideEffects.email);
@@ -282,7 +287,7 @@ describe('AssessmentCycleService', () => {
     });
   });
 
-  it('emails BA and LCI users per assigned PM when stakeholder feedback cycles are published', async () => {
+  it('emails BA and LCI users per assigned PM when stakeholder feedback cycles activate', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
     const baRole = await seedRole(RoleNames.BA);
@@ -321,6 +326,7 @@ describe('AssessmentCycleService', () => {
     );
     BackgroundJobService.clearRecordedEvents();
     await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
 
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)

@@ -42,6 +42,6 @@ export const ExportController = {
     const record = await ExportService.download(req.params.id, scope(req));
     res.setHeader('Content-Type', record.contentType!);
     res.setHeader('Content-Disposition', `attachment; filename="${record.filename}"`);
-    return res.status(200).send(record.fileData);
+    return res.status(200).send(Buffer.from(record.fileData!));
   }),
 };

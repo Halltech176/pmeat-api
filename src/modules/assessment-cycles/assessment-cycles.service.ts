@@ -35,7 +35,7 @@ type CycleEmailRecipient = {
 };
 
 async function getExisting(id: string): Promise<IAssessmentCycle> {
-  await AssessmentCycleRepository.syncPublishedStatuses();
+  await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
   const cycle = await AssessmentCycleRepository.findById(id);
   if (!cycle) throw NotFoundError('Assessment cycle not found.');
   return cycle;
@@ -488,7 +488,7 @@ export const AssessmentCycleService = {
   },
 
   async getAssessmentCycles(query: Record<string, unknown>) {
-    await AssessmentCycleRepository.syncPublishedStatuses();
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
     return AssessmentCycleRepository.findAll(query);
   },
 
@@ -556,7 +556,7 @@ export const AssessmentCycleService = {
     if (!published) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PUBLISHED, actorId, id, existing, published);
     await AssessmentCycleRepository.ensureParticipationSnapshot(published.id);
-    const notifiedCount = await notifyTargetUsers(published);
+    const notifiedCount = published.status === 'ACTIVE' ? await notifyTargetUsers(published) : 0;
     logger.info(
       {
         event: 'assessment_cycle_published_notifications_dispatched',
@@ -568,6 +568,15 @@ export const AssessmentCycleService = {
       'Assessment cycle publish notifications dispatched',
     );
     return published;
+  },
+
+  async startAssessmentCycleReview(id: string, actorId: string) {
+    const existing = await getExisting(id);
+    AssessmentCyclePolicy.assertReviewable(existing);
+    const underReview = await AssessmentCycleRepository.startReview(id, actorId);
+    if (!underReview) throw NotFoundError('Assessment cycle not found.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_UPDATED, actorId, id, existing, underReview);
+    return underReview;
   },
 
   async cancelAssessmentCycle(id: string, dto: CancelAssessmentCycleDto, actorId: string) {
@@ -600,7 +609,7 @@ export const AssessmentCycleService = {
   },
 
   async getActiveAssessmentCyclesForUser(scope: ActorScope) {
-    await AssessmentCycleRepository.syncPublishedStatuses();
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
     if (!scope.regionId) return { data: [], meta: { total: 0 } };
     const roles = scope.actorRoles ?? [];
     const data = await AssessmentCycleRepository.findActiveForUser({
@@ -612,7 +621,7 @@ export const AssessmentCycleService = {
   },
 
   async sendPendingAssessmentReminders(now = new Date()) {
-    await AssessmentCycleRepository.syncPublishedStatuses(now);
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(now);
     const cycles = await AssessmentCycleRepository.findActiveCyclesForReminders(now);
     let sent = 0;
     for (const cycle of cycles) {
@@ -649,6 +658,21 @@ export const AssessmentCycleService = {
       }
     }
     return { cycles: cycles.length, sent };
+  },
+
+  async synchronizeAssessmentCycleStatuses(now = new Date()) {
+    const transitions = await AssessmentCycleRepository.transitionPublishedStatuses(now);
+    let notifiedCount = 0;
+    for (const cycle of transitions.activated) {
+      await AssessmentCycleRepository.ensureParticipationSnapshot(cycle.id);
+      notifiedCount += await notifyTargetUsers({ ...cycle, status: 'ACTIVE' });
+    }
+    return {
+      activatedCount: transitions.activated.length,
+      underReviewCount: transitions.underReview.length,
+      completedCount: transitions.completed.length,
+      notifiedCount,
+    };
   },
 
   async addSection(cycleId: string, dto: CreateAssessmentCycleSectionDto, actorId: string) {

@@ -19,7 +19,13 @@ function safeName(value: string): string {
     .replace(/^-|-$/g, '');
 }
 
-function publicSnapshot(report: Report) {
+function withoutEvidence<T extends { evidence: unknown }>(item: T): Omit<T, 'evidence'> {
+  const { evidence: _evidence, ...publicItem } = item;
+  void _evidence;
+  return publicItem;
+}
+
+function publicSnapshot(report: Report, hideEvidence: boolean) {
   return {
     reportId: report.id,
     generatedAt: report.generatedAt,
@@ -35,10 +41,10 @@ function publicSnapshot(report: Report) {
       alignmentGap: item.alignmentGap,
       evidenceCount: item.evidenceCount,
     })),
-    insights: report.insights,
+    insights: hideEvidence ? report.insights.map(withoutEvidence) : report.insights,
     recommendations: report.recommendations,
     partnershipHealth: report.partnershipHealth,
-    risks: report.risks,
+    risks: hideEvidence ? report.risks.map(withoutEvidence) : report.risks,
   };
 }
 
@@ -162,13 +168,13 @@ function pdf(report: Report): Promise<Buffer> {
   });
 }
 
-async function artifact(report: Report, format: ExportFormat) {
+async function artifact(report: Report, format: ExportFormat, hideEvidence: boolean) {
   const base = `pmeat-${safeName(report.pm.firstName)}-${safeName(report.pm.lastName)}-${safeName(report.assessmentCycle.name)}`;
   if (format === 'JSON') {
     return {
       filename: `${base}.json`,
       contentType: 'application/json',
-      data: Buffer.from(JSON.stringify(publicSnapshot(report), null, 2)),
+      data: Buffer.from(JSON.stringify(publicSnapshot(report, hideEvidence), null, 2)),
     };
   }
   if (format === 'CSV') {
@@ -196,7 +202,11 @@ export const ExportService = {
     }
     const record = await ExportRepository.create(report.id, scope.actorId, dto.format);
     try {
-      const output = await artifact(report, dto.format);
+      const output = await artifact(
+        report,
+        dto.format,
+        Boolean(scope.actorRoles?.includes(RoleNames.PM)),
+      );
       const completed = await ExportRepository.complete(
         record.id,
         output.filename,

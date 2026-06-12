@@ -1,4 +1,5 @@
 import { Prisma, RoleName } from '@prisma/client';
+import { RECOMMENDATION_SCORE_THRESHOLD } from '../../common/constants/assessment.constants';
 import { RoleNames, UserStatus } from '../../common/constants/app.constants';
 import { NotFoundError } from '../../common/errors/http.errors';
 import { prisma } from '../../database/prisma';
@@ -117,12 +118,12 @@ function participantRoleFilter(role: string | undefined): Prisma.AssessmentParti
 }
 
 function feedbackStakeholderRoleFilter(role: string | undefined): Prisma.FeedbackRequestWhereInput {
-  return role
-    ? { stakeholder: { roles: { some: { role: { name: role as RoleName } } } } }
-    : {};
+  return role ? { stakeholder: { roles: { some: { role: { name: role as RoleName } } } } } : {};
 }
 
-function stakeholderAttemptRoleFilter(role: string | undefined): Prisma.AssessmentAttemptWhereInput {
+function stakeholderAttemptRoleFilter(
+  role: string | undefined,
+): Prisma.AssessmentAttemptWhereInput {
   return role ? { user: { roles: { some: { role: { name: role as RoleName } } } } } : {};
 }
 
@@ -169,9 +170,7 @@ function slug(value: string): string {
     .replace(/^-|-$/g, '');
 }
 
-function selfResponseScore(
-  response: SelfAssessmentAttempt['responses'][number],
-): number | null {
+function selfResponseScore(response: SelfAssessmentAttempt['responses'][number]): number | null {
   const question = response.question;
   if (question.questionType === 'RATING' && response.ratingValue !== null) {
     const min = question.minScore ?? 0;
@@ -221,16 +220,19 @@ function thresholdsFrom(value: unknown) {
         minPercent: source.minPercent,
       };
     })
-    .filter(
-      (item): item is { classification: string; minPercent: number } => Boolean(item),
-    )
+    .filter((item): item is { classification: string; minPercent: number } => Boolean(item))
     .sort((left, right) => right.minPercent - left.minPercent);
   return parsed.length ? parsed : [...defaultClassificationThresholds];
 }
 
-function classify(score: number | null, thresholds: Array<{ classification: string; minPercent: number }>) {
+function classify(
+  score: number | null,
+  thresholds: Array<{ classification: string; minPercent: number }>,
+) {
   if (score === null) return 'INSUFFICIENT_DATA';
-  return thresholds.find((threshold) => score >= threshold.minPercent)?.classification ?? 'NEEDS_SUPPORT';
+  return (
+    thresholds.find((threshold) => score >= threshold.minPercent)?.classification ?? 'NEEDS_SUPPORT'
+  );
 }
 
 function selfAssessmentCompetencies(attempt: SelfAssessmentAttempt): SelfAssessmentCompetency[] {
@@ -365,6 +367,7 @@ export const AnalyticsService = {
     const overallClassification = classify(overallScore, thresholds);
     const resources = await ReportRepository.activeResources();
     const recommendations = [...competencies]
+      .filter((item) => (item.selfScore ?? 100) < RECOMMENDATION_SCORE_THRESHOLD)
       .sort((left, right) => (left.selfScore ?? 100) - (right.selfScore ?? 100))
       .slice(0, 5)
       .map((item, index) => ({
@@ -419,7 +422,7 @@ export const AnalyticsService = {
       overallClassification,
       competencies,
       recommendations:
-        recommendations.length > 0
+        recommendations.length > 0 || overallScore !== null
           ? recommendations
           : [
               {
@@ -586,53 +589,62 @@ export const AnalyticsService = {
     };
     const completedResultScope = { ...resultScope, status: 'COMPLETED' as const };
 
-    const [resultsByClassification, partnershipHealthByClassification, insightsByType, risksBySeverity] =
-      await Promise.all([
-        prisma.assessmentResult.groupBy({
-          by: ['overallClassification'],
-          where: completedResultScope,
-          _count: { _all: true },
-        }),
-        prisma.partnershipHealthResult.groupBy({
-          by: ['classification'],
-          where: { assessmentResult: completedResultScope },
-          _count: { _all: true },
-        }),
-        prisma.assessmentInsight.groupBy({
-          by: ['type'],
-          where: { assessmentResult: completedResultScope },
-          _count: { _all: true },
-        }),
-        prisma.riskAlert.groupBy({
-          by: ['severity'],
-          where: { assessmentResult: completedResultScope },
-          _count: { _all: true },
-        }),
-      ]);
+    const [
+      resultsByClassification,
+      partnershipHealthByClassification,
+      insightsByType,
+      risksBySeverity,
+    ] = await Promise.all([
+      prisma.assessmentResult.groupBy({
+        by: ['overallClassification'],
+        where: completedResultScope,
+        _count: { _all: true },
+      }),
+      prisma.partnershipHealthResult.groupBy({
+        by: ['classification'],
+        where: { assessmentResult: completedResultScope },
+        _count: { _all: true },
+      }),
+      prisma.assessmentInsight.groupBy({
+        by: ['type'],
+        where: { assessmentResult: completedResultScope },
+        _count: { _all: true },
+      }),
+      prisma.riskAlert.groupBy({
+        by: ['severity'],
+        where: { assessmentResult: completedResultScope },
+        _count: { _all: true },
+      }),
+    ]);
 
-    const [recommendationsByPriority, totalInsights, totalRecommendations, totalRisks, openRiskCount] =
-      await Promise.all([
-        prisma.developmentRecommendation.groupBy({
-          by: ['priority'],
-          where: { assessmentResult: completedResultScope },
-          _count: { _all: true },
-        }),
-        prisma.assessmentInsight.count({
-          where: { assessmentResult: completedResultScope },
-        }),
-        prisma.developmentRecommendation.count({
-          where: { assessmentResult: completedResultScope },
-        }),
-        prisma.riskAlert.count({
-          where: { assessmentResult: completedResultScope },
-        }),
-        prisma.riskAlert.count({
-          where: {
-            assessmentResult: completedResultScope,
-            acknowledgedAt: null,
-          },
-        }),
-      ]);
+    const [
+      recommendationsByPriority,
+      totalInsights,
+      totalRecommendations,
+      totalRisks,
+      openRiskCount,
+    ] = await Promise.all([
+      prisma.developmentRecommendation.groupBy({
+        by: ['priority'],
+        where: { assessmentResult: completedResultScope },
+        _count: { _all: true },
+      }),
+      prisma.assessmentInsight.count({
+        where: { assessmentResult: completedResultScope },
+      }),
+      prisma.developmentRecommendation.count({
+        where: { assessmentResult: completedResultScope },
+      }),
+      prisma.riskAlert.count({
+        where: { assessmentResult: completedResultScope },
+      }),
+      prisma.riskAlert.count({
+        where: {
+          assessmentResult: completedResultScope,
+          acknowledgedAt: null,
+        },
+      }),
+    ]);
 
     return {
       filters,
@@ -689,7 +701,66 @@ export const AnalyticsService = {
       },
       orderBy: { generatedAt: 'desc' },
     });
-    return { latestResult: latestResult ? serializeReport(latestResult, scope.actorRoles) : null };
+    if (latestResult) {
+      return {
+        latestResult: serializeReport(latestResult, scope.actorRoles),
+        latestSelfAssessment: null,
+        resultStatus: 'AVAILABLE',
+      };
+    }
+
+    const latestSelfAttempt = await prisma.assessmentAttempt.findFirst({
+      where: {
+        userId: scope.actorId,
+        audience: 'SELF',
+        targetPmId: null,
+        status: 'SUBMITTED',
+      },
+      select: { assessmentCycleId: true },
+      orderBy: { submittedAt: 'desc' },
+    });
+    if (!latestSelfAttempt) {
+      return {
+        latestResult: null,
+        latestSelfAssessment: null,
+        resultStatus: 'NO_SUBMITTED_SELF_ASSESSMENT',
+      };
+    }
+
+    const [latestSelfAssessment, commentary, pendingResult] = await Promise.all([
+      AnalyticsService.getPmSelfAssessment(latestSelfAttempt.assessmentCycleId, scope),
+      prisma.supervisorCommentary.findUnique({
+        where: {
+          assessmentCycleId_pmId: {
+            assessmentCycleId: latestSelfAttempt.assessmentCycleId,
+            pmId: scope.actorId,
+          },
+        },
+        select: { status: true },
+      }),
+      prisma.assessmentResult.findUnique({
+        where: {
+          assessmentCycleId_pmId: {
+            assessmentCycleId: latestSelfAttempt.assessmentCycleId,
+            pmId: scope.actorId,
+          },
+        },
+        select: { status: true, failureReason: true },
+      }),
+    ]);
+
+    const resultStatus = pendingResult
+      ? pendingResult.status
+      : commentary?.status === 'SUBMITTED'
+        ? 'READY_FOR_REPORT_GENERATION'
+        : 'WAITING_FOR_SUPERVISOR_COMMENTARY';
+
+    return {
+      latestResult: null,
+      latestSelfAssessment,
+      resultStatus,
+      resultFailureReason: pendingResult?.failureReason ?? null,
+    };
   },
 
   async getSupervisorPortfolio(scope: Scope) {

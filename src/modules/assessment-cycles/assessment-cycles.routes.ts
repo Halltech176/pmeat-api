@@ -73,6 +73,13 @@ assessmentCycleRoutes.post(
   validateRequest({ params: idParamSchema }),
   AssessmentCycleController.complete,
 );
+assessmentCycleRoutes.post(
+  '/:id/review',
+  authorize('assessmentCycle.complete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.startReview,
+);
 assessmentCycleRoutes.delete(
   '/:id',
   authorize('assessmentCycle.delete'),

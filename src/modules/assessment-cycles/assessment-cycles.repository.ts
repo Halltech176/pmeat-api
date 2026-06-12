@@ -87,7 +87,7 @@ function questionCreateData(
     helpText: question.helpText,
     narrativePrompt:
       question.requiresNarrative !== false
-        ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
+        ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
         : question.narrativePrompt,
     requiresNarrative: question.requiresNarrative ?? true,
     questionType: question.questionType,
@@ -132,18 +132,14 @@ function sectionCreateData(
   }));
 }
 
-function customSectionCreateData(
-  sections: NonNullable<CreateAssessmentCycleDto['sections']>,
-) {
+function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto['sections']>) {
   return sections.map((section) => ({
     title: section.title,
     description: section.description,
     order: section.order,
     audience: section.audience,
     questions: {
-      create: section.questions.map((question) =>
-        questionCreateData(question as never, true),
-      ),
+      create: section.questions.map((question) => questionCreateData(question as never, true)),
     },
   }));
 }
@@ -155,7 +151,35 @@ function singleOrManyQuestions(
 }
 
 export const AssessmentCycleRepository = {
-  async syncPublishedStatuses(now = new Date()): Promise<void> {
+  async transitionPublishedStatuses(now = new Date()) {
+    const [activated, underReview, completed] = await Promise.all([
+      prisma.assessmentCycle.findMany({
+        where: {
+          deletedAt: null,
+          status: 'SCHEDULED',
+          startDate: { lte: now },
+          endDate: { gte: now },
+        },
+        include: cycleStructureInclude,
+      }),
+      prisma.assessmentCycle.findMany({
+        where: {
+          deletedAt: null,
+          status: { in: ['SCHEDULED', 'ACTIVE'] },
+          endDate: { lt: now },
+        },
+        include: cycleStructureInclude,
+      }),
+      prisma.assessmentCycle.findMany({
+        where: {
+          deletedAt: null,
+          status: 'UNDER_REVIEW',
+          reviewEndDate: { lt: now },
+        },
+        include: cycleStructureInclude,
+      }),
+    ]);
+
     await prisma.$transaction([
       prisma.assessmentCycle.updateMany({
         where: {
@@ -183,6 +207,12 @@ export const AssessmentCycleRepository = {
         data: { status: 'UNDER_REVIEW' },
       }),
     ]);
+
+    return { activated, underReview, completed };
+  },
+
+  async syncPublishedStatuses(now = new Date()): Promise<void> {
+    await this.transitionPublishedStatuses(now);
   },
 
   findTemplateById(id: string): Promise<IAssessmentTemplate | null> {
@@ -233,24 +263,16 @@ export const AssessmentCycleRepository = {
   },
 
   async create(data: CreateCycleData): Promise<IAssessmentCycle> {
-    const {
-      status = 'DRAFT',
-      sections,
-      classificationThresholds,
-      ...cycleData
-    } = data;
+    const { status = 'DRAFT', sections, classificationThresholds, ...cycleData } = data;
     if (data.creationMode === 'CUSTOM') {
       return prisma.assessmentCycle.create({
         data: {
           ...cycleData,
           assessmentTemplateId: null,
           stakeholderFeedbackTemplateId: null,
-          classificationThresholds:
-            classificationThresholds as Prisma.InputJsonValue | undefined,
+          classificationThresholds: classificationThresholds as Prisma.InputJsonValue | undefined,
           status,
-          sections: sections?.length
-            ? { create: customSectionCreateData(sections) }
-            : undefined,
+          sections: sections?.length ? { create: customSectionCreateData(sections) } : undefined,
         },
         include: cycleStructureInclude,
       }) as Promise<IAssessmentCycle>;
@@ -291,8 +313,7 @@ export const AssessmentCycleRepository = {
       return prisma.assessmentCycle.create({
         data: {
           ...cycleData,
-          classificationThresholds:
-            classificationThresholds as Prisma.InputJsonValue | undefined,
+          classificationThresholds: classificationThresholds as Prisma.InputJsonValue | undefined,
           status,
         },
         include: cycleStructureInclude,
@@ -301,8 +322,7 @@ export const AssessmentCycleRepository = {
     return prisma.assessmentCycle.create({
       data: {
         ...cycleData,
-        classificationThresholds:
-          template.classificationThresholds as Prisma.InputJsonValue,
+        classificationThresholds: template.classificationThresholds as Prisma.InputJsonValue,
         status,
         sections: {
           create: [
@@ -354,6 +374,13 @@ export const AssessmentCycleRepository = {
       status: 'COMPLETED',
       completedAt: new Date(),
       completedById,
+    });
+  },
+
+  startReview(id: string, updatedById: string) {
+    return this.update(id, {
+      status: 'UNDER_REVIEW',
+      updatedById,
     });
   },
 
@@ -636,10 +663,9 @@ export const AssessmentCycleRepository = {
           questionText: question.questionText,
           description: question.description,
           helpText: question.helpText,
-          narrativePrompt:
-            question.requiresNarrative
-              ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
-              : question.narrativePrompt,
+          narrativePrompt: question.requiresNarrative
+            ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+            : question.narrativePrompt,
           requiresNarrative: question.requiresNarrative,
           questionType: question.questionType,
           isRequired: question.isRequired,

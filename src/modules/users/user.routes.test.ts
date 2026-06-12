@@ -13,6 +13,46 @@ import { seedTestRegion } from '../../../tests/helpers/db.helper';
 const app = createApp();
 
 describe('User routes supervisor assignment', () => {
+  it('accepts lowercase role filters and rejects unknown roles with a structured error', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+
+    await request(app)
+      .get('/api/v1/users?role=supervisor')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual([
+          expect.objectContaining({ id: supervisor.id, roles: [RoleNames.SUPERVISOR] }),
+        ]);
+      });
+
+    await request(app)
+      .get('/api/v1/users?roles.name=supervisor')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual([
+          expect.objectContaining({ id: supervisor.id, roles: [RoleNames.SUPERVISOR] }),
+        ]);
+      });
+
+    await request(app)
+      .get('/api/v1/users?roles.name=unknown-role')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+        });
+        expect(res.body.error.details).toEqual(
+          expect.arrayContaining([expect.objectContaining({ field: 'roles.name' })]),
+        );
+        expect(JSON.stringify(res.body)).not.toContain('prisma.user.findMany');
+      });
+  });
+
   it('lets admins assign supervisors and scopes supervisor user lists', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);

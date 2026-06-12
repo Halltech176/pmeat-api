@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma';
+import { BadRequestError } from '../errors/http.errors';
 import { QueryBuilder, QueryBuildResult, QueryPaginationMeta } from '../query/query.builder';
 
 export interface BaseRecord {
@@ -63,6 +64,44 @@ function enumContainsFilter(
   return matched ? { equals: matched } : {};
 }
 
+function normalizeEnumValue(value: unknown, field: string, allowedValues: string[]): unknown {
+  if (typeof value !== 'string') return value;
+  const matched = allowedValues.find(
+    (allowedValue) => allowedValue.toLowerCase() === value.toLowerCase(),
+  );
+  if (matched) return matched;
+  throw BadRequestError(`Invalid value for ${field}`, {
+    field,
+    value,
+    allowedValues,
+  });
+}
+
+function normalizeEnumCondition(
+  value: unknown,
+  field: string,
+  enumFields: Record<string, string[]>,
+): unknown {
+  const allowedValues = enumFields[field];
+  if (!allowedValues) return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeEnumValue(item, field, allowedValues));
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([operator, operand]) => [
+        operator,
+        operator === 'in' || operator === 'notIn'
+          ? (Array.isArray(operand) ? operand : [operand]).map((item) =>
+              normalizeEnumValue(item, field, allowedValues),
+            )
+          : normalizeEnumValue(operand, field, allowedValues),
+      ]),
+    );
+  }
+  return normalizeEnumValue(value, field, allowedValues);
+}
+
 function operatorFilter(value: Record<string, unknown>): Record<string, unknown> {
   const mapped: Record<string, unknown> = {};
   for (const [operator, operand] of Object.entries(value)) {
@@ -111,10 +150,13 @@ function toCondition(
   ) {
     const value = rawValue as Record<string, unknown>;
     if (Object.keys(value).some((key) => queryOperatorKeys.has(key))) {
-      return enumContainsFilter(value, field, enumFields) ?? operatorFilter(value);
+      return (
+        enumContainsFilter(value, field, enumFields) ??
+        normalizeEnumCondition(operatorFilter(value), field, enumFields)
+      );
     }
   }
-  return rawValue;
+  return normalizeEnumCondition(rawValue, field, enumFields);
 }
 
 function buildNestedCondition(

@@ -5,7 +5,15 @@ import { seedPermissions } from './permission.seed';
 import { seedRegions } from './region.seed';
 import { seedRoles } from './role.seed';
 import { seedAssessmentTemplates } from './assessment-template.seed';
-export type SeedTarget = 'regions' | 'permissions' | 'roles' | 'admin' | 'assessment-templates' | 'all';
+import { seedLearningResources } from './learning-resource.seed';
+export type SeedTarget =
+  | 'regions'
+  | 'permissions'
+  | 'roles'
+  | 'admin'
+  | 'assessment-templates'
+  | 'learning-resources'
+  | 'all';
 export async function runSeeds(target: SeedTarget = 'all'): Promise<void> {
   await connectDatabase();
   try {
@@ -24,6 +32,9 @@ export async function runSeeds(target: SeedTarget = 'all'): Promise<void> {
     }
     if (target === 'assessment-templates' || target === 'all') {
       await seedAssessmentTemplates();
+    }
+    if (target === 'learning-resources' || target === 'all') {
+      await seedLearningResources();
     }
   } catch (err) {
     logger.error({ err }, 'Seed failed');

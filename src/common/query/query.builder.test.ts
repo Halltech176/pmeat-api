@@ -181,4 +181,34 @@ describe('query utilities', () => {
       OR: [{ email: { contains: 'devhalltech@gmail.com', mode: 'insensitive' } }],
     });
   });
+
+  it('normalizes enum equality and list filters without requiring uppercase query values', () => {
+    const options = {
+      fieldPathMap: { 'roles.name': 'roles.role.name' },
+      listRelationFields: ['roles'],
+      enumFields: { 'roles.role.name': ['ADMIN', 'SUPERVISOR'] },
+    };
+
+    expect(toPrismaWhere({ 'roles.name': 'supervisor' }, options)).toEqual({
+      deletedAt: null,
+      roles: { some: { role: { name: 'SUPERVISOR' } } },
+    });
+    expect(toPrismaWhere({ 'roles.name': { in: ['admin', 'Supervisor'] } }, options)).toEqual({
+      deletedAt: null,
+      roles: { some: { role: { name: { in: ['ADMIN', 'SUPERVISOR'] } } } },
+    });
+  });
+
+  it('rejects invalid enum filter values before they reach Prisma', () => {
+    expect(() =>
+      toPrismaWhere(
+        { 'roles.name': 'unknown-role' },
+        {
+          fieldPathMap: { 'roles.name': 'roles.role.name' },
+          listRelationFields: ['roles'],
+          enumFields: { 'roles.role.name': ['ADMIN', 'SUPERVISOR'] },
+        },
+      ),
+    ).toThrow('Invalid value for roles.role.name');
+  });
 });

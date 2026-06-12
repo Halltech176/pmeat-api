@@ -5,7 +5,6 @@ import { requireRoles } from '../../common/guards/role.guard';
 import { RoleNames } from '../../common/constants/app.constants';
 import {
   idParamSchema,
-  listQuerySchema,
   validateRequest,
 } from '../../common/middlewares/validate.middleware';
 import { idempotency } from '../../common/middlewares/idempotency.middleware';
@@ -18,6 +17,7 @@ import {
   onboardUsersSchema,
   resendInviteSchema,
   updateUserSchema,
+  userListQuerySchema,
 } from './user.dto';
 export const userRoutes = Router();
 
@@ -25,7 +25,7 @@ userRoutes.get(
   '/',
   authenticate,
   authorize('users.read'),
-  validateRequest({ query: listQuerySchema }),
+  validateRequest({ query: userListQuerySchema }),
   UserController.list,
 );
 userRoutes.get(

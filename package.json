@@ -25,6 +25,7 @@
     "seed:permissions": "ts-node src/scripts/run-seed.ts --target=permissions",
     "seed:admin": "ts-node src/scripts/run-seed.ts --target=admin",
     "seed:assessment-templates": "ts-node src/scripts/run-seed.ts --target=assessment-templates",
+    "seed:learning-resources": "ts-node src/scripts/run-seed.ts --target=learning-resources",
     "worker:dev": "nodemon --exec \"ts-node --transpile-only src/workers/worker.process.ts\"",
     "worker:dev:fast": "ts-node-dev --respawn --transpile-only --watch src --ignore-watch logs --ignore-watch dist --exit-child src/workers/worker.process.ts",
     "worker:start": "node dist/workers/worker.process.js",

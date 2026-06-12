@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UserStatusType } from '../../common/constants/app.constants';
+import { RoleNames, UserStatusType } from '../../common/constants/app.constants';
 import {
   labelSchema,
   personNameSchema,
@@ -113,6 +113,39 @@ export type OnboardUserDto = z.infer<typeof onboardUserSchema>;
 export type OnboardUsersDto = z.infer<typeof onboardUsersSchema>;
 export type AssignPmDto = z.infer<typeof assignPmSchema>;
 export type ResendInviteDto = z.infer<typeof resendInviteSchema>;
+
+const roleValues = [
+  RoleNames.ADMIN,
+  RoleNames.SUPERVISOR,
+  RoleNames.PM,
+  RoleNames.BA,
+  RoleNames.LCI,
+] as const;
+const userStatusValues = ['active', 'pending', 'inactive', 'suspended', 'deleted'] as const;
+
+function normalizeEnum(values: readonly string[]) {
+  return (value: unknown) => {
+    if (typeof value !== 'string') return value;
+    return values.find((item) => item.toLowerCase() === value.toLowerCase()) ?? value;
+  };
+}
+
+export const userListQuerySchema = z
+  .object({
+    role: z.preprocess(normalizeEnum(roleValues), z.enum(roleValues)).optional(),
+    'roles.name': z.preprocess(normalizeEnum(roleValues), z.enum(roleValues)).optional(),
+    status: z.preprocess(normalizeEnum(userStatusValues), z.enum(userStatusValues)).optional(),
+  })
+  .passthrough()
+  .transform((query) => {
+    if (!query.role) return query;
+    if (query['roles.name']) {
+      const { role: _role, ...rest } = query;
+      return rest;
+    }
+    const { role, ...rest } = query;
+    return { ...rest, 'roles.name': role };
+  });
 
 export const UserAllowedFilters = [
   'id',

@@ -2,7 +2,9 @@ import { NextFunction, Request, Response } from 'express';
 import { RoleName } from '../constants/app.constants';
 import { ForbiddenError, UnauthorizedError } from '../errors/http.errors';
 import { asyncWrapper } from '../utils/app.utils';
+import { PermissionRepository } from '../../modules/permissions/permission.repository';
 import { RoleRepository } from '../../modules/roles/role.repository';
+import { DefaultRoles } from '../../modules/roles/role.dto';
 
 export interface CurrentUserPermission {
   id: string;
@@ -15,6 +17,21 @@ export interface CurrentUserRole {
   id: string;
   name: RoleName;
   permissions: CurrentUserPermission[];
+}
+
+async function withDefaultSystemPermissions(role: CurrentUserRole & { isSystem?: boolean }) {
+  if (role.permissions.length > 0 || !role.isSystem) return role;
+
+  const definition = DefaultRoles.find((item) => item.name === role.name);
+  if (!definition) return role;
+
+  const permissions = (
+    await Promise.all(
+      definition.permissions.map(async (action) => PermissionRepository.findByAction(action)),
+    )
+  ).filter(Boolean) as CurrentUserPermission[];
+
+  return { ...role, permissions };
 }
 
 export async function getCurrentUserRoles(req: Request): Promise<CurrentUserRole[]> {
@@ -30,9 +47,14 @@ export async function getCurrentUserRoles(req: Request): Promise<CurrentUserRole
     })
     .filter((id): id is string => Boolean(id));
 
-  const roles = (await Promise.all(roleIds.map((id) => RoleRepository.findById(id)))).filter(
-    Boolean,
-  ) as CurrentUserRole[];
+  const roles = (
+    await Promise.all(
+      roleIds.map(async (id) => {
+        const role = await RoleRepository.findById(id);
+        return role ? withDefaultSystemPermissions(role) : null;
+      }),
+    )
+  ).filter(Boolean) as CurrentUserRole[];
 
   req.currentUserRoles = roles;
   req.currentUserRoleNames = roles.map((role) => role.name);

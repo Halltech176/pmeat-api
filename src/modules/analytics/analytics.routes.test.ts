@@ -1,0 +1,374 @@
+import request from 'supertest';
+import { createApp } from '../../app';
+import { RoleNames } from '../../common/constants/app.constants';
+import { prisma } from '../../database/prisma';
+import { UserRepository } from '../users/user.repository';
+import { RoleRepository } from '../roles/role.repository';
+import { createTestUser, getAuthToken } from '../../../tests/helpers/auth.helper';
+
+const app = createApp();
+
+describe('Analytics routes', () => {
+  it('returns filterable user totals grouped by status and role', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+
+    await UserRepository.create({
+      firstName: 'Active',
+      lastName: 'Supervisor',
+      email: 'active-supervisor-analytics@test.com',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    await UserRepository.create({
+      firstName: 'Pending',
+      lastName: 'Pm',
+      email: 'pending-pm-analytics@test.com',
+      status: 'pending',
+      roles: [pmRole.id],
+    });
+
+    await request(app)
+      .get('/api/v1/analytics/admin/users?role=supervisor')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          filters: { role: RoleNames.SUPERVISOR },
+          totalUsers: 1,
+          byStatus: { active: 1, pending: 0, inactive: 0, suspended: 0 },
+          byRole: { ADMIN: 1, SUPERVISOR: 1, PM: 1, BA: 0, LCI: 0 },
+        });
+      });
+  });
+
+  it('returns a structured validation response for invalid analytics filters', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+
+    await request(app)
+      .get('/api/v1/analytics/admin/users?role=unknown')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+        });
+        expect(res.body.error.details).toEqual(
+          expect.arrayContaining([expect.objectContaining({ field: 'role' })]),
+        );
+      });
+  });
+
+  it('returns assessment flow analytics with normalized role filters', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const region = await prisma.region.create({
+      data: { name: 'Analytics Region', code: 'ANL', isDefault: true },
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Portfolio',
+      lastName: 'Manager',
+      email: 'flow-pm-analytics@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      regionId: region.id,
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Business',
+      lastName: 'Analyst',
+      email: 'flow-ba-analytics@test.com',
+      status: 'active',
+      roles: [baRole.id],
+      regionId: region.id,
+    });
+    const template = await prisma.assessmentTemplate.create({
+      data: { name: 'Analytics Flow Template', isActive: true },
+    });
+    const cycle = await prisma.assessmentCycle.create({
+      data: {
+        name: 'Analytics Flow Cycle',
+        frequency: 'QUARTERLY',
+        startDate: new Date('2026-06-01T00:00:00.000Z'),
+        endDate: new Date('2026-06-30T23:59:59.999Z'),
+        reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
+        assessmentTemplateId: template.id,
+        targetRoles: [RoleNames.PM],
+        status: 'ACTIVE',
+        regionId: region.id,
+        createdById: admin.id,
+      },
+    });
+    await prisma.assessmentParticipant.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: pm.id,
+        role: RoleNames.PM,
+        status: 'IN_PROGRESS',
+      },
+    });
+    await prisma.feedbackRequest.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        stakeholderId: ba.id,
+        targetPmId: pm.id,
+        status: 'PENDING',
+        dueAt: new Date('2026-06-20T00:00:00.000Z'),
+      },
+    });
+    await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: pm.id,
+        targetPmId: pm.id,
+        audience: 'SELF',
+        status: 'IN_PROGRESS',
+      },
+    });
+
+    await request(app)
+      .get('/api/v1/analytics/admin/assessment-flows?role=pm&cycleStatus=active')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.filters).toMatchObject({
+          role: RoleNames.PM,
+          cycleStatus: 'ACTIVE',
+        });
+        expect(res.body.data.cycles.total).toBe(1);
+        expect(res.body.data.participants.total).toBe(1);
+        expect(res.body.data.selfAssessments.total).toBe(1);
+        expect(res.body.data.feedbackRequests.total).toBe(0);
+      });
+  });
+
+  it('returns insight analytics for completed PM reports', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const region = await prisma.region.create({
+      data: { name: 'Insight Region', code: 'INS', isDefault: true },
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Insight',
+      lastName: 'Pm',
+      email: 'insight-pm-analytics@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      regionId: region.id,
+    });
+    const template = await prisma.assessmentTemplate.create({
+      data: { name: 'Analytics Insight Template', isActive: true },
+    });
+    const cycle = await prisma.assessmentCycle.create({
+      data: {
+        name: 'Analytics Insight Cycle',
+        frequency: 'QUARTERLY',
+        startDate: new Date('2026-06-01T00:00:00.000Z'),
+        endDate: new Date('2026-06-30T23:59:59.999Z'),
+        reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
+        assessmentTemplateId: template.id,
+        targetRoles: [RoleNames.PM],
+        status: 'COMPLETED',
+        regionId: region.id,
+        createdById: admin.id,
+      },
+    });
+    const result = await prisma.assessmentResult.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        pmId: pm.id,
+        status: 'COMPLETED',
+        overallScore: 88,
+        overallClassification: 'STRONG',
+        responseCount: 4,
+        stakeholderCount: 1,
+        executiveSummary: 'Strong delivery.',
+        generatedAt: new Date('2026-06-12T12:00:00.000Z'),
+      },
+    });
+    await prisma.assessmentInsight.create({
+      data: {
+        assessmentResultId: result.id,
+        type: 'STRENGTH',
+        title: 'Great communication',
+        narrative: 'Clear and concise updates.',
+        evidence: [],
+        confidence: 92,
+        order: 1,
+      },
+    });
+    await prisma.developmentRecommendation.create({
+      data: {
+        assessmentResultId: result.id,
+        title: 'Keep the cadence',
+        rationale: 'Maintain consistency.',
+        action: 'Continue monthly reviews.',
+        successMeasure: 'Monthly reviews recorded.',
+        priority: 'MEDIUM',
+        order: 1,
+      },
+    });
+    await prisma.partnershipHealthResult.create({
+      data: {
+        assessmentResultId: result.id,
+        classification: 'STABLE',
+        narrative: 'Stable partnership.',
+        dimensions: [],
+      },
+    });
+    await prisma.riskAlert.create({
+      data: {
+        assessmentResultId: result.id,
+        severity: 'HIGH',
+        title: 'Escalation risk',
+        description: 'A dependency needs follow-up.',
+        evidence: [],
+      },
+    });
+
+    await request(app)
+      .get('/api/v1/analytics/admin/insights?role=PM')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.filters.role).toBe(RoleNames.PM);
+        expect(res.body.data.results.totalCompleted).toBe(1);
+        expect(res.body.data.insights.total).toBe(1);
+        expect(res.body.data.recommendations.total).toBe(1);
+        expect(res.body.data.risks.open).toBe(1);
+      });
+  });
+
+  it('returns a PM self-assessment summary with draft recommendations for a cycle', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pm = await createTestUser(RoleNames.PM);
+    const region = await prisma.region.create({
+      data: { name: 'Self Result Region', code: 'SRR', isDefault: true },
+    });
+    await prisma.user.updateMany({
+      where: { id: { in: [admin.id, pm.id] } },
+      data: { regionId: region.id },
+    });
+    const template = await prisma.assessmentTemplate.create({
+      data: { name: 'Self Result Template', isActive: true },
+    });
+    const cycle = await prisma.assessmentCycle.create({
+      data: {
+        name: 'Self Result Cycle',
+        frequency: 'QUARTERLY',
+        startDate: new Date('2026-06-01T00:00:00.000Z'),
+        endDate: new Date('2026-06-30T23:59:59.999Z'),
+        reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
+        assessmentTemplateId: template.id,
+        targetRoles: [RoleNames.PM],
+        status: 'ACTIVE',
+        regionId: region.id,
+        createdById: admin.id,
+      },
+    });
+    const section = await prisma.assessmentCycleSection.create({
+      data: {
+        cycleId: cycle.id,
+        title: 'Communication',
+        order: 1,
+        audience: 'SELF',
+      },
+    });
+    const question = await prisma.assessmentCycleQuestion.create({
+      data: {
+        cycleSectionId: section.id,
+        questionText: 'How strong is your communication?',
+        questionType: 'RATING',
+        isRequired: true,
+        requiresNarrative: true,
+        order: 1,
+        minScore: 1,
+        maxScore: 5,
+      },
+    });
+    await prisma.assessmentParticipant.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: pm.id,
+        role: RoleNames.PM,
+        status: 'SUBMITTED',
+        startedAt: new Date('2026-06-11T12:19:13.779Z'),
+        submittedAt: new Date('2026-06-11T15:55:06.429Z'),
+      },
+    });
+    const attempt = await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: pm.id,
+        audience: 'SELF',
+        status: 'SUBMITTED',
+        startedAt: new Date('2026-06-11T12:19:13.748Z'),
+        submittedAt: new Date('2026-06-11T15:55:06.371Z'),
+      },
+    });
+    await prisma.assessmentResponse.create({
+      data: {
+        assessmentAttemptId: attempt.id,
+        cycleQuestionId: question.id,
+        ratingValue: 3,
+        narrativeEvidence: 'I communicate clearly with partners but can improve follow-through.',
+        aiValidationStatus: 'PASSED',
+        aiValidationSummary: 'Looks good.',
+        aiFollowUps: [],
+      },
+    });
+    await prisma.learningResource.create({
+      data: {
+        title: 'Communication Fundamentals',
+        provider: 'PMEAT Academy',
+        url: 'https://example.com/communication',
+        resourceType: 'COURSE',
+        competencyTags: ['communication'],
+        isActive: true,
+      },
+    });
+
+    await request(app)
+      .get(`/api/v1/analytics/pm/self-assessment/${cycle.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.assessmentCycle).toMatchObject({
+          id: cycle.id,
+          status: 'ACTIVE',
+        });
+        expect(res.body.data.attempt).toMatchObject({
+          id: attempt.id,
+          status: 'SUBMITTED',
+        });
+        expect(res.body.data.basedOn).toEqual(['SELF']);
+        expect(res.body.data.isDraftAnalysis).toBe(true);
+        expect(res.body.data.finalReportAvailable).toBe(false);
+        expect(res.body.data.overallClassification).toBe('NEEDS_SUPPORT');
+        expect(res.body.data.competencies).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              competencyKey: 'communication',
+              selfScore: 50,
+            }),
+          ]),
+        );
+        expect(res.body.data.recommendations).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              competencyKey: 'communication',
+              priority: 'HIGH',
+              resources: expect.arrayContaining([
+                expect.objectContaining({ title: 'Communication Fundamentals' }),
+              ]),
+            }),
+          ]),
+        );
+      });
+  });
+});

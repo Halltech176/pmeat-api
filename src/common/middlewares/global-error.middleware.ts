@@ -107,7 +107,9 @@ export const globalErrorMiddleware = (
       code: ErrorCodes.VALIDATION_ERROR,
       message: 'Validation failed',
       statusCode: 422,
-      details: err.message,
+      details: {
+        message: 'The request contains a value that is not valid for this operation.',
+      },
       path,
       method,
       correlationId,

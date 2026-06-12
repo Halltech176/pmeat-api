@@ -105,17 +105,18 @@ export const ReportRepository = {
     });
   },
 
-  upsertPending(assessmentCycleId: string, pmId: string) {
-    return prisma.assessmentResult.upsert({
-      where: { assessmentCycleId_pmId: { assessmentCycleId, pmId } },
-      update: {
+  createPending(assessmentCycleId: string, pmId: string) {
+    return prisma.assessmentResult.create({
+      data: { assessmentCycleId, pmId, status: 'PROCESSING' },
+    });
+  },
+
+  retryFailed(id: string) {
+    return prisma.assessmentResult.update({
+      where: { id },
+      data: {
         status: 'PROCESSING',
         failureReason: null,
-      },
-      create: {
-        assessmentCycleId,
-        pmId,
-        status: 'PROCESSING',
       },
     });
   },

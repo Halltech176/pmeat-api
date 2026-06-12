@@ -233,7 +233,9 @@ describe('AssessmentTemplate routes', () => {
       .send({ description: 'Metadata for choice question', helpText: 'Answer yes or no' })
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.sections[0].questions[0].description).toBe('Metadata for choice question');
+        expect(res.body.data.sections[0].questions[0].description).toBe(
+          'Metadata for choice question',
+        );
       });
 
     await request(app)
@@ -307,7 +309,9 @@ describe('AssessmentTemplate routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ helpText: 'Allowed locked metadata' })
       .expect(200)
-      .expect((res) => expect(res.body.data.sections[0].questions[0].helpText).toBe('Allowed locked metadata'));
+      .expect((res) =>
+        expect(res.body.data.sections[0].questions[0].helpText).toBe('Allowed locked metadata'),
+      );
 
     await request(app)
       .patch(`/api/v1/assessment-templates/questions/${questionId}`)
@@ -330,13 +334,13 @@ describe('AssessmentTemplate routes', () => {
               order: 1,
               questions: [
                 {
-                questionText: 'Missing max score',
-                questionType: 'RATING',
-                requiresNarrative: true,
-                order: 1,
-                minScore: 1,
-                options: [],
-              },
+                  questionText: 'Missing max score',
+                  questionType: 'RATING',
+                  requiresNarrative: true,
+                  order: 1,
+                  minScore: 1,
+                  options: [],
+                },
               ],
             },
           ],
@@ -354,8 +358,20 @@ describe('AssessmentTemplate routes', () => {
               title: 'Duplicate Questions',
               order: 1,
               questions: [
-                { questionText: 'First question', questionType: 'TEXT', requiresNarrative: true, order: 1, options: [] },
-                { questionText: 'Second question', questionType: 'TEXT', requiresNarrative: true, order: 1, options: [] },
+                {
+                  questionText: 'First question',
+                  questionType: 'TEXT',
+                  requiresNarrative: true,
+                  order: 1,
+                  options: [],
+                },
+                {
+                  questionText: 'Second question',
+                  questionType: 'TEXT',
+                  requiresNarrative: true,
+                  order: 1,
+                  options: [],
+                },
               ],
             },
           ],
@@ -490,9 +506,11 @@ describe('AssessmentTemplate routes', () => {
             title: 'Modified Clone',
             order: 1,
             questions: [
-              ...(cloned.body.data as {
-                sections: Array<{ questions: Array<Record<string, unknown>> }>;
-              }).sections[0].questions.map((question) => ({
+              ...(
+                cloned.body.data as {
+                  sections: Array<{ questions: Array<Record<string, unknown>> }>;
+                }
+              ).sections[0].questions.map((question) => ({
                 questionText: question.questionText,
                 description: question.description,
                 helpText: question.helpText,

@@ -33,6 +33,8 @@ export function serializeAssessmentCycle(
     cancellationReason: cycle.cancellationReason,
     createdById: cycle.createdById,
     updatedById: cycle.updatedById,
+    publicShareEnabled: cycle.publicShareEnabled ?? false,
+    publicSharedAt: cycle.publicSharedAt ?? null,
     createdAt: cycle.createdAt,
     updatedAt: cycle.updatedAt,
   };
@@ -52,10 +54,9 @@ export function serializeAssessmentCycle(
         questionText: question.questionText,
         description: question.description,
         helpText: question.helpText,
-        narrativePrompt:
-          question.requiresNarrative
-            ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
-            : question.narrativePrompt,
+        narrativePrompt: question.requiresNarrative
+          ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+          : question.narrativePrompt,
         requiresNarrative: question.requiresNarrative,
         questionType: question.questionType,
         isRequired: question.isRequired,
@@ -75,4 +76,27 @@ export function serializeAssessmentCycle(
 
 export function serializeAssessmentCycles(cycles: IAssessmentCycle[]) {
   return cycles.map((cycle) => serializeAssessmentCycle(cycle, { includeStructure: false }));
+}
+
+export function serializePublicAssessmentCycle(cycle: IAssessmentCycle): Record<string, unknown> {
+  const serialized = serializeAssessmentCycle(cycle);
+  const {
+    assessmentTemplateId: _assessmentTemplateId,
+    stakeholderFeedbackTemplateId: _stakeholderFeedbackTemplateId,
+    createdById: _createdById,
+    updatedById: _updatedById,
+    publicShareEnabled: _publicShareEnabled,
+    publicSharedAt: _publicSharedAt,
+    ...publicCycle
+  } = serialized;
+  void _assessmentTemplateId;
+  void _stakeholderFeedbackTemplateId;
+  void _createdById;
+  void _updatedById;
+  void _publicShareEnabled;
+  void _publicSharedAt;
+  return {
+    ...publicCycle,
+    classificationThresholds: cycle.classificationThresholds,
+  };
 }

@@ -180,7 +180,11 @@ export const DefaultPermissions: PermissionDefinition[] = [
     description: 'Acknowledge assessment risk alerts',
     module: 'risks',
   },
-  { action: 'workspaces.read', description: 'Read role-specific work queues', module: 'workspaces' },
+  {
+    action: 'workspaces.read',
+    description: 'Read role-specific work queues',
+    module: 'workspaces',
+  },
   { action: 'analytics.read', description: 'Read role-scoped analytics', module: 'analytics' },
   {
     action: 'learningResources.read',

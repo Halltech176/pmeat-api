@@ -126,12 +126,11 @@ export const cancelAssessmentCycleSchema = z
   })
   .strict();
 
-export const createAssessmentCycleSectionSchema = z
-  .preprocess((value) => {
-    if (!value || typeof value !== 'object') return value;
-    const section = value as Record<string, unknown>;
-    return { ...section, audience: section.audience ?? 'SELF' };
-  }, cycleSectionSchema);
+export const createAssessmentCycleSectionSchema = z.preprocess((value) => {
+  if (!value || typeof value !== 'object') return value;
+  const section = value as Record<string, unknown>;
+  return { ...section, audience: section.audience ?? 'SELF' };
+}, cycleSectionSchema);
 export const updateAssessmentCycleSectionSchema = updateAssessmentTemplateSectionSchema;
 export const createAssessmentCycleQuestionSchema = createAssessmentTemplateQuestionSchema;
 export const createAssessmentCycleQuestionsSchema = createAssessmentTemplateQuestionsSchema;
@@ -200,6 +199,8 @@ export interface IAssessmentCycle {
   reviewEndDate?: Date | null;
   createdById: string;
   updatedById?: string | null;
+  publicShareEnabled?: boolean;
+  publicSharedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date | null;

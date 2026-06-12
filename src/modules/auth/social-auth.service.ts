@@ -71,7 +71,12 @@ function decodeJson<T>(value: string): T {
   return JSON.parse(decodeBase64Url(value).toString('utf8')) as T;
 }
 
-function splitJwt(idToken: string): { header: JwtHeader; payload: JwtPayload; signingInput: string; signature: Buffer } {
+function splitJwt(idToken: string): {
+  header: JwtHeader;
+  payload: JwtPayload;
+  signingInput: string;
+  signature: Buffer;
+} {
   const parts = idToken.split('.');
   if (parts.length !== 3) throw UnauthorizedError('Invalid social token');
   const [headerPart, payloadPart, signaturePart] = parts;
@@ -105,11 +110,14 @@ function publicKeyFromJwk(jwk: Jwk): KeyObject {
   return createPublicKey({ key: jwk, format: 'jwk' });
 }
 
-function verifySignature(token: {
-  header: JwtHeader;
-  signingInput: string;
-  signature: Buffer;
-}, keys: Jwk[]): void {
+function verifySignature(
+  token: {
+    header: JwtHeader;
+    signingInput: string;
+    signature: Buffer;
+  },
+  keys: Jwk[],
+): void {
   if (token.header.alg !== 'RS256') throw UnauthorizedError('Unsupported social token algorithm');
   const jwk = keys.find((key) => key.kid === token.header.kid && key.kty === 'RSA');
   if (!jwk) throw UnauthorizedError('Unable to verify social token');

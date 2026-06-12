@@ -1,6 +1,7 @@
 import { RoleName, RoleNames } from '../../common/constants/app.constants';
 import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
+import { TokenHashUtil } from '../../common/utils/app.utils';
 import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
@@ -577,6 +578,30 @@ export const AssessmentCycleService = {
     if (!underReview) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_UPDATED, actorId, id, existing, underReview);
     return underReview;
+  },
+
+  async enablePublicShare(id: string) {
+    const existing = await getExisting(id);
+    if (['DRAFT', 'CANCELLED'].includes(existing.status)) {
+      throw UnprocessableError('Only published assessment cycles can be shared publicly.');
+    }
+    const token = TokenHashUtil.generate();
+    const cycle = await AssessmentCycleRepository.enablePublicShare(id, token.hashed);
+    return {
+      cycle,
+      shareUrl: `${appConfig.baseUrl.replace(/\/+$/, '')}${appConfig.apiPrefix}/public/assessment-cycles/${token.raw}`,
+    };
+  },
+
+  async revokePublicShare(id: string) {
+    await getExisting(id);
+    return AssessmentCycleRepository.revokePublicShare(id);
+  },
+
+  async getPublicPreview(token: string) {
+    const cycle = await AssessmentCycleRepository.findPublicByTokenHash(TokenHashUtil.hash(token));
+    if (!cycle) throw NotFoundError('Shared assessment cycle not found or no longer available.');
+    return cycle;
   },
 
   async cancelAssessmentCycle(id: string, dto: CancelAssessmentCycleDto, actorId: string) {

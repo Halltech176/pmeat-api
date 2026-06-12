@@ -21,7 +21,8 @@ const competency = {
 const resources: ResourceSeed[] = [
   {
     title: 'Proverbs 15:1',
-    description: 'A short scripture on tone, restraint, and de-escalating conflict in conversation.',
+    description:
+      'A short scripture on tone, restraint, and de-escalating conflict in conversation.',
     provider: 'BibleGateway',
     url: 'https://www.biblegateway.com/passage/?search=Proverbs+15%3A1&version=NIV',
     resourceType: 'SCRIPTURE',
@@ -37,7 +38,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Nehemiah 2:11-18',
-    description: 'A passage that models planning, inspection, and mobilizing people around a rebuilding vision.',
+    description:
+      'A passage that models planning, inspection, and mobilizing people around a rebuilding vision.',
     provider: 'BibleGateway',
     url: 'https://www.biblegateway.com/passage/?search=Nehemiah+2%3A11-18&version=NIV',
     resourceType: 'SCRIPTURE',
@@ -77,7 +79,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Philippians 2:1-14',
-    description: 'A passage on humility, shared purpose, and working together with the right posture.',
+    description:
+      'A passage on humility, shared purpose, and working together with the right posture.',
     provider: 'BibleGateway',
     url: 'https://www.biblegateway.com/passage/?search=Philippians+2%3A1-14&version=NKJV',
     resourceType: 'SCRIPTURE',
@@ -85,7 +88,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: '1 Corinthians 12:12-27',
-    description: 'A passage on unity, interdependence, and honoring every contributor in a body of work.',
+    description:
+      'A passage on unity, interdependence, and honoring every contributor in a body of work.',
     provider: 'BibleGateway',
     url: 'https://www.biblegateway.com/passage/?search=1+Corinthians+12%3A12-27&version=NIV',
     resourceType: 'SCRIPTURE',
@@ -157,7 +161,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Book of Judges Guide',
-    description: 'A guide exploring bad leadership, moral drift, and the need for faithful direction.',
+    description:
+      'A guide exploring bad leadership, moral drift, and the need for faithful direction.',
     provider: 'BibleProject',
     url: 'https://bibleproject.com/guides/book-of-judges/',
     resourceType: 'GUIDE',
@@ -165,7 +170,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Book of Mark Guide',
-    description: 'A guide exploring Jesus’ way of leadership through action, service, and sacrifice.',
+    description:
+      'A guide exploring Jesus’ way of leadership through action, service, and sacrifice.',
     provider: 'BibleProject',
     url: 'https://bibleproject.com/guides/book-of-mark/',
     resourceType: 'GUIDE',
@@ -309,7 +315,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Effective Stakeholder Engagement: A Strategic Approach',
-    description: 'A course connecting stakeholder analysis, prioritization, and communication planning.',
+    description:
+      'A course connecting stakeholder analysis, prioritization, and communication planning.',
     provider: 'Coursera',
     url: 'https://www.coursera.org/learn/effective-stakeholder-engagement-a-strategic-approach',
     resourceType: 'COURSE',
@@ -317,7 +324,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Effective Communication for Leaders',
-    description: 'A course on clarity, trust, and alignment through strong workplace communication.',
+    description:
+      'A course on clarity, trust, and alignment through strong workplace communication.',
     provider: 'Coursera',
     url: 'https://www.coursera.org/learn/effective-communication-for-leaders',
     resourceType: 'COURSE',
@@ -357,7 +365,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Project Communications, Stakeholders & Leadership',
-    description: 'An edX course on leadership, communication, and stakeholder management in projects.',
+    description:
+      'An edX course on leadership, communication, and stakeholder management in projects.',
     provider: 'edX',
     url: 'https://www.edx.org/learn/business-management/skillup-edtech-llc-project-communications-stakeholders-leadership',
     resourceType: 'COURSE',
@@ -396,7 +405,8 @@ const resources: ResourceSeed[] = [
     competencyTags: [competency.growth, competency.communication, competency.stakeholder],
   },
   {
-    title: 'The Program Manager – Applying Power Skills and Digital Enablers to Create Continual Change',
+    title:
+      'The Program Manager – Applying Power Skills and Digital Enablers to Create Continual Change',
     description: 'A course on power skills, communication, and leading continual change.',
     provider: 'edX',
     url: 'https://www.edx.org/learn/leadership/the-university-of-maryland-college-park-the-program-manager-applying-power-skills-and-digital-enablers-to-create-continual-change',
@@ -413,7 +423,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Learn International Project Management with Online Courses',
-    description: 'An edX guide with emphasis on strategic communication and stakeholder relationships.',
+    description:
+      'An edX guide with emphasis on strategic communication and stakeholder relationships.',
     provider: 'edX',
     url: 'https://www.edx.org/learn/international-project-management/',
     resourceType: 'ARTICLE',
@@ -429,7 +440,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Global Reach',
-    description: 'RightNow Media page highlighting global content and leadership training use cases.',
+    description:
+      'RightNow Media page highlighting global content and leadership training use cases.',
     provider: 'RightNow Media',
     url: 'https://www.rightnowmedia.org/us/global',
     resourceType: 'VIDEO_SERIES',
@@ -453,7 +465,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Small Groups & Discipleship',
-    description: 'A RightNow Media blog collection on conversation, vulnerability, and group health.',
+    description:
+      'A RightNow Media blog collection on conversation, vulnerability, and group health.',
     provider: 'RightNow Media',
     url: 'https://www.rightnowmedia.org/blog-category/small-groups-discipleship',
     resourceType: 'ARTICLE',
@@ -461,7 +474,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Small Group Resources',
-    description: 'RightNow Media resource collection focused on connection, facilitation, and strategy.',
+    description:
+      'RightNow Media resource collection focused on connection, facilitation, and strategy.',
     provider: 'RightNow Media',
     url: 'https://www.rightnowmedia.org/blog-tag/small-group-resources',
     resourceType: 'ARTICLE',
@@ -469,7 +483,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'RightNow Media Around the World',
-    description: 'A blog collection highlighting international content and leadership impact stories.',
+    description:
+      'A blog collection highlighting international content and leadership impact stories.',
     provider: 'RightNow Media',
     url: 'https://www.rightnowmedia.org/blog-tag/rightnow-media-around-the-world',
     resourceType: 'ARTICLE',
@@ -477,7 +492,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Groups',
-    description: 'RightNow Media groups page with collaboration and communication workflows for leaders.',
+    description:
+      'RightNow Media groups page with collaboration and communication workflows for leaders.',
     provider: 'RightNow Media',
     url: 'https://www.rightnowmedia.org/us/groups',
     resourceType: 'TOOL',
@@ -509,7 +525,8 @@ const resources: ResourceSeed[] = [
   },
   {
     title: 'Blurring the Boundaries Between Humans, Technology and Biology',
-    description: 'A TEDx talk that touches adaptability, trust, empathy, and collaborative futures.',
+    description:
+      'A TEDx talk that touches adaptability, trust, empathy, and collaborative futures.',
     provider: 'TED',
     url: 'https://www.ted.com/talks/arndt_pechstein_how_to_create_a_future_we_want_blurring_the_boundaries_between_humans_technology_and_biology',
     resourceType: 'VIDEO',

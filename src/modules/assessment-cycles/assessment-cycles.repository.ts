@@ -384,6 +384,42 @@ export const AssessmentCycleRepository = {
     });
   },
 
+  enablePublicShare(id: string, tokenHash: string) {
+    return prisma.assessmentCycle.update({
+      where: { id },
+      data: {
+        publicShareTokenHash: tokenHash,
+        publicShareEnabled: true,
+        publicSharedAt: new Date(),
+      },
+      include: cycleStructureInclude,
+    }) as Promise<IAssessmentCycle>;
+  },
+
+  revokePublicShare(id: string) {
+    return prisma.assessmentCycle.update({
+      where: { id },
+      data: {
+        publicShareTokenHash: null,
+        publicShareEnabled: false,
+        publicSharedAt: null,
+      },
+      include: cycleStructureInclude,
+    }) as Promise<IAssessmentCycle>;
+  },
+
+  findPublicByTokenHash(tokenHash: string) {
+    return prisma.assessmentCycle.findFirst({
+      where: {
+        publicShareTokenHash: tokenHash,
+        publicShareEnabled: true,
+        deletedAt: null,
+        status: { notIn: ['DRAFT', 'CANCELLED'] },
+      },
+      include: cycleStructureInclude,
+    }) as Promise<IAssessmentCycle | null>;
+  },
+
   findOverlapping(cycle: {
     id?: string;
     regionId: string;
@@ -531,7 +567,14 @@ export const AssessmentCycleRepository = {
         status: 'active',
         regionId: cycle.regionId,
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
-        assessmentAttempts: { none: { assessmentCycleId: cycle.id } },
+        assessmentAttempts: {
+          none: {
+            assessmentCycleId: cycle.id,
+            audience: 'SELF',
+            targetPmId: null,
+            status: 'SUBMITTED',
+          },
+        },
       },
       select: { id: true, firstName: true, email: true },
       orderBy: { firstName: 'asc' },
@@ -561,6 +604,7 @@ export const AssessmentCycleRepository = {
       where: {
         assessmentCycleId: cycle.id,
         targetPmId: { not: null },
+        status: 'SUBMITTED',
         userId: { in: assignments.map((assignment) => assignment.assigneeId) },
       },
       select: { userId: true, targetPmId: true },

@@ -54,7 +54,10 @@ async function actor() {
   });
 }
 
-async function cycleContext(templateId: string, status: 'DRAFT' | 'SCHEDULED' | 'ACTIVE' = 'DRAFT') {
+async function cycleContext(
+  templateId: string,
+  status: 'DRAFT' | 'SCHEDULED' | 'ACTIVE' = 'DRAFT',
+) {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}`;
   const region = await prisma.region.create({
@@ -96,7 +99,9 @@ describe('AssessmentTemplateService', () => {
     );
 
     expect(created.isActive).toBe(false);
-    await expect(AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id)).rejects.toThrow(
+    await expect(
+      AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id),
+    ).rejects.toThrow(
       'Assessment template must have at least one section and one question before activation.',
     );
 
@@ -203,7 +208,9 @@ describe('AssessmentTemplateService', () => {
 
     expect(metadataUpdated.name).toBe('Locked Template Renamed');
     expect(metadataUpdated.sections[0].title).toBe('Delivery Metadata Only');
-    expect(metadataUpdated.sections[0].questions[0].description).toBe('Updated question description');
+    expect(metadataUpdated.sections[0].questions[0].description).toBe(
+      'Updated question description',
+    );
     expect(metadataUpdated.sections[0].questions[0].helpText).toBe('Updated help text');
 
     await expect(
@@ -233,12 +240,16 @@ describe('AssessmentTemplateService', () => {
       'This template is already used by one or more assessment cycles. Create a clone to make structural changes.',
     );
 
-    await expect(AssessmentTemplateService.deleteAssessmentTemplate(created.id, admin.id)).rejects.toThrow(
-      'Assessment template cannot be deleted',
-    );
+    await expect(
+      AssessmentTemplateService.deleteAssessmentTemplate(created.id, admin.id),
+    ).rejects.toThrow('Assessment template cannot be deleted');
 
     await expect(
-      AssessmentTemplateService.updateAssessmentTemplate(created.id, { description: 'Still editable' }, admin.id),
+      AssessmentTemplateService.updateAssessmentTemplate(
+        created.id,
+        { description: 'Still editable' },
+        admin.id,
+      ),
     ).resolves.toHaveProperty('description', 'Still editable');
   });
 
@@ -247,9 +258,9 @@ describe('AssessmentTemplateService', () => {
     const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
     await cycleContext(created.id, 'SCHEDULED');
 
-    await expect(AssessmentTemplateService.deactivateAssessmentTemplate(created.id, admin.id)).rejects.toThrow(
-      'Assessment template cannot be deactivated',
-    );
+    await expect(
+      AssessmentTemplateService.deactivateAssessmentTemplate(created.id, admin.id),
+    ).rejects.toThrow('Assessment template cannot be deactivated');
   });
 
   it('soft deletes unused templates', async () => {
@@ -281,7 +292,9 @@ describe('AssessmentTemplateService', () => {
     expect(clone.sections[0].questions[0].isRequired).toBe(
       original.sections[0].questions[0].isRequired,
     );
-    expect(clone.sections[0].questions[0].minScore).toBe(original.sections[0].questions[0].minScore);
+    expect(clone.sections[0].questions[0].minScore).toBe(
+      original.sections[0].questions[0].minScore,
+    );
     expect(clone.isActive).toBe(false);
 
     await expect(
@@ -330,7 +343,9 @@ describe('AssessmentTemplateService', () => {
       },
       admin.id,
     );
-    const unchangedOriginal = await AssessmentTemplateService.getAssessmentTemplateById(original.id);
+    const unchangedOriginal = await AssessmentTemplateService.getAssessmentTemplateById(
+      original.id,
+    );
 
     expect(modifiedClone.sections[0].questions).toHaveLength(3);
     expect(unchangedOriginal.sections[0].questions).toHaveLength(2);

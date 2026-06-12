@@ -52,10 +52,9 @@ function questionCreateData(question: CreateAssessmentTemplateQuestionDto) {
     questionText: question.questionText,
     description: question.description,
     helpText: question.helpText,
-    narrativePrompt:
-      question.requiresNarrative
-        ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
-        : question.narrativePrompt,
+    narrativePrompt: question.requiresNarrative
+      ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+      : question.narrativePrompt,
     requiresNarrative: question.requiresNarrative,
     questionType: question.questionType,
     isRequired: question.isRequired,

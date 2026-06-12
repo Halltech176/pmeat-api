@@ -10,7 +10,10 @@ export function createNotificationWorker(): Worker {
       'notification',
       async (job: Job<NotificationJobData>) => {
         await NotificationService.saveImmediate(job.data);
-        logger.info({ jobId: job.id, name: job.name, userId: job.data.userId }, 'Notification saved');
+        logger.info(
+          { jobId: job.id, name: job.name, userId: job.data.userId },
+          'Notification saved',
+        );
       },
       { connection: redisClient, concurrency: 5 },
     ),

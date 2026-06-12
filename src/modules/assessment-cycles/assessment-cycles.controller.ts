@@ -4,6 +4,7 @@ import { asyncWrapper } from '../../common/utils/app.utils';
 import {
   serializeAssessmentCycle,
   serializeAssessmentCycles,
+  serializePublicAssessmentCycle,
 } from './assessment-cycles.serializer';
 import { AssessmentCycleService } from './assessment-cycles.service';
 
@@ -100,6 +101,30 @@ export const AssessmentCycleController = {
       data: serializeAssessmentCycle(
         await AssessmentCycleService.startAssessmentCycleReview(req.params.id, actorId(req)),
         { includeStructure: false },
+      ),
+    }),
+  ),
+  enablePublicShare: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentCycleService.enablePublicShare(req.params.id);
+    return ApiResponse.success(res, {
+      message: 'Public assessment cycle preview link created successfully.',
+      data: {
+        shareUrl: result.shareUrl,
+        cycle: serializeAssessmentCycle(result.cycle),
+      },
+    });
+  }),
+  revokePublicShare: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Public assessment cycle preview link revoked successfully.',
+      data: serializeAssessmentCycle(await AssessmentCycleService.revokePublicShare(req.params.id)),
+    }),
+  ),
+  publicPreview: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Shared assessment cycle preview retrieved successfully.',
+      data: serializePublicAssessmentCycle(
+        await AssessmentCycleService.getPublicPreview(req.params.token),
       ),
     }),
   ),

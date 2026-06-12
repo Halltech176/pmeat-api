@@ -2,10 +2,7 @@ import { NotFoundError } from '../../common/errors/http.errors';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents, NotificationJobData } from '../../jobs/job.types';
 import { NotificationQueryDto } from './notification.dto';
-import {
-  CreateNotificationData,
-  NotificationRepository,
-} from './notification.repository';
+import { CreateNotificationData, NotificationRepository } from './notification.repository';
 
 export const NotificationService = {
   saveImmediate(data: CreateNotificationData) {

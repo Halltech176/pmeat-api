@@ -9,12 +9,20 @@ import {
 import { RECOMMENDATION_SCORE_THRESHOLD } from '../../common/constants/assessment.constants';
 import { RoleNames } from '../../common/constants/app.constants';
 import { AuditActions } from '../../common/constants/audit.actions';
-import { ForbiddenError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableError,
+} from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { aiConfig } from '../../config';
+import { aiConfig, appConfig } from '../../config';
+import { BackgroundJobService } from '../../jobs/background-job.service';
+import { JobEvents } from '../../jobs/job.types';
 import { ReportAiAnalysis, ReportAiService } from './report.ai';
 import {
+  BulkReportGenerationDto,
   CreateLearningResourceDto,
   ReportGenerationDto,
   SaveCommentaryDto,
@@ -390,6 +398,42 @@ async function assertCanAccessPm(pmId: string, scope: ReportScope): Promise<void
   throw NotFoundError('Assessment report not found.');
 }
 
+async function notifyPmReportReady(
+  result: NonNullable<Awaited<ReturnType<typeof ReportRepository.findById>>>,
+) {
+  const reportUrl = `${appConfig.frontendUrl.replace(/\/+$/, '')}/reports/${result.id}`;
+  await Promise.all([
+    BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+      userId: result.pm.id,
+      metadata: {
+        email: {
+          type: 'report_ready',
+          to: result.pm.email,
+          firstName: result.pm.firstName,
+          cycleName: result.assessmentCycle.name,
+          reportUrl,
+          classification: result.overallClassification,
+        },
+      },
+    }),
+    BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
+      metadata: {
+        userId: result.pm.id,
+        type: 'report_ready',
+        title: 'Your assessment report is ready',
+        message: `Your report for ${result.assessmentCycle.name} is ready. Review your classification, insights, and development recommendations.`,
+        entityType: 'AssessmentResult',
+        entityId: result.id,
+        actionUrl: reportUrl,
+        metadata: {
+          assessmentCycleId: result.assessmentCycleId,
+          classification: result.overallClassification,
+        },
+      },
+    }),
+  ]);
+}
+
 export const ReportService = {
   async generate(dto: ReportGenerationDto, scope?: ReportScope) {
     if (scope) {
@@ -399,6 +443,14 @@ export const ReportService = {
         throw ForbiddenError('Only administrators and supervisors can generate reports.');
       }
       await assertCanAccessPm(dto.pmId, scope);
+    }
+    const existingResult = await ReportRepository.findByCycleAndPm(dto.assessmentCycleId, dto.pmId);
+    if (existingResult && existingResult.status !== 'FAILED') {
+      throw ConflictError(
+        existingResult.status === 'COMPLETED'
+          ? 'A completed report already exists for this PM and assessment cycle.'
+          : 'Report generation is already in progress for this PM and assessment cycle.',
+      );
     }
     const bundle = await ReportRepository.sourceBundle(dto.assessmentCycleId, dto.pmId);
     if (!bundle) throw NotFoundError('Assessment cycle not found.');
@@ -412,7 +464,24 @@ export const ReportService = {
       throw UnprocessableError('Supervisor commentary must be submitted before report generation.');
     }
 
-    const pending = await ReportRepository.upsertPending(dto.assessmentCycleId, dto.pmId);
+    let pending;
+    try {
+      pending = existingResult
+        ? await ReportRepository.retryFailed(existingResult.id)
+        : await ReportRepository.createPending(dto.assessmentCycleId, dto.pmId);
+    } catch (error) {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        (error as { code?: string }).code === 'P2002'
+      ) {
+        throw ConflictError(
+          'Report generation is already in progress for this PM and assessment cycle.',
+        );
+      }
+      throw error;
+    }
     try {
       const competencies = competencyResults(bundle);
       const fallback = fallbackAnalysis(competencies, commentary.commentary);
@@ -548,6 +617,16 @@ export const ReportService = {
           },
         });
       }
+      if (result) {
+        try {
+          await notifyPmReportReady(result);
+        } catch (error) {
+          logger.error(
+            { error, reportId: result.id, pmId: result.pmId },
+            'Report generated but report-ready delivery could not be queued',
+          );
+        }
+      }
       return result;
     } catch (error) {
       await ReportRepository.markFailed(
@@ -556,6 +635,41 @@ export const ReportService = {
       );
       throw error;
     }
+  },
+
+  async generateBulk(dto: BulkReportGenerationDto, scope: ReportScope) {
+    const results: Array<{
+      pmId: string;
+      status: 'GENERATED' | 'SKIPPED' | 'FAILED';
+      reportId?: string;
+      message?: string;
+    }> = [];
+
+    for (const pmId of dto.pmIds) {
+      try {
+        const report = await ReportService.generate(
+          { assessmentCycleId: dto.assessmentCycleId, pmId },
+          scope,
+        );
+        results.push({ pmId, status: 'GENERATED', reportId: report?.id });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        results.push({
+          pmId,
+          status: message.includes('already exists') ? 'SKIPPED' : 'FAILED',
+          message,
+        });
+      }
+    }
+
+    return {
+      assessmentCycleId: dto.assessmentCycleId,
+      requestedCount: dto.pmIds.length,
+      generatedCount: results.filter((item) => item.status === 'GENERATED').length,
+      skippedCount: results.filter((item) => item.status === 'SKIPPED').length,
+      failedCount: results.filter((item) => item.status === 'FAILED').length,
+      results,
+    };
   },
 
   list(query: Record<string, unknown>, scope: ReportScope) {

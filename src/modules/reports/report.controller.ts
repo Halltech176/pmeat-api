@@ -21,6 +21,12 @@ export const ReportController = {
       ),
     }),
   ),
+  generateBulk: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment report batch processed.',
+      data: await ReportService.generateBulk(req.body, scope(req)),
+    }),
+  ),
 
   list: asyncWrapper(async (req: Request, res: Response) => {
     const result = await ReportService.list(req.query, scope(req));

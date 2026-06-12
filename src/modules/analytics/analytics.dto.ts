@@ -52,11 +52,15 @@ export const assessmentFlowAnalyticsQuerySchema = z
     regionId: uuidSchema.optional(),
     cycleId: uuidSchema.optional(),
     role: z.preprocess(normalizeEnum(roleValues), z.enum(roleValues)).optional(),
-    cycleStatus: z.preprocess(normalizeEnum(cycleStatusValues), z.enum(cycleStatusValues)).optional(),
+    cycleStatus: z
+      .preprocess(normalizeEnum(cycleStatusValues), z.enum(cycleStatusValues))
+      .optional(),
     participantStatus: z
       .preprocess(normalizeEnum(participantStatusValues), z.enum(participantStatusValues))
       .optional(),
-    reportStatus: z.preprocess(normalizeEnum(reportStatusValues), z.enum(reportStatusValues)).optional(),
+    reportStatus: z
+      .preprocess(normalizeEnum(reportStatusValues), z.enum(reportStatusValues))
+      .optional(),
     from: z.string().datetime().optional(),
     to: z.string().datetime().optional(),
   })

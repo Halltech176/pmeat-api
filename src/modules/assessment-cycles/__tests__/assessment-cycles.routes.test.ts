@@ -138,6 +138,35 @@ describe('AssessmentCycle routes', () => {
         expect(cycles.map((item) => item.id)).toContain(created.body.data.id as string);
       });
 
+    const shared = await request(app)
+      .post(`/api/v1/assessment-cycles/${created.body.data.id}/share`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const shareUrl = new URL(shared.body.data.shareUrl);
+    const publicPath = `${shareUrl.pathname}${shareUrl.search}`;
+
+    await prisma.assessmentTemplateQuestion.updateMany({
+      where: { section: { templateId: template.id } },
+      data: { questionText: 'Edited after cycle publication' },
+    });
+
+    await request(app)
+      .get(publicPath)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.id).toBe(created.body.data.id);
+        expect(res.body.data.sections[0].questions[0].questionText).toBe('Route cycle question');
+        expect(res.body.data.classificationThresholds).toBeDefined();
+        expect(res.body.data.createdById).toBeUndefined();
+      });
+
+    await request(app)
+      .delete(`/api/v1/assessment-cycles/${created.body.data.id}/share`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    await request(app).get(publicPath).expect(404);
+
     await request(app)
       .post(`/api/v1/assessment-cycles/${created.body.data.id}/review`)
       .set('Authorization', `Bearer ${token}`)

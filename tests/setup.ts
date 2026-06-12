@@ -19,6 +19,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.$disconnect();
+  const { disconnectRedis, redisClient } = await import('../src/redis/client');
+  if (redisClient.status !== 'wait' && redisClient.status !== 'end') {
+    await disconnectRedis();
+  }
 });
 
 afterEach(async () => {

@@ -1,7 +1,4 @@
-import {
-  DEFAULT_NARRATIVE_PROMPT,
-  IAssessmentTemplate,
-} from './assessment-template.dto';
+import { DEFAULT_NARRATIVE_PROMPT, IAssessmentTemplate } from './assessment-template.dto';
 
 type AssessmentTemplateSerializeOptions = {
   includeStructure?: boolean;
@@ -38,10 +35,9 @@ export function serializeAssessmentTemplate(
         questionText: question.questionText,
         description: question.description,
         helpText: question.helpText,
-        narrativePrompt:
-          question.requiresNarrative
-            ? question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT
-            : question.narrativePrompt,
+        narrativePrompt: question.requiresNarrative
+          ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+          : question.narrativePrompt,
         requiresNarrative: question.requiresNarrative,
         questionType: question.questionType,
         isRequired: question.isRequired,

@@ -2,10 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../common/middlewares/authenticate.middleware';
 import { authorize } from '../../common/middlewares/authorize.middleware';
 import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
-import {
-  notificationIdsSchema,
-  notificationQuerySchema,
-} from './notification.dto';
+import { notificationIdsSchema, notificationQuerySchema } from './notification.dto';
 import { NotificationController } from './notification.controller';
 
 export const notificationRoutes = Router();

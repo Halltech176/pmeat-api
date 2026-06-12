@@ -502,7 +502,7 @@ describe('AssessmentCycleService', () => {
     });
   });
 
-  it('sends reminders only to active targeted users who have not started an attempt', async () => {
+  it('sends reminders to active targeted users until their attempt is submitted', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
     const baRole = await seedRole(RoleNames.BA);
@@ -543,22 +543,31 @@ describe('AssessmentCycleService', () => {
 
     await expect(AssessmentCycleService.sendPendingAssessmentReminders()).resolves.toEqual({
       cycles: 1,
-      sent: 1,
+      sent: 2,
     });
 
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
       .map((event) => event.sideEffects.email);
 
-    expect(emails).toHaveLength(1);
-    expect(emails[0]).toMatchObject({
-      type: 'assessment_reminder',
-      to: pendingPm.email,
-      firstName: 'Pending',
-      cycleName: 'Q1 2026 Cycle',
-      assessmentKind: 'PM self-assessment reminder',
-      roleLabel: 'PM',
-    });
+    expect(emails).toHaveLength(2);
+    expect(emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'assessment_reminder',
+          to: pendingPm.email,
+          firstName: 'Pending',
+          cycleName: 'Q1 2026 Cycle',
+          assessmentKind: 'PM self-assessment reminder',
+          roleLabel: 'PM',
+        }),
+        expect.objectContaining({
+          type: 'assessment_reminder',
+          to: startedPm.email,
+          firstName: 'Started',
+        }),
+      ]),
+    );
   });
 
   it('cancels draft scheduled or active cycles and rejects normal updates after cancellation', async () => {

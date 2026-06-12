@@ -55,7 +55,8 @@ export interface EmailJobData {
     | 'assessment_assigned'
     | 'assessment_reminder'
     | 'assessment_started'
-    | 'feedback_submitted';
+    | 'feedback_submitted'
+    | 'report_ready';
   to: string;
   firstName: string;
   token?: string;
@@ -68,6 +69,8 @@ export interface EmailJobData {
   assessmentKind?: string;
   roleLabel?: string;
   pmName?: string;
+  reportUrl?: string;
+  classification?: string;
 }
 export interface NotificationJobData {
   userId: string;

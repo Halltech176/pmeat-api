@@ -109,6 +109,9 @@ model AssessmentCycle {
   reviewEndDate                 DateTime?      @map("review_end_date")
   createdById                   String         @map("created_by_id") @db.Uuid
   updatedById                   String?        @map("updated_by_id") @db.Uuid
+  publicShareTokenHash          String?        @unique @map("public_share_token_hash")
+  publicShareEnabled            Boolean        @default(false) @map("public_share_enabled")
+  publicSharedAt                DateTime?      @map("public_shared_at")
   createdAt                     DateTime       @default(now()) @map("created_at")
   updatedAt                     DateTime       @updatedAt @map("updated_at")
   deletedAt                     DateTime?      @map("deleted_at")

@@ -230,8 +230,7 @@ export const AssessmentAttemptAiService = {
       output: objectOutput({ schema: submissionRecommendationSchema }),
       prompt: JSON.stringify({
         task: 'recommend_assessment_submission_review',
-        instruction:
-          `Use NEEDS_FOLLOW_UP only when the submission has material review risks. Return zero to ${aiConfig.maxFollowUps} specific follow-up questions based on actual need. The limit is a maximum, not a target.`,
+        instruction: `Use NEEDS_FOLLOW_UP only when the submission has material review risks. Return zero to ${aiConfig.maxFollowUps} specific follow-up questions based on actual need. The limit is a maximum, not a target.`,
         score: input.score,
         responses: input.responses,
       }),

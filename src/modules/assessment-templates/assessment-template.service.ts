@@ -25,7 +25,8 @@ async function getExisting(id: string): Promise<IAssessmentTemplate> {
 
 async function assertUniqueName(name: string, currentId?: string): Promise<void> {
   const existing = await AssessmentTemplateRepository.findByName(name);
-  if (existing && existing.id !== currentId) throw ConflictError('Assessment template name already exists.');
+  if (existing && existing.id !== currentId)
+    throw ConflictError('Assessment template name already exists.');
 }
 
 function splitUpdate(dto: UpdateAssessmentTemplateDto) {
@@ -34,12 +35,17 @@ function splitUpdate(dto: UpdateAssessmentTemplateDto) {
 }
 
 export function isTemplateComplete(template: IAssessmentTemplate): boolean {
-  return template.sections.length > 0 && template.sections.every((section) => section.questions.length > 0);
+  return (
+    template.sections.length > 0 &&
+    template.sections.every((section) => section.questions.length > 0)
+  );
 }
 
 function assertComplete(template: IAssessmentTemplate): void {
   if (!isTemplateComplete(template)) {
-    throw UnprocessableError('Assessment template must have at least one section and one question before activation.');
+    throw UnprocessableError(
+      'Assessment template must have at least one section and one question before activation.',
+    );
   }
 }
 
@@ -51,7 +57,10 @@ function sortedIds(items: { id: string }[]): string[] {
   return items.map((item) => item.id).sort();
 }
 
-function findQuestion(template: IAssessmentTemplate, questionId: string): IAssessmentTemplateQuestion | undefined {
+function findQuestion(
+  template: IAssessmentTemplate,
+  questionId: string,
+): IAssessmentTemplateQuestion | undefined {
   for (const section of template.sections) {
     const question = section.questions.find((item) => item.id === questionId);
     if (question) return question;
@@ -90,10 +99,16 @@ function normalizeQuestionUpdate(
   const nextMaxScore = dto.maxScore ?? existing.maxScore;
 
   if (nextType === 'RATING') {
-    if (nextMinScore === null || nextMinScore === undefined || nextMaxScore === null || nextMaxScore === undefined) {
+    if (
+      nextMinScore === null ||
+      nextMinScore === undefined ||
+      nextMaxScore === null ||
+      nextMaxScore === undefined
+    ) {
       throw UnprocessableError('Rating questions must define minScore and maxScore.');
     }
-    if (nextMinScore >= nextMaxScore) throw UnprocessableError('minScore must be less than maxScore.');
+    if (nextMinScore >= nextMaxScore)
+      throw UnprocessableError('minScore must be less than maxScore.');
     return { ...dto, minScore: nextMinScore, maxScore: nextMaxScore, options: [] };
   }
 
@@ -108,7 +123,9 @@ function normalizeQuestionUpdate(
     return { ...dto, minScore: null, maxScore: null, options: nextOptions };
   }
   if (dto.options && dto.options.length > 0) {
-    throw UnprocessableError('Options are only allowed for single-choice or multiple-choice questions.');
+    throw UnprocessableError(
+      'Options are only allowed for single-choice or multiple-choice questions.',
+    );
   }
   if (dto.questionType) return { ...dto, minScore: null, maxScore: null, options: [] };
   return dto;
@@ -127,7 +144,8 @@ function assertNoLockedStructuralChanges(
   if (!dto.sections) return;
 
   const incomingSections = dto.sections;
-  if (incomingSections.some((section) => !section.id)) throw UnprocessableError(lockedTemplateMessage);
+  if (incomingSections.some((section) => !section.id))
+    throw UnprocessableError(lockedTemplateMessage);
   if (!sameIds(existing.sections, incomingSections as { id: string }[])) {
     throw UnprocessableError(lockedTemplateMessage);
   }
@@ -197,14 +215,16 @@ export const AssessmentTemplateService = {
   async createAssessmentTemplate(dto: CreateAssessmentTemplateDto, actorId: string) {
     await assertUniqueName(dto.name);
     try {
-      const hasStructure = dto.sections.length > 0 && dto.sections.every((section) => section.questions.length > 0);
+      const hasStructure =
+        dto.sections.length > 0 && dto.sections.every((section) => section.questions.length > 0);
       return await AssessmentTemplateRepository.create({
         ...dto,
         isActive: hasStructure,
         createdById: actorId,
       });
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw ConflictError('Assessment template name already exists.');
+      if (isUniqueConstraintError(error))
+        throw ConflictError('Assessment template name already exists.');
       throw error;
     }
   },
@@ -240,12 +260,15 @@ export const AssessmentTemplateService = {
       if (!updatedDetails) throw NotFoundError('Assessment template not found.');
       if (!sections) return updatedDetails;
 
-      const updatedStructure = await AssessmentTemplateRepository.replaceStructure(id, { sections });
+      const updatedStructure = await AssessmentTemplateRepository.replaceStructure(id, {
+        sections,
+      });
       if (!updatedStructure) throw NotFoundError('Assessment template not found.');
       if (updatedStructure.isActive) assertComplete(updatedStructure);
       return updatedStructure;
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw ConflictError('Assessment template name already exists.');
+      if (isUniqueConstraintError(error))
+        throw ConflictError('Assessment template name already exists.');
       throw error;
     }
   },
@@ -285,7 +308,9 @@ export const AssessmentTemplateService = {
     const existing = await getExisting(id);
     const cycleCount = await AssessmentTemplateRepository.countCycles(id);
     if (cycleCount > 0) {
-      throw UnprocessableError('Assessment template cannot be deleted because it is used by an assessment cycle.');
+      throw UnprocessableError(
+        'Assessment template cannot be deleted because it is used by an assessment cycle.',
+      );
     }
 
     const deleted = await AssessmentTemplateRepository.update(id, {
@@ -322,7 +347,8 @@ export const AssessmentTemplateService = {
       if (!updated) throw NotFoundError('Assessment template not found.');
       return updated;
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw ConflictError('Section order already exists in this template.');
+      if (isUniqueConstraintError(error))
+        throw ConflictError('Section order already exists in this template.');
       throw error;
     }
   },
@@ -342,7 +368,8 @@ export const AssessmentTemplateService = {
       if (!updated) throw NotFoundError('Assessment template section not found.');
       return updated;
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw ConflictError('Section order already exists in this template.');
+      if (isUniqueConstraintError(error))
+        throw ConflictError('Section order already exists in this template.');
       throw error;
     }
   },
@@ -354,8 +381,14 @@ export const AssessmentTemplateService = {
 
     const remainingSections = existing.sections.filter((section) => section.id !== sectionId);
     const nextActive =
-      existing.isActive && remainingSections.length > 0 && remainingSections.every((section) => section.questions.length > 0);
-    const updated = await AssessmentTemplateRepository.deleteSection(sectionId, actorId, nextActive);
+      existing.isActive &&
+      remainingSections.length > 0 &&
+      remainingSections.every((section) => section.questions.length > 0);
+    const updated = await AssessmentTemplateRepository.deleteSection(
+      sectionId,
+      actorId,
+      nextActive,
+    );
     if (!updated) throw NotFoundError('Assessment template section not found.');
     return updated;
   },
@@ -367,7 +400,8 @@ export const AssessmentTemplateService = {
     const items = Array.isArray(dto) ? dto : [dto];
     const orders = new Set<number>();
     for (const question of items) {
-      if (orders.has(question.order)) throw ConflictError('Question order must be unique within the request.');
+      if (orders.has(question.order))
+        throw ConflictError('Question order must be unique within the request.');
       orders.add(question.order);
     }
 
@@ -380,12 +414,17 @@ export const AssessmentTemplateService = {
       if (!updated) throw NotFoundError('Assessment template section not found.');
       return updated;
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw ConflictError('Question order already exists in this section.');
+      if (isUniqueConstraintError(error))
+        throw ConflictError('Question order already exists in this section.');
       throw error;
     }
   },
 
-  async updateQuestion(questionId: string, dto: UpdateAssessmentTemplateQuestionDto, actorId: string) {
+  async updateQuestion(
+    questionId: string,
+    dto: UpdateAssessmentTemplateQuestionDto,
+    actorId: string,
+  ) {
     const existing = await AssessmentTemplateRepository.findByQuestionId(questionId);
     if (!existing) throw NotFoundError('Assessment template question not found.');
     const question = findQuestion(existing, questionId);
@@ -404,7 +443,8 @@ export const AssessmentTemplateService = {
       if (!updated) throw NotFoundError('Assessment template question not found.');
       return updated;
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw ConflictError('Question order already exists in this section.');
+      if (isUniqueConstraintError(error))
+        throw ConflictError('Question order already exists in this section.');
       throw error;
     }
   },
@@ -419,8 +459,14 @@ export const AssessmentTemplateService = {
       questions: section.questions.filter((question) => question.id !== questionId),
     }));
     const nextActive =
-      existing.isActive && nextSections.length > 0 && nextSections.every((section) => section.questions.length > 0);
-    const updated = await AssessmentTemplateRepository.deleteQuestion(questionId, actorId, nextActive);
+      existing.isActive &&
+      nextSections.length > 0 &&
+      nextSections.every((section) => section.questions.length > 0);
+    const updated = await AssessmentTemplateRepository.deleteQuestion(
+      questionId,
+      actorId,
+      nextActive,
+    );
     if (!updated) throw NotFoundError('Assessment template question not found.');
     return updated;
   },

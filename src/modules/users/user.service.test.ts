@@ -256,9 +256,7 @@ describe('UserService', () => {
 
     const onboarded = await UserRepository.findByEmail('pm-with-supervisor@test.com');
     expect(onboarded?.supervisorId).toBe(supervisor.id);
-    await expect(
-      UserRepository.findPmAssignment(onboarded!.id, lci.id),
-    ).resolves.toMatchObject({
+    await expect(UserRepository.findPmAssignment(onboarded!.id, lci.id)).resolves.toMatchObject({
       pmId: onboarded!.id,
       assigneeId: lci.id,
     });

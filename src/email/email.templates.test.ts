@@ -27,6 +27,7 @@ describe('Email templates', () => {
     'assessment_reminder',
     'assessment_started',
     'feedback_submitted',
+    'report_ready',
   ])('renders %s email consistently', (type) => {
     const rendered = renderEmailTemplate({ ...base, type });
 

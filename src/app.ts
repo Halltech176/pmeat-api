@@ -13,7 +13,10 @@ import { roleRoutes } from './modules/roles/role.routes';
 import { permissionRoutes } from './modules/permissions/permission.routes';
 import { regionRoutes } from './modules/regions/region.routes';
 import { auditLogRoutes } from './modules/audit-logs/audit-log.routes';
-import { assessmentCycleRoutes } from './modules/assessment-cycles/assessment-cycles.routes';
+import {
+  assessmentCycleRoutes,
+  publicAssessmentCycleRoutes,
+} from './modules/assessment-cycles/assessment-cycles.routes';
 import { assessmentTemplateRoutes } from './modules/assessment-templates/assessment-template.routes';
 import { assessmentAttemptRoutes } from './modules/assessment-attempts/assessment-attempt.routes';
 import { notificationRoutes } from './modules/notifications/notification.routes';
@@ -87,6 +90,7 @@ export function createApp(): Application {
   app.use(prefix + '/audit-logs', auditLogRoutes);
   app.use(prefix + '/assessment-templates', assessmentTemplateRoutes);
   app.use(prefix + '/assessment-cycles', assessmentCycleRoutes);
+  app.use(prefix + '/public/assessment-cycles', publicAssessmentCycleRoutes);
   app.use(prefix + '/assessment-attempts', assessmentAttemptRoutes);
   app.use(prefix + '/notifications', notificationRoutes);
   app.use(prefix + '/reports', reportRoutes);

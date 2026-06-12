@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { RoleNames } from '../../common/constants/app.constants';
 import { requireRoles } from '../../common/guards/role.guard';
 import { authenticate } from '../../common/middlewares/authenticate.middleware';
@@ -18,6 +19,13 @@ import {
 } from './assessment-cycles.dto';
 
 export const assessmentCycleRoutes = Router();
+export const publicAssessmentCycleRoutes = Router();
+
+publicAssessmentCycleRoutes.get(
+  '/:token',
+  validateRequest({ params: z.object({ token: z.string().length(64) }) }),
+  AssessmentCycleController.publicPreview,
+);
 
 assessmentCycleRoutes.use(authenticate);
 assessmentCycleRoutes.get(
@@ -79,6 +87,20 @@ assessmentCycleRoutes.post(
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),
   AssessmentCycleController.startReview,
+);
+assessmentCycleRoutes.post(
+  '/:id/share',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.enablePublicShare,
+);
+assessmentCycleRoutes.delete(
+  '/:id/share',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.revokePublicShare,
 );
 assessmentCycleRoutes.delete(
   '/:id',

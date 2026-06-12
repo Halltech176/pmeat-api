@@ -140,7 +140,8 @@ export const userListQuerySchema = z
   .transform((query) => {
     if (!query.role) return query;
     if (query['roles.name']) {
-      const { role: _role, ...rest } = query;
+      const rest = { ...query };
+      delete rest.role;
       return rest;
     }
     const { role, ...rest } = query;

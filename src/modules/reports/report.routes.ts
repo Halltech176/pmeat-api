@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import {
   commentaryQuerySchema,
+  bulkReportGenerationSchema,
   createLearningResourceSchema,
   learningResourceQuerySchema,
   reportGenerationSchema,
@@ -37,6 +38,14 @@ reportRoutes.post(
   idempotency,
   validateRequest({ body: reportGenerationSchema }),
   ReportController.generate,
+);
+reportRoutes.post(
+  '/generate/bulk',
+  authorize('reports.generate'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  idempotency,
+  validateRequest({ body: bulkReportGenerationSchema }),
+  ReportController.generateBulk,
 );
 reportRoutes.get(
   '/commentaries',

@@ -16,6 +16,17 @@ export const reportGenerationSchema = z
   })
   .strict();
 
+export const bulkReportGenerationSchema = z
+  .object({
+    assessmentCycleId: uuidSchema,
+    pmIds: z.array(uuidSchema).min(1).max(100),
+  })
+  .strict()
+  .refine((value) => new Set(value.pmIds).size === value.pmIds.length, {
+    message: 'pmIds must not contain duplicates.',
+    path: ['pmIds'],
+  });
+
 export const reportQuerySchema = z
   .object({
     assessmentCycleId: uuidSchema.optional(),
@@ -91,6 +102,7 @@ export const learningResourceQuerySchema = z
   .strict();
 
 export type ReportGenerationDto = z.infer<typeof reportGenerationSchema>;
+export type BulkReportGenerationDto = z.infer<typeof bulkReportGenerationSchema>;
 export type SaveCommentaryDto = z.infer<typeof saveCommentarySchema>;
 export type CreateExportDto = z.infer<typeof createExportSchema>;
 export type CreateLearningResourceDto = z.infer<typeof createLearningResourceSchema>;

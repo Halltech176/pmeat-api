@@ -3,10 +3,7 @@ import { authenticate } from '../../common/middlewares/authenticate.middleware';
 import { authorize } from '../../common/middlewares/authorize.middleware';
 import { requireRoles } from '../../common/guards/role.guard';
 import { RoleNames } from '../../common/constants/app.constants';
-import {
-  idParamSchema,
-  validateRequest,
-} from '../../common/middlewares/validate.middleware';
+import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
 import { idempotency } from '../../common/middlewares/idempotency.middleware';
 import { UserController } from './user.controller';
 import {

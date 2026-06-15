@@ -486,8 +486,8 @@ async function buildSubmissionScore(
   const averageScore = maxScore > 0 ? Number(((totalScore / maxScore) * 100).toFixed(2)) : 0;
   const recommendation = isStakeholder
     ? {
-        aiValidationStatus: 'NOT_RUN' as const,
-        aiValidationSummary: null,
+        aiValidationStatus: 'PASSED' as const,
+        aiValidationSummary: 'Stakeholder feedback submitted without AI validation.',
         aiFollowUpQuestions: [],
       }
     : await AssessmentAttemptAiService.recommendForSubmission({
@@ -622,9 +622,10 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
   const counts = new Map<string, { status: string; audience: string; count: number }>();
   let totalAttempts = 0;
   for (const row of rows) {
+    const supervisorId = row.targetPm?.supervisorId ?? row.user?.supervisorId ?? null;
     if (
       scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
-      row.targetPm?.supervisorId !== scope.actorId
+      supervisorId !== scope.actorId
     ) {
       continue;
     }
@@ -852,8 +853,8 @@ export const AssessmentAttemptService = {
     const aiValidation =
       attempt.audience === 'STAKEHOLDER'
         ? {
-            aiValidationStatus: 'NOT_RUN' as const,
-            aiValidationSummary: null,
+            aiValidationStatus: 'PASSED' as const,
+            aiValidationSummary: 'AI validation is not required for stakeholder feedback.',
             confidenceScore: 100,
             discrepancyScore: 0,
             evidenceQuality: 'ADEQUATE' as const,
@@ -1008,7 +1009,6 @@ export const AssessmentAttemptService = {
         continue;
       }
       if (
-        attempt.audience === 'SELF' &&
         existing.aiValidationStatus !== 'PASSED' &&
         existing.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'
       ) {

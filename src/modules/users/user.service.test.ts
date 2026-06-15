@@ -82,7 +82,7 @@ describe('UserService', () => {
         email: 'd@test.com',
         regionId,
         roleIds: [role.id.toString()],
-        frontendUrl: 'https://portal.example.com/app/',
+        frontendUrl: 'https://portal.example.com/app/accept-invite',
       },
       { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
     );

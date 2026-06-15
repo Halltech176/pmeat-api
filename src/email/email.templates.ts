@@ -92,9 +92,11 @@ function actionUrl(
   email?: string,
 ): string | undefined {
   if (!token) return undefined;
-  const base = frontendBase(frontendUrl);
-  const q = `token=${encodeURIComponent(token)}${email ? `&email=${encodeURIComponent(email)}` : ''}`;
-  return `${base}${pathname}?${q}`;
+  const url = new URL(frontendUrl ? frontendUrl : `${frontendBase()}${pathname}`);
+  if (!frontendUrl) url.pathname = pathname;
+  url.searchParams.set('token', token);
+  if (email) url.searchParams.set('email', email);
+  return url.toString();
 }
 
 function contextFrom(data: EmailJobData): TemplateContext {

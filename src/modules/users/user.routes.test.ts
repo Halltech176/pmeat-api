@@ -257,6 +257,13 @@ describe('User routes onboarding', () => {
           code: 'VALIDATION_ERROR',
           message: 'Validation failed',
         });
+        expect(res.body.error.details).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              field: 'regionId',
+            }),
+          ]),
+        );
       });
   });
 
@@ -318,7 +325,7 @@ describe('User routes onboarding', () => {
           roleIds: [pmRole.id],
           supervisorId: supervisor.id,
           lciIds: [lci.id],
-          frontendUrl: 'https://bulk.example.com',
+          frontendUrl: 'https://bulk.example.com/accept-invite',
         },
         {
           firstName: 'Bulk',

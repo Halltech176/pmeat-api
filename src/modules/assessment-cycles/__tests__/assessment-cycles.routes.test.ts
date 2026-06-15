@@ -142,19 +142,22 @@ describe('AssessmentCycle routes', () => {
     const created = await request(app)
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
-      .send(
-        payload(template.id, {
-          name: 'Active PM Cycle',
-          startDate: new Date(Date.now() - 86_400_000).toISOString(),
-          endDate: new Date(Date.now() + 86_400_000).toISOString(),
-        }),
-      )
+      .send(payload(template.id, { name: 'Active PM Cycle' }))
       .expect(201);
 
     await request(app)
       .post(`/api/v1/assessment-cycles/${created.body.data.id}/publish`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
+
+    await prisma.assessmentCycle.update({
+      where: { id: created.body.data.id as string },
+      data: {
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+        status: 'ACTIVE',
+      },
+    });
 
     await request(app)
       .get('/api/v1/assessment-cycles/active/me')

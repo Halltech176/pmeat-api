@@ -81,9 +81,10 @@ function inviteUrl(
   email?: string,
 ): string | undefined {
   if (!frontendUrl) return undefined;
-  const base = frontendUrl.replace(/\/+$/, '');
-  const q = `token=${encodeURIComponent(token)}${email ? `&email=${encodeURIComponent(email)}` : ''}`;
-  return `${base}/accept-invite?${q}`;
+  const url = new URL(frontendUrl);
+  url.searchParams.set('token', token);
+  if (email) url.searchParams.set('email', email);
+  return url.toString();
 }
 
 async function assertOnboardBatchValid(users: OnboardUserDto[]): Promise<void> {

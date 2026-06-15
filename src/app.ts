@@ -38,6 +38,9 @@ function serviceInfo() {
 
 export function createApp(): Application {
   const app = express();
+  // Trust one upstream proxy so tunneled/local reverse-proxy traffic keeps the
+  // original client IP for rate limiting and audit logging.
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(
     cors({

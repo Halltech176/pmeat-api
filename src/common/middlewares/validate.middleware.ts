@@ -36,6 +36,25 @@ type RequestValidationSchemas = {
   params?: ZodSchema;
 };
 
+type ValidationDetail = {
+  field: string;
+  message: string;
+};
+
+function zodErrorDetails(error: z.ZodError): ValidationDetail[] {
+  return error.errors.flatMap((issue) => {
+    if (issue.code === 'invalid_union') {
+      return issue.unionErrors.flatMap((unionError) => zodErrorDetails(unionError));
+    }
+    return [
+      {
+        field: issue.path.join('.'),
+        message: issue.message,
+      },
+    ];
+  });
+}
+
 function validationError(details: unknown): AppError {
   return new AppError('Validation failed', 400, ErrorCodes.VALIDATION_ERROR, true, details);
 }
@@ -50,11 +69,7 @@ export const validate =
   (req: Request, _res: Response, next: NextFunction): void => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
-      const details = result.error.errors.map((error) => ({
-        field: error.path.join('.'),
-        message: error.message,
-      }));
-      next(validationError(details));
+      next(validationError(zodErrorDetails(result.error)));
       return;
     }
     req.body = result.data;
@@ -70,15 +85,11 @@ export const validateRequest =
     const failures = [body, query, params].filter((result) => !result.success);
 
     if (failures.length > 0) {
-      const details = failures.flatMap((result) =>
-        result.success
-          ? []
-          : result.error.errors.map((error) => ({
-              field: error.path.join('.'),
-              message: error.message,
-            })),
+      next(
+        validationError(
+          failures.flatMap((result) => (result.success ? [] : zodErrorDetails(result.error))),
+        ),
       );
-      next(validationError(details));
       return;
     }
 

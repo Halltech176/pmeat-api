@@ -71,9 +71,13 @@ describe('Email templates', () => {
   });
 
   it('supports a frontendUrl override for CTA-based templates', () => {
-    const frontendUrl = 'https://portal.example.com/app/';
+    const frontendUrl = 'https://portal.example.com/app/accept-invite';
     const invite = renderEmailTemplate({ ...base, type: 'invite', frontendUrl });
-    const reset = renderEmailTemplate({ ...base, type: 'password_reset', frontendUrl });
+    const reset = renderEmailTemplate({
+      ...base,
+      type: 'password_reset',
+      frontendUrl: 'https://portal.example.com/app/reset-password',
+    });
     const welcome = renderEmailTemplate({ ...base, type: 'welcome', frontendUrl });
 
     expect(invite.html).toContain(
@@ -82,7 +86,7 @@ describe('Email templates', () => {
       )}`,
     );
     expect(reset.html).toContain('https://portal.example.com/app/reset-password?token=raw-token');
-    expect(welcome.html).toContain('href="https://portal.example.com/app"');
+    expect(welcome.html).toContain('href="https://portal.example.com/app/accept-invite"');
   });
 
   it('renders a private report CTA in report-ready emails', () => {

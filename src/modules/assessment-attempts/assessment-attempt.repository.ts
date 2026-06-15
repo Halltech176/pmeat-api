@@ -70,20 +70,29 @@ function dateFilter(from?: unknown, to?: unknown): Prisma.DateTimeNullableFilter
 function buildWhere(params: Record<string, unknown>): AttemptWhere {
   const where: AttemptWhere = {};
   const userWhere: Prisma.UserWhereInput = {};
+  const andWhere: Prisma.AssessmentAttemptWhereInput[] = [];
   if (typeof params.assessmentCycleId === 'string') {
     where.assessmentCycleId = params.assessmentCycleId;
   }
   if (typeof params.userId === 'string') where.userId = params.userId;
   if (typeof params.targetPmId === 'string') where.targetPmId = params.targetPmId;
-  // if (typeof params.status === 'string') where.status = params.status as never;
+  if (typeof params.status === 'string') where.status = params.status as never;
   if (typeof params.audience === 'string') where.audience = params.audience as never;
-  if (typeof params.supervisorId === 'string') userWhere.supervisorId = params.supervisorId;
   if (typeof params.role === 'string') {
     userWhere.roles = { some: { role: { name: params.role as never } } };
   }
   if (Object.keys(userWhere).length > 0) where.user = { is: userWhere };
+  if (typeof params.supervisorId === 'string') {
+    andWhere.push({
+      OR: [
+        { user: { is: { supervisorId: params.supervisorId } } },
+        { targetPm: { is: { supervisorId: params.supervisorId } } },
+      ],
+    });
+  }
   const submittedAt = dateFilter(params.submittedFrom, params.submittedTo);
   if (submittedAt) where.submittedAt = submittedAt;
+  if (andWhere.length > 0) where.AND = andWhere;
   return where;
 }
 
@@ -189,7 +198,11 @@ export const AssessmentAttemptRepository = {
     attemptId: string,
     response: AssessmentResponseValueDto,
     ai: {
-      aiValidationStatus: 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP' | 'EXHAUSTED_REVIEW_REQUIRED';
+      aiValidationStatus:
+        | 'NOT_RUN'
+        | 'PASSED'
+        | 'NEEDS_FOLLOW_UP'
+        | 'EXHAUSTED_REVIEW_REQUIRED';
       aiValidationSummary: string | null;
       aiFollowUps: unknown;
     },
@@ -330,6 +343,7 @@ export const AssessmentAttemptRepository = {
         audience: true,
         userId: true,
         targetPmId: true,
+        user: { select: { supervisorId: true } },
         targetPm: { select: { supervisorId: true } },
       },
     });

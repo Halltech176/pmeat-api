@@ -617,4 +617,56 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${getAuthToken(ba.id, RoleNames.BA)}`)
       .expect(404);
   });
+
+  it('lets supervisors list both PM self-attempts and stakeholder attempts for their PMs', async () => {
+    const { supervisor, pm, ba, cycle } = await context();
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+
+    const selfAttempt = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    const feedbackRequest = await prisma.feedbackRequest.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        stakeholderId: ba.id,
+        targetPmId: pm.id,
+        status: 'IN_PROGRESS',
+        dueAt: cycle.endDate,
+      },
+    });
+
+    const stakeholderAttempt = await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: ba.id,
+        targetPmId: pm.id,
+        audience: 'STAKEHOLDER',
+        respondentRole: RoleNames.BA,
+        feedbackRequestId: feedbackRequest.id,
+        status: 'IN_PROGRESS',
+      },
+    });
+
+    await request(app)
+      .get('/api/v1/assessment-attempts')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const attempts = res.body.data as Array<{ id: string }>;
+        expect(attempts.map((attempt) => attempt.id)).toEqual(
+          expect.arrayContaining([selfAttempt.body.data.id, stakeholderAttempt.id]),
+        );
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${cycle.id}/progress`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.totalAttempts).toBe(2);
+      });
+  });
 });

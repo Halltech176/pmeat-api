@@ -9,6 +9,7 @@ interface EmailPayload {
   to: string;
   subject: string;
   html: string;
+  text: string;
   attachments?: EmailJobData['attachments'];
 }
 
@@ -35,6 +36,7 @@ function payloadFrom(data: EmailJobData, rendered: RenderedEmail): EmailPayload 
     to: data.to,
     subject: rendered.subject,
     html: rendered.html,
+    text: rendered.text,
     attachments: data.attachments,
   };
 }
@@ -52,10 +54,14 @@ async function sendWithSmtp(payload: EmailPayload): Promise<void> {
     'Sending email through SMTP provider',
   );
   await getSmtpTransporter().sendMail({
-    from: emailConfig.from,
+    from: emailConfig.fromName
+      ? { name: emailConfig.fromName, address: emailConfig.from }
+      : emailConfig.from,
+    replyTo: emailConfig.replyTo,
     to: payload.to,
     subject: payload.subject,
     html: payload.html,
+    text: payload.text,
     attachments: payload.attachments?.map((attachment) => ({
       filename: attachment.filename,
       contentType: attachment.contentType,
@@ -110,10 +116,20 @@ async function sendWithZepto(payload: EmailPayload): Promise<void> {
     'https://api.zeptomail.com/v1.1/email',
     { Authorization: `Zoho-enczapikey ${emailConfig.zepto.apiKey ?? ''}` },
     {
-      from: { address: emailConfig.from },
+      from: emailConfig.fromName
+        ? { address: emailConfig.from, name: emailConfig.fromName }
+        : { address: emailConfig.from },
+      reply_to: emailConfig.replyTo
+        ? [
+            {
+              address: emailConfig.replyTo,
+            },
+          ]
+        : undefined,
       to: [{ email_address: { address: payload.to } }],
       subject: payload.subject,
       htmlbody: payload.html,
+      textbody: payload.text,
       attachments: payload.attachments?.map((attachment) => ({
         name: attachment.filename,
         mime_type: attachment.contentType,

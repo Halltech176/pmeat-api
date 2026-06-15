@@ -30,6 +30,8 @@ const envSchema = z.object({
 
   EMAIL_PROVIDER: z.enum(['mailtrap', 'zepto', 'mock', 'gmail']).default('zepto'),
   EMAIL_FROM: z.string().email(),
+  EMAIL_FROM_NAME: z.string().min(1).optional(),
+  EMAIL_REPLY_TO: z.string().email().optional(),
   MAILTRAP_HOST: z.string().optional(),
   MAILTRAP_PORT: z.coerce.number().int().positive().optional(),
   MAILTRAP_USER: z.string().optional(),
@@ -195,6 +197,8 @@ export const jwtConfig = {
 export const emailConfig = {
   provider: env.EMAIL_PROVIDER,
   from: env.EMAIL_FROM,
+  fromName: env.EMAIL_FROM_NAME,
+  replyTo: env.EMAIL_REPLY_TO,
   smtp: {
     host:
       env.EMAIL_PROVIDER === 'gmail'

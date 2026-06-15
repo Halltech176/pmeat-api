@@ -6,6 +6,7 @@ import { EmailJobData } from '../jobs/job.types';
 export interface RenderedEmail {
   subject: string;
   html: string;
+  text: string;
 }
 
 type EmailTemplateName = EmailJobData['type'];
@@ -85,6 +86,27 @@ function frontendBase(frontendUrl?: string): string {
   return (frontendUrl ?? appConfig.frontendUrl).replace(/\/+$/, '');
 }
 
+function htmlToText(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<\/(p|div|h1|h2|h3|h4|h5|h6|li|tr|section|article|header|footer|br)>/gi, '\n')
+    .replace(/<li>/gi, '- ')
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, '$2 ($1)')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\r/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 function actionUrl(
   pathname: string,
   token?: string,
@@ -137,5 +159,6 @@ export function renderEmailTemplate(data: EmailJobData): RenderedEmail {
   return {
     subject: definition.subject,
     html,
+    text: htmlToText(html),
   };
 }

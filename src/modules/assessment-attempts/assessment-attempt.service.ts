@@ -623,10 +623,7 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
   let totalAttempts = 0;
   for (const row of rows) {
     const supervisorId = row.targetPm?.supervisorId ?? row.user?.supervisorId ?? null;
-    if (
-      scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
-      supervisorId !== scope.actorId
-    ) {
+    if (scope.actorRoles?.includes(RoleNames.SUPERVISOR) && supervisorId !== scope.actorId) {
       continue;
     }
     totalAttempts += 1;

@@ -4,6 +4,9 @@ import { Request, Response } from 'express';
 import { appConfig, loggingConfig } from '../../config';
 import type {} from '../types/express';
 
+const pinoPrettyTarget = require.resolve('pino-pretty');
+const pinoFileTarget = require.resolve('pino/file');
+
 const redact = {
   paths: [
     'req.headers.authorization',
@@ -55,7 +58,7 @@ function buildTransportTargets(): pino.TransportTargetOptions[] {
     targets.push(
       appConfig.isDevelopment
         ? {
-            target: 'pino-pretty',
+            target: pinoPrettyTarget,
             level: loggingConfig.level,
             options: {
               colorize: true,
@@ -64,7 +67,7 @@ function buildTransportTargets(): pino.TransportTargetOptions[] {
             },
           }
         : {
-            target: 'pino/file',
+            target: pinoFileTarget,
             level: loggingConfig.level,
             options: { destination: 1 },
           },
@@ -73,18 +76,11 @@ function buildTransportTargets(): pino.TransportTargetOptions[] {
 
   if (loggingConfig.transports.includes('file')) {
     targets.push({
-      target: 'pino-roll',
+      target: pinoFileTarget,
       level: loggingConfig.level,
       options: {
-        file: loggingConfig.file.path,
-        frequency: loggingConfig.file.frequency,
-        size: loggingConfig.file.size,
-        dateFormat: loggingConfig.file.dateFormat,
+        destination: loggingConfig.file.path,
         mkdir: true,
-        limit: {
-          count: loggingConfig.file.retain,
-          removeOtherLogFiles: false,
-        },
       },
     });
   }

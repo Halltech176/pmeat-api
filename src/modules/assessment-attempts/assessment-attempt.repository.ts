@@ -198,11 +198,7 @@ export const AssessmentAttemptRepository = {
     attemptId: string,
     response: AssessmentResponseValueDto,
     ai: {
-      aiValidationStatus:
-        | 'NOT_RUN'
-        | 'PASSED'
-        | 'NEEDS_FOLLOW_UP'
-        | 'EXHAUSTED_REVIEW_REQUIRED';
+      aiValidationStatus: 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP' | 'EXHAUSTED_REVIEW_REQUIRED';
       aiValidationSummary: string | null;
       aiFollowUps: unknown;
     },

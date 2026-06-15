@@ -1,51 +1,139 @@
 import { RoleName } from '@prisma/client';
 import { RoleNames } from '../../common/constants/app.constants';
 
-type Serializable = Record<string, unknown>;
+type RecordValue = Record<string, unknown>;
 
-function withoutInternalScores(value: Serializable): Serializable {
-  const result = { ...value };
-  delete result.overallScore;
-  delete result.sourceSnapshot;
-  delete result.analysisModel;
-  delete result.failureReason;
-  result.competencies = Array.isArray(value.competencies)
-    ? value.competencies.map((item) => {
-        const competency = { ...(item as Serializable) };
-        delete competency.selfScore;
-        delete competency.stakeholderScore;
-        delete competency.combinedScore;
-        return competency;
-      })
-    : value.competencies;
-  return result;
+function record(value: unknown): RecordValue {
+  return value && typeof value === 'object' ? (value as RecordValue) : {};
 }
 
-function withoutStakeholderEvidence(value: Serializable): Serializable {
-  const result = { ...value };
-  result.insights = Array.isArray(value.insights)
-    ? value.insights.map((item) => {
-        const insight = { ...(item as Serializable) };
-        delete insight.evidence;
-        return insight;
-      })
-    : value.insights;
-  result.risks = Array.isArray(value.risks)
-    ? value.risks.map((item) => {
-        const risk = { ...(item as Serializable) };
-        delete risk.evidence;
-        return risk;
-      })
-    : value.risks;
-  return result;
+function pick(source: RecordValue, fields: string[]): RecordValue {
+  return Object.fromEntries(
+    fields.filter((field) => source[field] !== undefined).map((field) => [field, source[field]]),
+  );
+}
+
+function projectMany(value: unknown, fields: string[]): RecordValue[] {
+  return Array.isArray(value) ? value.map((item) => pick(record(item), fields)) : [];
+}
+
+function projectRecommendations(value: unknown): RecordValue[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    const source = record(item);
+    return {
+      ...pick(source, [
+        'id',
+        'assessmentResultId',
+        'title',
+        'rationale',
+        'action',
+        'successMeasure',
+        'targetDate',
+        'competencyKey',
+        'priority',
+        'order',
+        'createdAt',
+      ]),
+      resources: projectMany(source.resources, [
+        'id',
+        'recommendationId',
+        'sourceResourceId',
+        'title',
+        'description',
+        'provider',
+        'url',
+        'resourceType',
+        'order',
+      ]),
+    };
+  });
+}
+
+function restrictedProjection(value: RecordValue, includeEvidence: boolean): RecordValue {
+  const projected = {
+    ...pick(value, [
+      'id',
+      'assessmentCycleId',
+      'pmId',
+      'status',
+      'overallClassification',
+      'responseCount',
+      'stakeholderCount',
+      'executiveSummary',
+      'generatedAt',
+      'createdAt',
+      'updatedAt',
+    ]),
+    assessmentCycle: pick(record(value.assessmentCycle), [
+      'id',
+      'name',
+      'frequency',
+      'startDate',
+      'endDate',
+      'reviewEndDate',
+      'status',
+    ]),
+    pm: pick(record(value.pm), [
+      'id',
+      'firstName',
+      'lastName',
+      'email',
+      'regionId',
+      'supervisorId',
+    ]),
+    competencies: projectMany(value.competencies, [
+      'id',
+      'assessmentResultId',
+      'competencyKey',
+      'competencyName',
+      'classification',
+      'alignmentGap',
+      'evidenceCount',
+      'order',
+    ]),
+    insights: projectMany(value.insights, [
+      'id',
+      'assessmentResultId',
+      'type',
+      'title',
+      'narrative',
+      'competencyKey',
+      ...(includeEvidence ? ['evidence'] : []),
+      'confidence',
+      'order',
+    ]),
+    recommendations: projectRecommendations(value.recommendations),
+    partnershipHealth: pick(record(value.partnershipHealth), [
+      'id',
+      'assessmentResultId',
+      'classification',
+      'alignmentScore',
+      'trustScore',
+      'executionScore',
+      'narrative',
+      'dimensions',
+    ]),
+    risks: projectMany(value.risks, [
+      'id',
+      'assessmentResultId',
+      'severity',
+      'title',
+      'description',
+      'competencyKey',
+      ...(includeEvidence ? ['evidence'] : []),
+      'acknowledgedAt',
+      'acknowledgedById',
+      'createdAt',
+    ]),
+  };
+  return projected;
 }
 
 export function serializeReport(value: unknown, roles: RoleName[] = []) {
   if (!value || typeof value !== 'object') return value;
-  const source = value as Serializable;
-  if (roles.includes(RoleNames.ADMIN)) return source;
-  const withoutScores = withoutInternalScores(source);
-  return roles.includes(RoleNames.PM) ? withoutStakeholderEvidence(withoutScores) : withoutScores;
+  if (roles.includes(RoleNames.ADMIN)) return value;
+  return restrictedProjection(value as RecordValue, !roles.includes(RoleNames.PM));
 }
 
 export function serializeReports(values: unknown[], roles: RoleName[] = []) {

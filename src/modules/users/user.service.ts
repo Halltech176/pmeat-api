@@ -24,6 +24,11 @@ import { UserAccessScope, UserPolicy } from './user.policy';
 import { serializeUser } from './user.serializer';
 
 const stakeholderRoles = new Set<string>([RoleNames.BA, RoleNames.LCI]);
+type UserListResult = {
+  data: ReturnType<typeof serializeUser>[];
+  meta: Awaited<ReturnType<typeof UserRepository.findAll>>['meta'];
+};
+type UserRegionGroupResult = Awaited<ReturnType<typeof UserRepository.groupByRegion>>;
 
 async function defaultRegionId(): Promise<string | undefined> {
   const region = await RegionService.getDefaultRegion();
@@ -119,6 +124,12 @@ type RoleLike = { id: string; name: RoleName };
 
 function roleNames(roles: RoleLike[]): RoleName[] {
   return roles.map((role) => role.name);
+}
+
+function invitationRoleLabel(roles: RoleLike[]): string {
+  const assessableRoles = new Set<RoleName>([RoleNames.PM, RoleNames.BA, RoleNames.LCI]);
+  const invitedRoles = roleNames(roles).filter((role) => assessableRoles.has(role));
+  return invitedRoles.length > 0 ? invitedRoles.join(' / ') : roleNames(roles).join(' / ');
 }
 
 function hasOnboardRole(roles: RoleLike[], roleName: RoleName): boolean {
@@ -272,6 +283,7 @@ async function prepareOnboarding(
 async function createOnboardedUser(prepared: PreparedOnboarding, scope: OnboardingScope) {
   const { dto, roles, regionId, supervisorId, initialLcis, pmId } = prepared;
   const token = TokenHashUtil.generate();
+  const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
   const { frontendUrl, ...userDto } = dto;
   const user = await UserRepository.create({
     ...userDto,
@@ -284,7 +296,7 @@ async function createOnboardedUser(prepared: PreparedOnboarding, scope: Onboardi
   });
   await UserRepository.update(user.id, {
     inviteToken: token.hashed,
-    inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
+    inviteTokenExpiresAt,
   });
 
   if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
@@ -302,6 +314,10 @@ async function createOnboardedUser(prepared: PreparedOnboarding, scope: Onboardi
     firstName: user.firstName,
     token: token.raw,
     inviteUrl: inviteUrl(frontendUrl, token.raw),
+    metadata: {
+      roleLabel: invitationRoleLabel(roles),
+      expiryDate: inviteTokenExpiresAt.toISOString(),
+    },
   });
 
   const onboarded = await UserRepository.findById(user.id);
@@ -367,9 +383,10 @@ export const UserService = {
     }
 
     const token = TokenHashUtil.generate();
+    const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
     const updated = await UserRepository.update(id, {
       inviteToken: token.hashed,
-      inviteTokenExpiresAt: DateUtil.addDuration(jwtConfig.inviteExpiresIn),
+      inviteTokenExpiresAt,
     });
     if (!updated) throw NotFoundError('User not found');
 
@@ -382,6 +399,15 @@ export const UserService = {
       token: token.raw,
       inviteUrl: inviteUrl(dto.frontendUrl, token.raw),
       newValue: { resent: true },
+      metadata: {
+        roleLabel: invitationRoleLabel(
+          (user.roles ?? []).map((assignment) => ({
+            id: assignment.role.id,
+            name: assignment.role.name,
+          })),
+        ),
+        expiryDate: inviteTokenExpiresAt.toISOString(),
+      },
     });
 
     return serializeUser(updated);
@@ -395,11 +421,24 @@ export const UserService = {
     return serializeUser(user);
   },
 
-  async getUsers(params: Record<string, unknown>, scope?: UserAccessScope) {
-    const result = await UserRepository.findAll(UserPolicy.scopeUserQuery(params, scope), {
+  async getUsers<T extends Record<string, unknown>>(
+    params: T,
+    scope?: UserAccessScope,
+  ): Promise<T extends { groupBy: 'region' } ? UserRegionGroupResult : UserListResult> {
+    const scopedParams = UserPolicy.scopeUserQuery(params, scope);
+    if (params.groupBy === 'region') {
+      return UserRepository.groupByRegion(scopedParams) as Promise<
+        T extends { groupBy: 'region' } ? UserRegionGroupResult : UserListResult
+      >;
+    }
+    const result = await UserRepository.findAll(scopedParams, {
       includeOnboardedBy: UserPolicy.includeOnboardedBy(scope),
     });
-    return { ...result, data: result.data.map(serializeUser) };
+    return { ...result, data: result.data.map(serializeUser) } as T extends {
+      groupBy: 'region';
+    }
+      ? UserRegionGroupResult
+      : UserListResult;
   },
 
   async updateUser(id: string, dto: UpdateUserDto) {
@@ -499,6 +538,11 @@ export const UserService = {
   async unassignSupervisorFromUser(userId: string, actorId?: string) {
     const user = await UserRepository.findById(userId);
     if (!user) throw NotFoundError('User not found');
+    if (UserPolicy.hasRole(user, RoleNames.PM)) {
+      throw ConflictError(
+        'A PM must always have a supervisor. Assign a replacement supervisor instead of removing the current supervisor.',
+      );
+    }
 
     const updated = await UserRepository.update(userId, { supervisorId: null });
     if (!updated) throw NotFoundError('User not found');

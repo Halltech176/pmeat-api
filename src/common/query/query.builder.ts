@@ -50,6 +50,10 @@ const reservedQueryKeys = new Set([
   '_sortBy',
   'order',
   '_order',
+  'sortOrder',
+  '_sortOrder',
+  'groupBy',
+  '_groupBy',
   'search',
   '_search',
   'q',
@@ -424,7 +428,9 @@ export class QueryBuilder {
         'createdAt',
     );
     const orders = splitCsv(
-      pick(queryParams, '_order', 'order') ?? options.defaultSort?.order ?? 'desc',
+      pick(queryParams, '_sortOrder', 'sortOrder', '_order', 'order') ??
+        options.defaultSort?.order ??
+        'desc',
     );
     const sort: Record<string, 1 | -1> = {};
     for (const [index, field] of sortFields.entries()) {

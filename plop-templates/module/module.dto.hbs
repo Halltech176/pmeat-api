@@ -3,9 +3,9 @@ import { labelSchema } from '../../common/validation/common.schemas';
 
 export const create{{pascalCase name}}Schema = z.object({
   name: labelSchema,
-});
+}).strict();
 
-export const update{{pascalCase name}}Schema = create{{pascalCase name}}Schema.partial();
+export const update{{pascalCase name}}Schema = create{{pascalCase name}}Schema.partial().strict();
 
 export interface I{{pascalCase name}} {
   id: string;

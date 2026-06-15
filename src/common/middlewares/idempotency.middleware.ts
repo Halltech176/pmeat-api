@@ -16,11 +16,11 @@ export const idempotency = asyncWrapper(async (req: Request, res: Response, next
   if (existing) {
     if (existing.requestHash !== requestHash)
       throw BadRequestError('Idempotency key was already used with a different request');
-    if (existing.status === 'completed' && existing.responseBody) {
-      res.status(200).json(existing.responseBody);
+    if (existing.status === IdempotencyStatus.COMPLETED && existing.responseBody !== undefined) {
+      res.status(existing.statusCode ?? 200).json(existing.responseBody);
       return;
     }
-    if (existing.status === 'processing')
+    if (existing.status === IdempotencyStatus.PROCESSING)
       throw ConflictError('Request is still being processed. Retry after a moment.');
   }
   const record = {
@@ -29,18 +29,23 @@ export const idempotency = asyncWrapper(async (req: Request, res: Response, next
     requestHash,
     status: IdempotencyStatus.PROCESSING,
   };
-  const locked = await IdempotencyStore.lock(key, userId, record);
+  const locked = await IdempotencyStore.acquire(key, userId, record);
   if (!locked) throw ConflictError('Request is still being processed. Retry after a moment.');
+  let settled = false;
   const originalJson = res.json.bind(res);
   res.json = (body: unknown) => {
-    void IdempotencyStore.complete(key, userId, { ...record, responseBody: body }).catch(
-      () => undefined,
-    );
+    settled = true;
+    void IdempotencyStore.complete(key, userId, {
+      ...record,
+      responseBody: body,
+      statusCode: res.statusCode,
+    }).catch(() => undefined);
     return originalJson(body);
   };
   res.on('finish', () => {
-    if (res.statusCode >= 400)
+    if (!settled && res.statusCode >= 400) {
       void IdempotencyStore.fail(key, userId, record).catch(() => undefined);
+    }
   });
   next();
 });

@@ -94,6 +94,7 @@ export interface IAssessmentAttempt {
   userId: string;
   targetPmId?: string | null;
   audience: 'SELF' | 'STAKEHOLDER';
+  respondentRole?: RoleName | null;
   participantId?: string | null;
   feedbackRequestId?: string | null;
   status: AttemptStatus;
@@ -137,7 +138,6 @@ export interface IAssessmentAttempt {
     status: string;
     startDate: Date;
     endDate: Date;
-    assessmentTemplateId?: string | null;
     regionId: string;
     targetRoles: RoleName[];
     sections?: Array<{

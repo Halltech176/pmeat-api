@@ -4,13 +4,28 @@ import PDFDocument from 'pdfkit';
 import { RoleNames } from '../../common/constants/app.constants';
 import { AuditActions } from '../../common/constants/audit.actions';
 import { NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
+import { appConfig } from '../../config';
+import { BackgroundJobService } from '../../jobs/background-job.service';
+import { JobEvents } from '../../jobs/job.types';
 import { AuditLogService } from '../audit-logs/audit-log.service';
+import { parseClassificationThresholds } from '../assessment-scoring/assessment-scoring';
 import { CreateExportDto } from './report.dto';
 import { ExportRepository } from './export.repository';
 import { ReportService } from './report.service';
 
 type Scope = { actorId: string; actorRoles?: RoleName[] };
 type Report = Awaited<ReturnType<typeof ReportService.getById>>;
+
+function humanize(value: string): string {
+  return value.replace(/_/g, ' ');
+}
+
+function resultClassificationLabel(report: Report, classification: string): string {
+  const threshold = parseClassificationThresholds(
+    report.assessmentCycle.classificationThresholds,
+  ).find((item) => item.classification === classification);
+  return threshold?.name ?? humanize(classification);
+}
 
 function safeName(value: string): string {
   return value
@@ -52,6 +67,68 @@ async function spreadsheet(report: Report, csv: boolean): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'PMEAT';
   workbook.created = new Date();
+  workbook.modified = new Date();
+  workbook.subject = `${report.assessmentCycle.name} assessment export`;
+  workbook.company = 'PMEAT';
+  workbook.properties.date1904 = false;
+
+  const headingFill = {
+    type: 'pattern' as const,
+    pattern: 'solid' as const,
+    fgColor: { argb: '173F35' },
+  };
+  const headingFont = {
+    name: 'Aptos',
+    size: 11,
+    bold: true,
+    color: { argb: 'FFFFFFFF' },
+  };
+  const headingAlignment = {
+    vertical: 'middle' as const,
+    horizontal: 'left' as const,
+  };
+  const bodyFont = { name: 'Aptos', size: 10, color: { argb: '17221D' } };
+  const alternateFill = {
+    type: 'pattern' as const,
+    pattern: 'solid' as const,
+    fgColor: { argb: 'F5F8F6' },
+  };
+  const border = {
+    bottom: { style: 'thin' as const, color: { argb: 'D6E0DA' } },
+  };
+
+  const styleWorksheet = (sheet: ExcelJS.Worksheet, wrapColumns: string[] = []) => {
+    sheet.properties.defaultRowHeight = 20;
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    const header = sheet.getRow(1);
+    header.height = 24;
+    header.eachCell((cell) => {
+      cell.fill = headingFill;
+      cell.font = headingFont;
+      cell.alignment = headingAlignment;
+      cell.border = border;
+    });
+
+    sheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      row.height = 20;
+      if (rowNumber % 2 === 0) {
+        row.eachCell((cell) => {
+          cell.fill = alternateFill;
+        });
+      }
+      row.eachCell((cell, columnNumber) => {
+        const key = sheet.getColumn(columnNumber).key;
+        cell.font = bodyFont;
+        cell.border = border;
+        cell.alignment = {
+          vertical: 'top',
+          wrapText: typeof key === 'string' && wrapColumns.includes(key),
+        };
+      });
+    });
+  };
+
   const summary = workbook.addWorksheet('Summary');
   summary.columns = [
     { header: 'Field', key: 'field', width: 28 },
@@ -60,7 +137,10 @@ async function spreadsheet(report: Report, csv: boolean): Promise<Buffer> {
   summary.addRows([
     { field: 'Partnership Manager', value: `${report.pm.firstName} ${report.pm.lastName}` },
     { field: 'Assessment Cycle', value: report.assessmentCycle.name },
-    { field: 'Overall Classification', value: report.overallClassification },
+    {
+      field: 'Overall Classification',
+      value: resultClassificationLabel(report, report.overallClassification),
+    },
     {
       field: 'Partnership Health',
       value: report.partnershipHealth?.classification ?? 'Not available',
@@ -68,7 +148,7 @@ async function spreadsheet(report: Report, csv: boolean): Promise<Buffer> {
     { field: 'Generated At', value: report.generatedAt?.toISOString() ?? '' },
     { field: 'Executive Summary', value: report.executiveSummary ?? '' },
   ]);
-  summary.getRow(1).font = { bold: true };
+  styleWorksheet(summary, ['value']);
 
   const competencies = workbook.addWorksheet('Competencies');
   competencies.columns = [
@@ -80,12 +160,12 @@ async function spreadsheet(report: Report, csv: boolean): Promise<Buffer> {
   competencies.addRows(
     report.competencies.map((item) => ({
       name: item.competencyName,
-      classification: item.classification,
+      classification: resultClassificationLabel(report, item.classification),
       alignmentGap: item.alignmentGap,
       evidenceCount: item.evidenceCount,
     })),
   );
-  competencies.getRow(1).font = { bold: true };
+  styleWorksheet(competencies);
 
   const actions = workbook.addWorksheet('Development Actions');
   actions.columns = [
@@ -95,7 +175,7 @@ async function spreadsheet(report: Report, csv: boolean): Promise<Buffer> {
     { header: 'Success Measure', key: 'successMeasure', width: 55 },
   ];
   actions.addRows(report.recommendations);
-  actions.getRow(1).font = { bold: true };
+  styleWorksheet(actions, ['title', 'action', 'successMeasure']);
 
   const bytes = csv ? await workbook.csv.writeBuffer() : await workbook.xlsx.writeBuffer();
   return Buffer.from(bytes);
@@ -148,16 +228,17 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       NEEDS_SUPPORT: palette.red,
       INSUFFICIENT_DATA: palette.muted,
     };
-    const label = (value: string) => value.replace(/_/g, ' ');
+    const label = humanize;
+    const resultLabel = (value: string) => resultClassificationLabel(report, value);
     const ensureSpace = (height: number) => {
       if (document.y + height > pageBottom) {
         document.addPage();
         document.y = 56;
       }
     };
-    const sectionHeading = (title: string, kicker?: string) => {
-      ensureSpace(52);
-      document.moveDown(0.65);
+    const sectionHeading = (title: string, kicker?: string, bodyAllowance = 36) => {
+      ensureSpace(58 + bodyAllowance);
+      document.moveDown(0.35);
       if (kicker) {
         document
           .font('Helvetica-Bold')
@@ -165,12 +246,12 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
           .fillColor(palette.gold)
           .text(kicker.toUpperCase(), 48, document.y, {
             width: contentWidth,
-            characterSpacing: 1.4,
+            characterSpacing: 1.1,
           });
       }
       document
         .font('Times-Bold')
-        .fontSize(20)
+        .fontSize(19)
         .fillColor(palette.navy)
         .text(title, 48, document.y, { width: contentWidth });
       document
@@ -192,7 +273,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .font('Times-Bold')
         .fontSize(16)
         .fillColor(palette.ink)
-        .text(value, x + 13, y + 32, { width: width - 26 });
+        .text(value, x + 13, y + 31, { width: width - 26, lineGap: 1 });
     };
     const horizontalBars = (
       title: string,
@@ -308,12 +389,12 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       .font('Times-Bold')
       .fontSize(17)
       .fillColor(palette.white)
-      .text(label(report.overallClassification), 389, 214, { width: 120 });
+      .text(resultLabel(report.overallClassification), 389, 214, { width: 120 });
 
     document.y = 305;
     sectionHeading('At a glance', 'Report overview');
     const cardY = document.y;
-    metricCard(48, cardY, 157, 'Overall', label(report.overallClassification));
+    metricCard(48, cardY, 157, 'Overall', resultLabel(report.overallClassification));
     metricCard(
       219,
       cardY,
@@ -329,11 +410,11 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       .fillColor(palette.ink)
       .text(report.executiveSummary ?? 'No executive summary is available.', 48, document.y, {
         width: contentWidth,
-        lineGap: 4,
+        lineGap: 3,
         align: 'justify',
       });
 
-    sectionHeading('Competency profile', 'Performance');
+    sectionHeading('Competency profile', 'Performance', 92);
     horizontalBars(
       'Classification by competency',
       report.competencies.map((item) => ({
@@ -342,9 +423,9 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
           ? (classificationScore[item.classification] ?? 0)
           : (item.combinedScore ?? classificationScore[item.classification] ?? 0),
         display: hideScores
-          ? label(item.classification)
+          ? resultLabel(item.classification)
           : item.combinedScore === null
-            ? label(item.classification)
+            ? resultLabel(item.classification)
             : `${item.combinedScore.toFixed(1)}%`,
         color: classificationColor[item.classification] ?? palette.muted,
       })),
@@ -371,6 +452,46 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       );
     }
 
+    const maximumEvidence = Math.max(1, ...report.competencies.map((item) => item.evidenceCount));
+    horizontalBars(
+      'Evidence coverage by competency',
+      report.competencies.map((item) => ({
+        label: item.competencyName,
+        value: (item.evidenceCount / maximumEvidence) * 100,
+        display: `${item.evidenceCount} item${item.evidenceCount === 1 ? '' : 's'}`,
+        color: palette.sky,
+      })),
+    );
+
+    const healthRows = [
+      {
+        label: 'Alignment',
+        value: report.partnershipHealth?.alignmentScore,
+        color: palette.blue,
+      },
+      {
+        label: 'Trust and relationships',
+        value: report.partnershipHealth?.trustScore,
+        color: palette.green,
+      },
+      {
+        label: 'Execution and impact',
+        value: report.partnershipHealth?.executionScore,
+        color: palette.gold,
+      },
+    ].filter((item): item is { label: string; value: number; color: string } =>
+      Number.isFinite(item.value),
+    );
+    if (healthRows.length) {
+      horizontalBars(
+        'Partnership health dimensions',
+        healthRows.map((item) => ({
+          ...item,
+          display: hideScores ? 'Assessed' : `${item.value.toFixed(1)}%`,
+        })),
+      );
+    }
+
     ensureSpace(190);
     const chartY = document.y;
     document.roundedRect(48, chartY, contentWidth, 174, 9).fillAndStroke('#FBFCFB', palette.line);
@@ -394,7 +515,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     donut(305, chartY + 15, 'Recommendation priorities', priorityCounts);
     document.y = chartY + 184;
 
-    sectionHeading('Competency detail', 'Evidence');
+    sectionHeading('Competency detail', 'Evidence', 84);
     const tableX = 48;
     const columns = [235, 105, 78, 81];
     const headers = ['Competency', 'Classification', 'Evidence', 'Alignment'];
@@ -424,7 +545,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .fill(index % 2 === 0 ? '#F8FAF8' : palette.white);
       const cells = [
         item.competencyName,
-        label(item.classification),
+        resultLabel(item.classification),
         String(item.evidenceCount),
         item.alignmentGap === null
           ? 'N/A'
@@ -445,7 +566,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     });
     document.y = tableY + 8;
 
-    sectionHeading('Key insights', 'Interpretation');
+    sectionHeading('Key insights', 'Interpretation', 70);
     report.insights.forEach((item, index) => {
       ensureSpace(72);
       const y = document.y;
@@ -459,13 +580,18 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .text(item.title, 62, y + 12, { width: 470 });
       document
         .font('Helvetica')
-        .fontSize(8.8)
+        .fontSize(8.9)
         .fillColor(palette.ink)
-        .text(item.narrative, 62, y + 29, { width: 470, height: 25, ellipsis: true });
+        .text(item.narrative, 62, y + 29, {
+          width: 470,
+          height: 25,
+          ellipsis: true,
+          lineGap: 1,
+        });
       document.y = y + 68;
     });
 
-    sectionHeading('Development plan', 'Next actions');
+    sectionHeading('Development plan', 'Next actions', 88);
     if (!report.recommendations.length) {
       document
         .font('Times-Italic')
@@ -503,7 +629,12 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .font('Helvetica')
         .fontSize(8.6)
         .fillColor(palette.ink)
-        .text(item.action, 66, y + 49, { width: 455, height: 27, ellipsis: true });
+        .text(item.action, 66, y + 49, {
+          width: 455,
+          height: 27,
+          ellipsis: true,
+          lineGap: 1,
+        });
       document
         .font('Helvetica-Bold')
         .fontSize(8)
@@ -516,7 +647,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       document.y = y + 112;
     });
 
-    sectionHeading('Risks and attention areas', 'Watch list');
+    sectionHeading('Risks and attention areas', 'Watch list', 62);
     if (!report.risks.length) {
       document.roundedRect(48, document.y, contentWidth, 52, 8).fillAndStroke('#EEF6F1', '#CDE0D5');
       document
@@ -539,7 +670,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
           .font('Helvetica')
           .fontSize(9)
           .fillColor(palette.ink)
-          .text(item.description, 48, document.y, { width: contentWidth, lineGap: 2 });
+          .text(item.description, 48, document.y, { width: contentWidth, lineGap: 1.5 });
         document.moveDown(0.6);
       });
     }
@@ -551,8 +682,15 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .font('Helvetica')
         .fontSize(7.5)
         .fillColor(palette.muted)
-        .text('PMEAT  |  Confidential assessment report', 48, 806, { width: 380 });
-      document.text(`Page ${page + 1} of ${range.count}`, 447, 806, { width: 100, align: 'right' });
+        .text('PMEAT  |  Confidential assessment report', 48, 785, {
+          width: 380,
+          lineBreak: false,
+        });
+      document.text(`Page ${page + 1} of ${range.count}`, 447, 785, {
+        width: 100,
+        align: 'right',
+        lineBreak: false,
+      });
     }
     document.end();
   });
@@ -588,6 +726,42 @@ async function artifact(report: Report, format: ExportFormat, hideEvidence: bool
   };
 }
 
+function reportUrl(reportId: string): string {
+  return `${appConfig.frontendUrl.replace(/\/+$/, '')}/reports/${reportId}`;
+}
+
+async function sendExportEmail(
+  report: Report,
+  output: { filename: string; contentType: string; data: Buffer },
+  scope: Scope,
+  format: ExportFormat,
+) {
+  if (format === 'JSON') return;
+
+  await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+    actorId: scope.actorId,
+    actorRole: scope.actorRoles?.[0],
+    userId: report.pm.id,
+    metadata: {
+      email: {
+        type: 'report_ready',
+        to: report.pm.email,
+        firstName: report.pm.firstName,
+        cycleName: report.assessmentCycle.name,
+        reportUrl: reportUrl(report.id),
+        classification: report.overallClassification,
+        attachments: [
+          {
+            filename: output.filename,
+            contentType: output.contentType,
+            contentBase64: output.data.toString('base64'),
+          },
+        ],
+      },
+    },
+  });
+}
+
 export const ExportService = {
   async create(dto: CreateExportDto, scope: Scope) {
     const report = await ReportService.getById(dto.assessmentResultId, scope);
@@ -607,6 +781,7 @@ export const ExportService = {
         output.contentType,
         output.data,
       );
+      await sendExportEmail(report, output, scope, dto.format);
       await AuditLogService.saveAsync({
         actorId: scope.actorId,
         actorRole: scope.actorRoles?.[0],

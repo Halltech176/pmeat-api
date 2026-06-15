@@ -14,8 +14,8 @@ import {
   UpdateAssessmentTemplateQuestionDto,
   UpdateAssessmentTemplateSectionDto,
   UpdateAssessmentTemplateDto,
-  DEFAULT_NARRATIVE_PROMPT,
 } from './assessment-template.dto';
+import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
 const templateInclude = {
   sections: {
@@ -32,6 +32,7 @@ const templateInclude = {
 type CreateTemplateData = CreateAssessmentTemplateDto & {
   createdById?: string;
   isActive?: boolean;
+  status?: 'DRAFT' | 'ACTIVE';
 };
 
 export function isUniqueConstraintError(error: unknown): boolean {
@@ -40,6 +41,8 @@ export function isUniqueConstraintError(error: unknown): boolean {
 type UpdateTemplateData = Omit<UpdateAssessmentTemplateDto, 'sections'> & {
   updatedById?: string;
   deletedAt?: Date;
+  isActive?: boolean;
+  status?: 'DRAFT' | 'ACTIVE';
 };
 type CreateQuestionsData = {
   questions: CreateAssessmentTemplateQuestionDto[];
@@ -61,6 +64,8 @@ function questionCreateData(question: CreateAssessmentTemplateQuestionDto) {
     order: question.order,
     minScore: question.minScore,
     maxScore: question.maxScore,
+    trueScore: question.trueScore,
+    falseScore: question.falseScore,
     options: {
       create: question.options.map((option) => ({
         label: option.label,
@@ -73,10 +78,12 @@ function questionCreateData(question: CreateAssessmentTemplateQuestionDto) {
 }
 
 function normalizeQuery(params: Record<string, unknown>): Record<string, unknown> {
-  return {
+  const normalized: Record<string, unknown> = {
     ...params,
     order: params.order ?? params.sortOrder,
   };
+  delete normalized.targetRole;
+  return normalized;
 }
 
 export const AssessmentTemplateRepository = {
@@ -123,7 +130,10 @@ export const AssessmentTemplateRepository = {
       allowedSelectFields: [...AssessmentTemplateSelectableFields],
       defaultSort: { field: 'createdAt', order: 'desc' },
     });
-    const where = toPrismaWhere(query.filter);
+    const where = toPrismaWhere(query.filter) as Prisma.AssessmentTemplateWhereInput;
+    if (typeof params.targetRole === 'string') {
+      where.targetRoles = { has: params.targetRole as never };
+    }
 
     const [data, total] = await Promise.all([
       prisma.assessmentTemplate.findMany({
@@ -147,8 +157,10 @@ export const AssessmentTemplateRepository = {
         data: {
           name: data.name,
           description: data.description,
+          targetRoles: data.targetRoles,
           classificationThresholds: data.classificationThresholds,
           isActive: data.isActive,
+          status: data.status,
           createdById: data.createdById,
           sections: {
             create: data.sections.map((section) => ({
@@ -234,7 +246,8 @@ export const AssessmentTemplateRepository = {
         data: {
           name: data.name,
           description: data.description,
-          isActive: data.isActive,
+          targetRoles: data.targetRoles,
+          classificationThresholds: data.classificationThresholds,
           updatedById: data.updatedById,
         },
       });
@@ -273,8 +286,10 @@ export const AssessmentTemplateRepository = {
       data: {
         name,
         description: source.description,
+        targetRoles: source.targetRoles,
         classificationThresholds: source.classificationThresholds as Prisma.InputJsonValue,
         isActive: false,
+        status: 'DRAFT',
         createdById: actorId,
         sections: {
           create: source.sections.map((section) => ({
@@ -293,6 +308,8 @@ export const AssessmentTemplateRepository = {
                 order: question.order,
                 minScore: question.minScore,
                 maxScore: question.maxScore,
+                trueScore: question.trueScore,
+                falseScore: question.falseScore,
                 options: {
                   create: question.options.map((option) => ({
                     label: option.label,
@@ -427,11 +444,16 @@ export const AssessmentTemplateRepository = {
 
   updateQuestion(
     questionId: string,
-    data: Omit<UpdateAssessmentTemplateQuestionDto, 'minScore' | 'maxScore'> & {
+    data: Omit<
+      UpdateAssessmentTemplateQuestionDto,
+      'minScore' | 'maxScore' | 'trueScore' | 'falseScore'
+    > & {
       updatedById?: string;
       isActive?: boolean;
       minScore?: number | null;
       maxScore?: number | null;
+      trueScore?: number | null;
+      falseScore?: number | null;
     },
   ): Promise<IAssessmentTemplate | null> {
     return prisma.$transaction(async (tx) => {
@@ -457,6 +479,8 @@ export const AssessmentTemplateRepository = {
           order: data.order,
           minScore: data.minScore,
           maxScore: data.maxScore,
+          trueScore: data.trueScore,
+          falseScore: data.falseScore,
           options: data.options
             ? {
                 deleteMany: {},
@@ -511,19 +535,32 @@ export const AssessmentTemplateRepository = {
     return this.update(id, { deletedAt: new Date() });
   },
 
-  countCycles(templateId: string): Promise<number> {
-    return prisma.assessmentCycle.count({
-      where: { assessmentTemplateId: templateId, deletedAt: null },
-    });
+  async countCycles(templateId: string): Promise<number> {
+    const rows = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+      SELECT COUNT(*)::bigint AS count
+      FROM "assessment_cycles"
+      WHERE "deleted_at" IS NULL
+        AND EXISTS (
+          SELECT 1
+          FROM jsonb_each_text("role_template_ids") AS role_template
+          WHERE role_template.value = ${templateId}
+        )
+    `);
+    return Number(rows[0]?.count ?? 0);
   },
 
-  countActiveOrScheduledCycles(templateId: string): Promise<number> {
-    return prisma.assessmentCycle.count({
-      where: {
-        assessmentTemplateId: templateId,
-        deletedAt: null,
-        status: { in: ['ACTIVE', 'SCHEDULED'] },
-      },
-    });
+  async countActiveOrScheduledCycles(templateId: string): Promise<number> {
+    const rows = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+      SELECT COUNT(*)::bigint AS count
+      FROM "assessment_cycles"
+      WHERE "deleted_at" IS NULL
+        AND "status" IN ('ACTIVE', 'SCHEDULED')
+        AND EXISTS (
+          SELECT 1
+          FROM jsonb_each_text("role_template_ids") AS role_template
+          WHERE role_template.value = ${templateId}
+        )
+    `);
+    return Number(rows[0]?.count ?? 0);
   },
 };

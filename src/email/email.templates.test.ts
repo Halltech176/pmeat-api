@@ -26,6 +26,13 @@ describe('Email templates', () => {
     'assessment_assigned',
     'assessment_reminder',
     'assessment_started',
+    'assessment_submitted',
+    'assessment_closed',
+    'all_feedback_received',
+    'supervisor_review_pending',
+    'results_published',
+    'supervisor_results_published',
+    'draft_cycle_overdue',
     'feedback_submitted',
     'report_ready',
   ])('renders %s email consistently', (type) => {
@@ -57,5 +64,23 @@ describe('Email templates', () => {
     expect(assigned.html).toContain('Q1 2026 Cycle');
     expect(reminder.html).toContain(base.assessmentUrl);
     expect(reminder.html).toContain('2026-01-31');
+  });
+
+  it('supports a frontendUrl override for CTA-based templates', () => {
+    const frontendUrl = 'https://portal.example.com/app/';
+    const invite = renderEmailTemplate({ ...base, type: 'invite', frontendUrl });
+    const reset = renderEmailTemplate({ ...base, type: 'password_reset', frontendUrl });
+    const welcome = renderEmailTemplate({ ...base, type: 'welcome', frontendUrl });
+
+    expect(invite.html).toContain('https://portal.example.com/app/accept-invite?token=raw-token');
+    expect(reset.html).toContain('https://portal.example.com/app/reset-password?token=raw-token');
+    expect(welcome.html).toContain('href="https://portal.example.com/app"');
+  });
+
+  it('renders a private report CTA in report-ready emails', () => {
+    const reportReady = renderEmailTemplate({ ...base, type: 'report_ready' });
+
+    expect(reportReady.html).toContain('View my report');
+    expect(reportReady.html).toContain(`${appConfig.frontendUrl}/reports`);
   });
 });

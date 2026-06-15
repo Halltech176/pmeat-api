@@ -1,4 +1,5 @@
-import { DEFAULT_NARRATIVE_PROMPT, IAssessmentTemplate } from './assessment-template.dto';
+import { IAssessmentTemplate } from './assessment-template.dto';
+import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
 type AssessmentTemplateSerializeOptions = {
   includeStructure?: boolean;
@@ -12,6 +13,8 @@ export function serializeAssessmentTemplate(
     id: template.id,
     name: template.name,
     description: template.description,
+    targetRoles: template.targetRoles,
+    status: template.status,
     isActive: template.isActive,
     createdById: template.createdById,
     updatedById: template.updatedById,
@@ -21,6 +24,7 @@ export function serializeAssessmentTemplate(
   if (!options.includeStructure) return summary;
   return {
     ...summary,
+    classificationThresholds: template.classificationThresholds,
     sections: template.sections.map((section) => ({
       id: section.id,
       templateId: section.templateId,

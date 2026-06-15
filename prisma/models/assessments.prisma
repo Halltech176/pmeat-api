@@ -1,22 +1,23 @@
 model AssessmentTemplate {
-  id                       String    @id @default(uuid()) @db.Uuid
-  name                     String    @unique
+  id                       String                   @id @default(uuid()) @db.Uuid
+  name                     String                   @unique
   description              String?
-  isActive                 Boolean   @default(true) @map("is_active")
-  createdById              String?   @map("created_by_id") @db.Uuid
-  updatedById              String?   @map("updated_by_id") @db.Uuid
-  deletedAt                DateTime? @map("deleted_at")
-  createdAt                DateTime  @default(now()) @map("created_at")
-  updatedAt                DateTime  @updatedAt @map("updated_at")
-  classificationThresholds Json      @default("[{\"classification\":\"EXCEPTIONAL\",\"minPercent\":90},{\"classification\":\"STRONG\",\"minPercent\":75},{\"classification\":\"DEVELOPING\",\"minPercent\":60},{\"classification\":\"NEEDS_SUPPORT\",\"minPercent\":0}]") @map("classification_thresholds")
+  status                   AssessmentTemplateStatus @default(DRAFT)
+  isActive                 Boolean                  @default(false) @map("is_active")
+  createdById              String?                  @map("created_by_id") @db.Uuid
+  updatedById              String?                  @map("updated_by_id") @db.Uuid
+  deletedAt                DateTime?                @map("deleted_at")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+  updatedAt                DateTime                 @updatedAt @map("updated_at")
+  classificationThresholds Json                     @default("[{\"classification\":\"EXCEPTIONAL\",\"minPercent\":90},{\"classification\":\"STRONG\",\"minPercent\":75},{\"classification\":\"DEVELOPING\",\"minPercent\":60},{\"classification\":\"NEEDS_SUPPORT\",\"minPercent\":0}]") @map("classification_thresholds")
+  targetRoles              RoleName[]               @default([]) @map("target_roles")
 
-  createdBy                   User?                       @relation("AssessmentTemplateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy                   User?                       @relation("AssessmentTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  sections                    AssessmentTemplateSection[]
-  assessmentCycles            AssessmentCycle[]           @relation("SelfAssessmentTemplate")
-  stakeholderAssessmentCycles AssessmentCycle[]           @relation("StakeholderAssessmentTemplate")
+  createdBy User?                       @relation("AssessmentTemplateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?                       @relation("AssessmentTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  sections  AssessmentTemplateSection[]
 
   @@index([isActive])
+  @@index([status])
   @@index([createdById])
   @@index([updatedById])
   @@index([deletedAt])
@@ -54,6 +55,8 @@ model AssessmentTemplateQuestion {
   order             Int
   minScore          Int?                   @map("min_score")
   maxScore          Int?                   @map("max_score")
+  trueScore         Int?                   @map("true_score")
+  falseScore        Int?                   @map("false_score")
   createdAt         DateTime               @default(now()) @map("created_at")
   updatedAt         DateTime               @updatedAt @map("updated_at")
 
@@ -86,59 +89,54 @@ model AssessmentTemplateQuestionOption {
 }
 
 model AssessmentCycle {
-  id                            String         @id @default(uuid()) @db.Uuid
-  name                          String
-  description                   String?
-  frequency                     CycleFrequency
-  creationMode                  CycleCreationMode @default(TEMPLATE_BASED) @map("creation_mode")
-  startDate                     DateTime       @map("start_date")
-  endDate                       DateTime       @map("end_date")
-  assessmentTemplateId          String?        @map("assessment_template_id") @db.Uuid
-  stakeholderFeedbackTemplateId String?        @map("stakeholder_feedback_template_id") @db.Uuid
-  classificationThresholds      Json           @default("[{\"classification\":\"EXCEPTIONAL\",\"minPercent\":90},{\"classification\":\"STRONG\",\"minPercent\":75},{\"classification\":\"DEVELOPING\",\"minPercent\":60},{\"classification\":\"NEEDS_SUPPORT\",\"minPercent\":0}]") @map("classification_thresholds")
-  targetRoles                   RoleName[]     @map("target_roles")
-  status                        CycleStatus    @default(DRAFT)
-  regionId                      String         @map("region_id") @db.Uuid
-  publishedAt                   DateTime?      @map("published_at")
-  publishedById                 String?        @map("published_by_id") @db.Uuid
-  completedAt                   DateTime?      @map("completed_at")
-  completedById                 String?        @map("completed_by_id") @db.Uuid
-  cancelledAt                   DateTime?      @map("cancelled_at")
-  cancelledById                 String?        @map("cancelled_by_id") @db.Uuid
-  cancellationReason            String?        @map("cancellation_reason")
-  reviewEndDate                 DateTime?      @map("review_end_date")
-  createdById                   String         @map("created_by_id") @db.Uuid
-  updatedById                   String?        @map("updated_by_id") @db.Uuid
-  publicShareTokenHash          String?        @unique @map("public_share_token_hash")
-  publicShareEnabled            Boolean        @default(false) @map("public_share_enabled")
-  publicSharedAt                DateTime?      @map("public_shared_at")
-  createdAt                     DateTime       @default(now()) @map("created_at")
-  updatedAt                     DateTime       @updatedAt @map("updated_at")
-  deletedAt                     DateTime?      @map("deleted_at")
+  id                       String            @id @default(uuid()) @db.Uuid
+  name                     String
+  description              String?
+  frequency                CycleFrequency
+  creationMode             CycleCreationMode @default(TEMPLATE_BASED) @map("creation_mode")
+  startDate                DateTime          @map("start_date")
+  endDate                  DateTime          @map("end_date")
+  classificationThresholds Json              @default("[{\"classification\":\"EXCEPTIONAL\",\"minPercent\":90},{\"classification\":\"STRONG\",\"minPercent\":75},{\"classification\":\"DEVELOPING\",\"minPercent\":60},{\"classification\":\"NEEDS_SUPPORT\",\"minPercent\":0}]") @map("classification_thresholds")
+  roleTemplateIds          Json              @default("{}") @map("role_template_ids")
+  targetRoles              RoleName[]        @map("target_roles")
+  status                   CycleStatus       @default(DRAFT)
+  regionId                 String            @map("region_id") @db.Uuid
+  publishedAt              DateTime?         @map("published_at")
+  publishedById            String?           @map("published_by_id") @db.Uuid
+  completedAt              DateTime?         @map("completed_at")
+  completedById            String?           @map("completed_by_id") @db.Uuid
+  cancelledAt              DateTime?         @map("cancelled_at")
+  cancelledById            String?           @map("cancelled_by_id") @db.Uuid
+  cancellationReason       String?           @map("cancellation_reason")
+  reviewEndDate            DateTime?         @map("review_end_date")
+  createdById              String            @map("created_by_id") @db.Uuid
+  updatedById              String?           @map("updated_by_id") @db.Uuid
+  publicShareTokenHash     String?           @unique @map("public_share_token_hash")
+  publicShareEnabled       Boolean           @default(false) @map("public_share_enabled")
+  publicSharedAt           DateTime?         @map("public_shared_at")
+  createdAt                DateTime          @default(now()) @map("created_at")
+  updatedAt                DateTime          @updatedAt @map("updated_at")
+  deletedAt                DateTime?         @map("deleted_at")
 
-  assessmentTemplate          AssessmentTemplate?      @relation("SelfAssessmentTemplate", fields: [assessmentTemplateId], references: [id])
-  stakeholderFeedbackTemplate AssessmentTemplate?      @relation("StakeholderAssessmentTemplate", fields: [stakeholderFeedbackTemplateId], references: [id])
-  region                      Region                   @relation(fields: [regionId], references: [id])
-  createdBy                   User                     @relation("CycleCreatedBy", fields: [createdById], references: [id])
-  updatedBy                   User?                    @relation("CycleUpdatedBy", fields: [updatedById], references: [id])
-  publishedBy                 User?                    @relation("CyclePublishedBy", fields: [publishedById], references: [id])
-  completedBy                 User?                    @relation("CycleCompletedBy", fields: [completedById], references: [id])
-  cancelledBy                 User?                    @relation("CycleCancelledBy", fields: [cancelledById], references: [id])
-  sections                    AssessmentCycleSection[]
-  attempts                    AssessmentAttempt[]
-  participants                AssessmentParticipant[]
-  feedbackRequests            FeedbackRequest[]
-  supervisorCommentaries      SupervisorCommentary[]
-  results                     AssessmentResult[]
-  exports                     ReportExport[]
+  region                 Region                   @relation(fields: [regionId], references: [id])
+  createdBy              User                     @relation("CycleCreatedBy", fields: [createdById], references: [id])
+  updatedBy              User?                    @relation("CycleUpdatedBy", fields: [updatedById], references: [id])
+  publishedBy            User?                    @relation("CyclePublishedBy", fields: [publishedById], references: [id])
+  completedBy            User?                    @relation("CycleCompletedBy", fields: [completedById], references: [id])
+  cancelledBy            User?                    @relation("CycleCancelledBy", fields: [cancelledById], references: [id])
+  sections               AssessmentCycleSection[]
+  attempts               AssessmentAttempt[]
+  participants           AssessmentParticipant[]
+  feedbackRequests       FeedbackRequest[]
+  supervisorCommentaries SupervisorCommentary[]
+  results                AssessmentResult[]
+  exports                ReportExport[]
 
   @@index([status])
   @@index([frequency])
   @@index([startDate])
   @@index([endDate])
   @@index([regionId])
-  @@index([assessmentTemplateId])
-  @@index([stakeholderFeedbackTemplateId])
   @@index([createdById])
   @@index([regionId, status, startDate, endDate])
   @@index([deletedAt])
@@ -153,6 +151,7 @@ model AssessmentCycleSection {
   description     String?
   order           Int
   audience        AssessmentAudience @default(SELF)
+  targetRole      RoleName?          @map("target_role")
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
 
@@ -160,8 +159,9 @@ model AssessmentCycleSection {
   sourceSection AssessmentTemplateSection? @relation(fields: [sourceSectionId], references: [id], onDelete: SetNull)
   questions     AssessmentCycleQuestion[]
 
-  @@unique([cycleId, audience, order])
+  @@unique([cycleId, targetRole, order])
   @@index([cycleId])
+  @@index([targetRole])
   @@index([sourceSectionId])
   @@map("assessment_cycle_sections")
 }
@@ -180,6 +180,8 @@ model AssessmentCycleQuestion {
   order             Int
   minScore          Int?                   @map("min_score")
   maxScore          Int?                   @map("max_score")
+  trueScore         Int?                   @map("true_score")
+  falseScore        Int?                   @map("false_score")
   isCustom          Boolean                @default(false) @map("is_custom")
   createdAt         DateTime               @default(now()) @map("created_at")
   updatedAt         DateTime               @updatedAt @map("updated_at")
@@ -222,6 +224,7 @@ model AssessmentAttempt {
   userId              String                  @map("user_id") @db.Uuid
   targetPmId          String?                 @map("target_pm_id") @db.Uuid
   audience            AssessmentAudience
+  respondentRole      RoleName?               @map("respondent_role")
   participantId       String?                 @unique @map("participant_id") @db.Uuid
   feedbackRequestId   String?                 @unique @map("feedback_request_id") @db.Uuid
   status              AssessmentAttemptStatus @default(IN_PROGRESS)

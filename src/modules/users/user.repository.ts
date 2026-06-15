@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { RoleNames } from '../../common/constants/app.constants';
+import { BadRequestError } from '../../common/errors/http.errors';
 import { PasswordUtil } from '../../common/utils/app.utils';
 import { toPrismaOrderBy, toPrismaWhere } from '../../common/repositories/base.repository';
 import { QueryBuilder } from '../../common/query/query.builder';
@@ -34,6 +35,42 @@ const pmAssignmentInclude = {
 type FindAllOptions = {
   includeOnboardedBy?: boolean;
 };
+
+function buildUserQuery(params: Record<string, unknown>) {
+  const query = QueryBuilder.build(params, {
+    allowedFilterFields: [...UserAllowedFilters],
+    allowedSortFields: [...UserAllowedSortFields],
+    searchableFields: [...UserSearchableFields],
+    allowedSelectFields: [...UserSelectableFields],
+    sensitiveFields: ['password', 'resetPasswordToken', 'inviteToken'],
+    defaultSort: { field: 'createdAt', order: 'desc' },
+  });
+  const where = toPrismaWhere(query.filter, {
+    fieldPathMap: UserQueryFieldPathMap,
+    listRelationFields: [...UserQueryListRelationFields],
+    enumFields: { 'roles.role.name': Object.values(RoleNames) },
+  }) as Prisma.UserWhereInput;
+  return { query, where };
+}
+
+function groupedQueryParams(params: Record<string, unknown>): Record<string, unknown> {
+  const normalized = { ...params };
+  for (const key of [
+    'groupBy',
+    '_groupBy',
+    'sort',
+    '_sort',
+    'sortBy',
+    '_sortBy',
+    'order',
+    '_order',
+    'sortOrder',
+    '_sortOrder',
+  ]) {
+    delete normalized[key];
+  }
+  return normalized;
+}
 
 type UserCreateData = CreateUserDto & {
   roles?: string[];
@@ -134,20 +171,7 @@ export const UserRepository = {
   },
 
   async findAll(params: Record<string, unknown>, options: FindAllOptions = {}) {
-    const query = QueryBuilder.build(params, {
-      allowedFilterFields: [...UserAllowedFilters],
-      allowedSortFields: [...UserAllowedSortFields],
-      searchableFields: [...UserSearchableFields],
-      allowedSelectFields: [...UserSelectableFields],
-      sensitiveFields: ['password', 'resetPasswordToken', 'inviteToken'],
-      defaultSort: { field: 'createdAt', order: 'desc' },
-    });
-
-    const where = toPrismaWhere(query.filter, {
-      fieldPathMap: UserQueryFieldPathMap,
-      listRelationFields: [...UserQueryListRelationFields],
-      enumFields: { 'roles.role.name': Object.values(RoleNames) },
-    });
+    const { query, where } = buildUserQuery(params);
     const [data, total] = await Promise.all([
       prisma.user.findMany({
         where,
@@ -162,6 +186,60 @@ export const UserRepository = {
     return {
       data: data.map(mapUser),
       meta: QueryBuilder.withTotals(query.meta, total),
+    };
+  },
+
+  async groupByRegion(params: Record<string, unknown>) {
+    const { query, where } = buildUserQuery(groupedQueryParams(params));
+    const groups = await prisma.user.groupBy({
+      by: ['regionId'],
+      where,
+      _count: { _all: true },
+    });
+    const regionIds = groups
+      .map((group) => group.regionId)
+      .filter((regionId): regionId is string => Boolean(regionId));
+    const regions = await prisma.region.findMany({
+      where: { id: { in: regionIds } },
+      select: { id: true, name: true, code: true, status: true },
+    });
+    const regionsById = new Map(regions.map((region) => [region.id, region]));
+    const sortBy = String(
+      params.sortBy ?? params._sortBy ?? params.sort ?? params._sort ?? 'count',
+    );
+    const requestedOrder = String(
+      params.sortOrder ?? params._sortOrder ?? params.order ?? params._order ?? 'desc',
+    );
+    if (!['count', 'regionName', 'regionCode'].includes(sortBy)) {
+      throw BadRequestError(`Sort field is not allowed for region grouping: ${sortBy}`);
+    }
+    if (!['asc', 'desc'].includes(requestedOrder)) {
+      throw BadRequestError(`Invalid sort order: ${requestedOrder}`);
+    }
+    const sortOrder = requestedOrder === 'asc' ? 1 : -1;
+
+    const data = groups
+      .map((group) => ({
+        region: group.regionId ? (regionsById.get(group.regionId) ?? null) : null,
+        count: group._count._all,
+      }))
+      .sort((left, right) => {
+        if (sortBy === 'count') return (left.count - right.count) * sortOrder;
+        const field = sortBy === 'regionCode' ? 'code' : 'name';
+        const leftValue = left.region?.[field] ?? 'Unassigned';
+        const rightValue = right.region?.[field] ?? 'Unassigned';
+        return leftValue.localeCompare(rightValue) * sortOrder;
+      });
+    const totalUsers = data.reduce((total, group) => total + group.count, 0);
+    const paged = data.slice(query.skip, query.skip + query.limit);
+
+    return {
+      data: paged,
+      meta: {
+        ...QueryBuilder.withTotals(query.meta, data.length),
+        totalUsers,
+        groupBy: 'region',
+      },
     };
   },
 

@@ -75,16 +75,15 @@
           <h1>You have been invited to {{appName}}</h1>
           <p>Hello {{firstName}},</p>
           <p>
-            You have been invited to access {{appName}}. Accept the invite to confirm your account,
-            set your password, and continue with the work assigned to you.
+            You have been invited to join {{appName}}{{#roleLabel}} as a
+            <strong>{{roleLabel}}</strong>{{/roleLabel}}. Accept the invitation to activate your
+            account, set your password, and access your assigned assessment work.
           </p>
           {{#inviteUrl}}
           <a class="button" href="{{inviteUrl}}">Accept invitation</a>
           {{/inviteUrl}}
-          <p class="muted">
-            This invite expires for your security. If you were not expecting it, you can ignore this
-            message.
-          </p>
+          {{#expiryDate}}<p class="muted">This invitation expires on {{expiryDate}}.</p>{{/expiryDate}}
+          <p class="muted">If you were not expecting this invitation, you can ignore it safely.</p>
         </div>
         <div class="footer">
           This message was sent by {{appName}}. If you were not expecting it, you can ignore it

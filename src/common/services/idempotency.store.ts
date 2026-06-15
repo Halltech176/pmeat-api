@@ -9,6 +9,7 @@ export interface IdempotencyRecord {
   method: string;
   requestHash: string;
   responseBody?: unknown;
+  statusCode?: number;
   status: (typeof IdempotencyStatus)[keyof typeof IdempotencyStatus];
 }
 
@@ -29,20 +30,32 @@ export const IdempotencyStore = {
     return stored ? (JSON.parse(stored) as IdempotencyRecord) : null;
   },
 
-  async lock(
+  async acquire(
     key: string,
     userId: string,
     record: Pick<IdempotencyRecord, 'endpoint' | 'method' | 'requestHash'>,
   ): Promise<boolean> {
-    const result = await redisClient.set(
+    const result = await redisClient.eval(
+      `
+        local current = redis.call('GET', KEYS[1])
+        if not current then
+          redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+          return 1
+        end
+        local decoded = cjson.decode(current)
+        if decoded.status == 'failed' then
+          redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+          return 1
+        end
+        return 0
+      `,
+      1,
       redisKey(key, userId),
       JSON.stringify({ ...record, status: IdempotencyStatus.PROCESSING }),
-      'EX',
-      IDEMPOTENCY_TTL_SECONDS,
-      'NX',
+      String(IDEMPOTENCY_TTL_SECONDS),
     );
 
-    return result === 'OK';
+    return result === 1;
   },
 
   async complete(key: string, userId: string, record: IdempotencyRecord): Promise<void> {

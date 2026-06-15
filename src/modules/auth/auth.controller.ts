@@ -41,7 +41,10 @@ export const AuthController = {
   forgotPassword: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'If this email is registered, password reset instructions will be sent.',
-      data: await AuthService.forgotPassword(req.body.email as string),
+      data: await AuthService.forgotPassword(
+        req.body.email as string,
+        req.body.frontendUrl as string | undefined,
+      ),
     }),
   ),
   resetPassword: asyncWrapper(async (req: Request, res: Response) =>

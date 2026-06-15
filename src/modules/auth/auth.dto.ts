@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { personNameSchema } from '../../common/validation/common.schemas';
+import { personNameSchema, urlSchema } from '../../common/validation/common.schemas';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 
 const passwordSchema = z
@@ -15,6 +15,7 @@ export const registerSchema = z.object({
   lastName: personNameSchema,
   email: z.string().trim().email().toLowerCase(),
   password: passwordSchema,
+  frontendUrl: urlSchema.optional(),
 });
 
 export const loginSchema = z.object({
@@ -23,18 +24,23 @@ export const loginSchema = z.object({
 });
 
 export const refreshTokenSchema = z.object({ refreshToken: z.string().min(1) });
-export const forgotPasswordSchema = z.object({ email: z.string().trim().email().toLowerCase() });
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+  frontendUrl: urlSchema.optional(),
+});
 export const resetPasswordSchema = z.object({ token: z.string().min(1), password: passwordSchema });
 export const acceptInviteSchema = z.object({
   token: z.string().min(1),
   password: passwordSchema,
   firstName: personNameSchema.optional(),
   lastName: personNameSchema.optional(),
+  frontendUrl: urlSchema.optional(),
 });
 export const socialAcceptInviteSchema = z.object({
   token: z.string().min(1),
   provider: z.enum(['GOOGLE', 'LINKEDIN']),
   idToken: z.string().min(20),
+  frontendUrl: urlSchema.optional(),
 });
 
 export const socialLoginSchema = z.object({

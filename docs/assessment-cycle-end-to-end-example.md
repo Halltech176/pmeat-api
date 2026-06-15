@@ -17,7 +17,8 @@ The JSON seed creates:
 - `BA and LCI Stakeholder Feedback` for normal BA/LCI feedback.
 - `BA and LCI Partnership Impact Review` for a deeper BA/LCI review.
 
-Each template has five sections and three questions per section. The `intendedRoles` property in JSON documents intended use; the cycle determines who participates and whether copied questions are `SELF` or `STAKEHOLDER`.
+Each template has five sections and three questions per section. The JSON `targetRoles` property
+defines which respondent roles may use the template.
 
 ## 2. Create and publish a cycle
 
@@ -58,7 +59,7 @@ For a 1-5 rating, normalization is:
 
 Therefore, a rating of 3 becomes `(3 - 1) / (5 - 1) * 100 = 50`.
 
-Single-choice scores are divided by the highest option score. Boolean answers score 100 for true and 0 for false. Multiple-choice scoring uses the average selected option score divided by the highest available option score. Text answers provide evidence but do not add a numeric score.
+Single-choice scores are divided by the highest option score. Boolean answers default to `true = 100` and `false = 0`, but boolean questions can now define `trueScore` and `falseScore` so either answer can carry the stronger weight when that better matches the assessment intent. Multiple-choice scoring uses the average selected option score divided by the highest available option score. Text answers provide evidence but do not add a numeric score.
 
 AI validation checks narrative quality and may request follow-up evidence. It does not replace or secretly change the selected numeric answer. Final competency scoring uses the submitted answers.
 

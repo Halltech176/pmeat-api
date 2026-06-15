@@ -10,6 +10,33 @@ interface DeleteResultLike {
 }
 
 export const AuthRepository = {
+  findUserByEmail(email: string) {
+    return prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  },
+
+  findUserByResetToken(tokenHash: string) {
+    return prisma.user.findFirst({
+      where: {
+        resetPasswordToken: tokenHash,
+        resetPasswordTokenExpiresAt: { gt: new Date() },
+      },
+    });
+  },
+
+  findPendingInvite(tokenHash: string) {
+    return prisma.user.findFirst({
+      where: {
+        inviteToken: tokenHash,
+        inviteTokenExpiresAt: { gt: new Date() },
+        status: 'pending',
+      },
+    });
+  },
+
+  updateUser(id: string, data: Prisma.UserUpdateInput) {
+    return prisma.user.update({ where: { id }, data });
+  },
+
   async createRefreshToken(
     userId: string,
     refreshToken: string,
@@ -42,3 +69,4 @@ export const AuthRepository = {
     return { acknowledged: true, deletedCount: result.count };
   },
 };
+import { Prisma } from '@prisma/client';

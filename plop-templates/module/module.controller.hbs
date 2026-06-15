@@ -1,35 +1,25 @@
-import { Request, Response } from 'express';
-import { ApiResponse } from '../../common/responses/api.response';
-import { asyncWrapper } from '../../common/utils/app.utils';
-import { {{pascalCase name}}Service } from './{{dashCase name}}.service';
-
-export const {{pascalCase name}}Controller = {
-  list: asyncWrapper(async (req: Request, res: Response) => {
-    const result = await {{pascalCase name}}Service.get{{pascalCase name}}s(req.query);
-    return ApiResponse.success(res, { data: result.data, meta: result.meta });
-  }),
-
-  getById: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.success(res, {
-      data: await {{pascalCase name}}Service.get{{pascalCase name}}ById(req.params.id),
-    }),
-  ),
-
-  create: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.created(res, {
-      data: await {{pascalCase name}}Service.create{{pascalCase name}}(req.body),
-    }),
-  ),
-
-  update: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.success(res, {
-      data: await {{pascalCase name}}Service.update{{pascalCase name}}(req.params.id, req.body),
-    }),
-  ),
-
-  remove: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.success(res, {
-      data: await {{pascalCase name}}Service.delete{{pascalCase name}}(req.params.id),
-    }),
-  ),
-};
+import { Request, Response } from 'express'; import { ApiResponse } from
+'../../common/responses/api.response'; import { asyncWrapper } from '../../common/utils/app.utils';
+import {
+{{pascalCase name}}Service } from './{{dashCase name}}.service'; export const
+{{pascalCase name}}Controller = { list: asyncWrapper(async (req: Request, res: Response) => { const
+result = await
+{{pascalCase name}}Service.get{{pascalCase name}}s(req.query); return ApiResponse.success(res, {
+message: '{{pascalCase name}}s retrieved successfully.', data: result.data, meta: result.meta, });
+}), getById: asyncWrapper(async (req: Request, res: Response) => ApiResponse.success(res, { message:
+'{{pascalCase name}}
+retrieved successfully.', data: await
+{{pascalCase name}}Service.get{{pascalCase name}}ById(req.params.id), }), ), create:
+asyncWrapper(async (req: Request, res: Response) => ApiResponse.created(res, { message: '{{pascalCase
+  name
+}}
+created successfully.', data: await
+{{pascalCase name}}Service.create{{pascalCase name}}(req.body), }), ), update: asyncWrapper(async
+(req: Request, res: Response) => ApiResponse.success(res, { message: '{{pascalCase name}}
+updated successfully.', data: await
+{{pascalCase name}}Service.update{{pascalCase name}}(req.params.id, req.body), }), ), remove:
+asyncWrapper(async (req: Request, res: Response) => ApiResponse.success(res, { message: '{{pascalCase
+  name
+}}
+deleted successfully.', data: await
+{{pascalCase name}}Service.delete{{pascalCase name}}(req.params.id), }), ), };

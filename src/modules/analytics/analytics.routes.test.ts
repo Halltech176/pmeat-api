@@ -88,7 +88,7 @@ describe('Analytics routes', () => {
       regionId: region.id,
     });
     const template = await prisma.assessmentTemplate.create({
-      data: { name: 'Analytics Flow Template', isActive: true },
+      data: { name: 'Analytics Flow Template', isActive: true, status: 'ACTIVE' },
     });
     const cycle = await prisma.assessmentCycle.create({
       data: {
@@ -97,7 +97,7 @@ describe('Analytics routes', () => {
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
-        assessmentTemplateId: template.id,
+        roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'ACTIVE',
         regionId: region.id,
@@ -162,7 +162,7 @@ describe('Analytics routes', () => {
       regionId: region.id,
     });
     const template = await prisma.assessmentTemplate.create({
-      data: { name: 'Analytics Insight Template', isActive: true },
+      data: { name: 'Analytics Insight Template', isActive: true, status: 'ACTIVE' },
     });
     const cycle = await prisma.assessmentCycle.create({
       data: {
@@ -171,7 +171,7 @@ describe('Analytics routes', () => {
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
-        assessmentTemplateId: template.id,
+        roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'COMPLETED',
         regionId: region.id,
@@ -255,7 +255,7 @@ describe('Analytics routes', () => {
       data: { regionId: region.id },
     });
     const template = await prisma.assessmentTemplate.create({
-      data: { name: 'Self Result Template', isActive: true },
+      data: { name: 'Self Result Template', isActive: true, status: 'ACTIVE' },
     });
     const cycle = await prisma.assessmentCycle.create({
       data: {
@@ -264,7 +264,7 @@ describe('Analytics routes', () => {
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
-        assessmentTemplateId: template.id,
+        roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'ACTIVE',
         regionId: region.id,

@@ -1,6 +1,6 @@
 import { IAssessmentAttempt } from './assessment-attempt.dto';
 import { serializeUser } from '../users/user.serializer';
-import { DEFAULT_NARRATIVE_PROMPT } from '../assessment-templates/assessment-template.dto';
+import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
 type AttemptSerializeOptions = {
   includeCycleStructure?: boolean;
@@ -41,6 +41,7 @@ function serializeAssessmentCycle(
   cycle: unknown,
   options: AttemptSerializeOptions,
   audience?: 'SELF' | 'STAKEHOLDER',
+  respondentRole?: string | null,
   responses?: Map<string, Record<string, unknown>>,
 ) {
   if (!cycle || typeof cycle !== 'object') return cycle;
@@ -60,7 +61,12 @@ function serializeAssessmentCycle(
       ? source.sections
           .filter((section) => {
             const sectionObject = section as Record<string, unknown>;
-            return !audience || (sectionObject.audience ?? 'SELF') === audience;
+            const audienceMatches = !audience || (sectionObject.audience ?? 'SELF') === audience;
+            const roleMatches =
+              !sectionObject.targetRole ||
+              !respondentRole ||
+              sectionObject.targetRole === respondentRole;
+            return audienceMatches && roleMatches;
           })
           .map((section) => {
             const sectionObject = section as Record<string, unknown>;
@@ -70,6 +76,7 @@ function serializeAssessmentCycle(
               description: sectionObject.description,
               order: sectionObject.order,
               audience: sectionObject.audience,
+              targetRole: sectionObject.targetRole,
               questions: Array.isArray(sectionObject.questions)
                 ? sectionObject.questions.map((question) => {
                     const serializedQuestion = serializeQuestion(
@@ -139,12 +146,22 @@ function pendingFollowUp(attempt: IAssessmentAttempt) {
 function orderedCycleQuestions(attempt: IAssessmentAttempt): Record<string, unknown>[] {
   const cycle = attempt.assessmentCycle as unknown as Record<string, unknown> | undefined;
   if (!cycle || !Array.isArray(cycle.sections)) return [];
-  return cycle.sections.flatMap((section): Record<string, unknown>[] => {
-    const safeSection = section as Record<string, unknown>;
-    return Array.isArray(safeSection.questions)
-      ? safeSection.questions.map((question) => question as Record<string, unknown>)
-      : [];
-  });
+  return cycle.sections
+    .filter((section) => {
+      const safeSection = section as Record<string, unknown>;
+      return (
+        (safeSection.audience ?? 'SELF') === attempt.audience &&
+        (!safeSection.targetRole ||
+          !attempt.respondentRole ||
+          safeSection.targetRole === attempt.respondentRole)
+      );
+    })
+    .flatMap((section): Record<string, unknown>[] => {
+      const safeSection = section as Record<string, unknown>;
+      return Array.isArray(safeSection.questions)
+        ? safeSection.questions.map((question) => question as Record<string, unknown>)
+        : [];
+    });
 }
 
 function nextCycleQuestion(attempt: IAssessmentAttempt) {
@@ -209,6 +226,7 @@ function serializeCompactAssessmentAttempt(attempt: IAssessmentAttempt) {
     assessmentCycleId: attempt.assessmentCycleId,
     targetPmId: attempt.targetPmId,
     audience: attempt.audience,
+    respondentRole: attempt.respondentRole,
     status: attempt.status,
     submittedAt: attempt.submittedAt,
     updatedAt: attempt.updatedAt,
@@ -238,6 +256,7 @@ export function serializeAssessmentAttempt(
         attempt.assessmentCycle,
         options,
         attempt.audience,
+        attempt.respondentRole,
         responseMapByQuestion(attempt),
       ) as never,
     };
@@ -247,6 +266,7 @@ export function serializeAssessmentAttempt(
     assessmentCycleId: attempt.assessmentCycleId,
     targetPmId: attempt.targetPmId,
     audience: attempt.audience,
+    respondentRole: attempt.respondentRole,
     status: attempt.status,
     startedAt: attempt.startedAt,
     submittedAt: attempt.submittedAt,
@@ -257,6 +277,7 @@ export function serializeAssessmentAttempt(
       attempt.assessmentCycle,
       options,
       attempt.audience,
+      attempt.respondentRole,
       responseMapByQuestion(attempt),
     ) as never,
   };

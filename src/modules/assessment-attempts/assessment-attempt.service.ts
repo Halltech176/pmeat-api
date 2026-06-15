@@ -52,7 +52,11 @@ type CycleWithStructure = {
   endDate: Date;
   regionId: string;
   targetRoles: RoleName[];
-  sections?: Array<{ audience?: 'SELF' | 'STAKEHOLDER'; questions: Question[] }>;
+  sections?: Array<{
+    audience?: 'SELF' | 'STAKEHOLDER';
+    targetRole?: RoleName | null;
+    questions: Question[];
+  }>;
 };
 
 function nowInWindow(cycle: Pick<CycleWithStructure, 'startDate' | 'endDate'>): boolean {
@@ -69,6 +73,7 @@ function assertEligible(
   cycle: CycleWithStructure,
   scope: ActorScope,
   audience: 'SELF' | 'STAKEHOLDER',
+  respondentRole: RoleName,
 ): void {
   assertCycleCanAcceptResponses(cycle);
   if (!scope.regionId || scope.regionId !== cycle.regionId) {
@@ -77,7 +82,11 @@ function assertEligible(
   if (!scope.actorRoles?.some((role) => cycle.targetRoles.includes(role))) {
     throw ForbiddenError('You are not eligible to take this assessment.');
   }
-  const sections = cycle.sections?.filter((section) => (section.audience ?? 'SELF') === audience);
+  const sections = cycle.sections?.filter(
+    (section) =>
+      (section.audience ?? 'SELF') === audience &&
+      (!section.targetRole || section.targetRole === respondentRole),
+  );
   if (!sections?.length || sections.some((section) => section.questions.length === 0)) {
     throw NotFoundError('Assessment cycle questionnaire not found.');
   }
@@ -86,10 +95,15 @@ function assertEligible(
 function questionsForAudience(
   cycle: CycleWithStructure,
   audience: 'SELF' | 'STAKEHOLDER',
+  respondentRole?: RoleName | null,
 ): Question[] {
   return (
     cycle.sections
-      ?.filter((section) => (section.audience ?? 'SELF') === audience)
+      ?.filter(
+        (section) =>
+          (section.audience ?? 'SELF') === audience &&
+          (!section.targetRole || !respondentRole || section.targetRole === respondentRole),
+      )
       .flatMap((section) => section.questions) ?? []
   );
 }
@@ -97,13 +111,18 @@ function questionsForAudience(
 function questionsById(
   cycle: CycleWithStructure,
   audience: 'SELF' | 'STAKEHOLDER',
+  respondentRole?: RoleName | null,
 ): Map<string, Question> {
-  const questions = questionsForAudience(cycle, audience);
+  const questions = questionsForAudience(cycle, audience, respondentRole);
   return new Map(questions.map((question) => [question.id, question]));
 }
 
-function orderedQuestions(cycle: CycleWithStructure, audience: 'SELF' | 'STAKEHOLDER'): Question[] {
-  return questionsForAudience(cycle, audience);
+function orderedQuestions(
+  cycle: CycleWithStructure,
+  audience: 'SELF' | 'STAKEHOLDER',
+  respondentRole?: RoleName | null,
+): Question[] {
+  return questionsForAudience(cycle, audience, respondentRole);
 }
 
 function providedValues(response: AssessmentResponseValueDto): string[] {
@@ -317,6 +336,19 @@ function resolveAudience(
   throw ForbiddenError('You are not eligible to take this assessment.');
 }
 
+function resolveRespondentRole(
+  cycle: CycleWithStructure,
+  scope: ActorScope,
+  audience: 'SELF' | 'STAKEHOLDER',
+): RoleName {
+  if (audience === 'SELF') return RoleNames.PM;
+  const role = scope.actorRoles?.find(
+    (candidate) => stakeholderRoles.has(candidate) && cycle.targetRoles.includes(candidate),
+  );
+  if (!role) throw ForbiddenError('You are not eligible to take this assessment.');
+  return role;
+}
+
 async function assertTargetPmEligible(
   dto: StartAssessmentAttemptDto,
   scope: ActorScope,
@@ -397,7 +429,7 @@ function pendingAiFollowUp(response?: Pick<IAssessmentAttemptResponse, 'aiFollow
 
 function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithStructure): Question | null {
   const responseMap = existingResponsesByQuestion(attempt);
-  for (const question of orderedQuestions(cycle, attempt.audience)) {
+  for (const question of orderedQuestions(cycle, attempt.audience, attempt.respondentRole)) {
     const response = responseMap.get(question.id);
     if (!response) return question;
     if (
@@ -706,7 +738,8 @@ export const AssessmentAttemptService = {
     const cycle = await AssessmentAttemptRepository.findCycleById(dto.assessmentCycleId);
     if (!cycle) throw NotFoundError('Assessment cycle not found.');
     const audience = resolveAudience(cycle as CycleWithStructure, dto, scope);
-    assertEligible(cycle as CycleWithStructure, scope, audience);
+    const respondentRole = resolveRespondentRole(cycle as CycleWithStructure, scope, audience);
+    assertEligible(cycle as CycleWithStructure, scope, audience, respondentRole);
     await assertTargetPmEligible(dto, scope, audience);
     const ownership =
       audience === 'STAKEHOLDER'
@@ -721,16 +754,19 @@ export const AssessmentAttemptService = {
     }
     const attemptOwnership: {
       audience: 'SELF' | 'STAKEHOLDER';
+      respondentRole: RoleName;
       participantId?: string;
       feedbackRequestId?: string;
     } =
       audience === 'STAKEHOLDER'
         ? {
             audience,
+            respondentRole,
             feedbackRequestId: ownership.id,
           }
         : {
             audience,
+            respondentRole,
             participantId: ownership.id,
           };
 
@@ -745,12 +781,11 @@ export const AssessmentAttemptService = {
     if (existing) return existing;
 
     try {
-      const created = await AssessmentAttemptRepository.createAttempt(
+      const created = await AssessmentAttemptRepository.createAttemptAndMarkStarted(
         dto,
         scope.actorId,
         attemptOwnership,
       );
-      await AssessmentAttemptRepository.markOwnershipStarted(attemptOwnership);
       const supervisorEmail = await supervisorEmailForAttempt(created, 'assessment_started');
       await emitAttemptEvent(
         'ASSESSMENT_ATTEMPT_STARTED',
@@ -803,6 +838,7 @@ export const AssessmentAttemptService = {
     const questionMap = questionsById(
       attempt.assessmentCycle as CycleWithStructure,
       attempt.audience,
+      attempt.respondentRole,
     );
     const cycle = attempt.assessmentCycle as CycleWithStructure;
     assertCanAnswerQuestion(response, attempt, cycle);
@@ -898,7 +934,11 @@ export const AssessmentAttemptService = {
     if (attempt.audience !== 'SELF') {
       throw NotFoundError('AI follow-up question not found.');
     }
-    const questionMap = questionsById(attempt.assessmentCycle as CycleWithStructure, 'SELF');
+    const questionMap = questionsById(
+      attempt.assessmentCycle as CycleWithStructure,
+      'SELF',
+      attempt.respondentRole,
+    );
     const question = questionMap.get(response.cycleQuestionId);
     if (!question) throw NotFoundError('Assessment question not found for AI follow-up.');
 
@@ -961,6 +1001,7 @@ export const AssessmentAttemptService = {
     const questionMap = questionsById(
       attempt.assessmentCycle as CycleWithStructure,
       attempt.audience,
+      attempt.respondentRole,
     );
     const responseMap = new Map(
       (attempt.responses ?? []).map((response) => [response.cycleQuestionId, response]),
@@ -1003,8 +1044,23 @@ export const AssessmentAttemptService = {
       attempt.audience === 'STAKEHOLDER',
     );
 
-    const submitted = await AssessmentAttemptRepository.submitAttempt(id, score);
-    await AssessmentAttemptRepository.markOwnershipSubmitted(submitted);
+    const submitted = await AssessmentAttemptRepository.submitAttemptAndMarkOwnership(id, score);
+    await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+      userId: submitted.userId,
+      email: submitted.user?.email,
+      firstName: submitted.user?.firstName,
+      metadata: {
+        email: {
+          type: 'assessment_submitted',
+          to: submitted.user?.email,
+          firstName: submitted.user?.firstName ?? 'there',
+          cycleName: submitted.assessmentCycle?.name,
+          submissionDate: submitted.submittedAt?.toISOString().slice(0, 10),
+          pmName: userFullName(submitted.targetPm),
+          roleLabel: submitted.respondentRole ?? submitted.audience,
+        },
+      },
+    });
     const supervisorEmail = await supervisorEmailForAttempt(submitted, 'feedback_submitted');
     await emitAttemptEvent(
       'ASSESSMENT_ATTEMPT_SUBMITTED',

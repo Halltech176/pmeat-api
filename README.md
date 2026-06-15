@@ -12,7 +12,7 @@ PMEAT Backend is the Node.js API for the Partnership Manager Evaluation, Assessm
 - **Validation:** Zod
 - **Authentication:** JWT access and refresh tokens
 - **Password hashing:** bcrypt
-- **Email:** Nodemailer plus provider support for SMTP, Gmail, Resend, Brevo, and mock mode
+- **Email:** Nodemailer/SMTP, ZeptoMail, and mock mode
 - **Logging:** Pino, file logging, console logging, and optional Better Stack transport
 - **Testing:** Jest, ts-jest, Supertest
 - **Code quality:** ESLint, Prettier, TypeScript
@@ -29,12 +29,11 @@ src/
   redis/                    Redis client setup
   modules/                  Feature modules
   common/                   Shared middleware, guards, errors, responses, query helpers
-  queues/                   BullMQ queue definitions
   workers/                  Queue worker processes
-  jobs/                     Background job orchestration
+  jobs/                     Recurring jobs, durable side-effect dispatch, outbox routing
   email/                    Email service and HTML templates
   seeds/                    Seed logic for regions, permissions, roles, and admin user
-  scripts/                  CLI scripts such as the seed runner
+  scripts/                  Seed, architecture, Plop, and Postman generation/check scripts
 tests/                      Shared Jest helpers and test setup
 prisma/                     Prisma schema and migrations
 plop-templates/             Templates used by the module generator
@@ -165,7 +164,8 @@ Email provider-specific requirements:
 
 ## Database
 
-The Prisma schema lives in `prisma/schema.prisma`.
+Prisma uses `prisma/schema.prisma`, shared `prisma/enums.prisma`, and modular
+`prisma/models/*.prisma` files.
 
 Current models:
 
@@ -183,7 +183,7 @@ Current enums:
 
 - `UserStatus`: `active`, `pending`, `inactive`, `suspended`, `deleted`
 - `RegionStatus`: `active`, `inactive`
-- `RoleName`: `ADMIN`, `SUPERVISOR`, `PM`, `PARTNER`, `LCI`
+- `RoleName`: `ADMIN`, `SUPERVISOR`, `PM`, `BA`, `LCI`
 
 Useful database commands:
 
@@ -209,7 +209,33 @@ npm run seed:regions
 npm run seed:permissions
 npm run seed:roles
 npm run seed:admin
+npm run seed:assessment-templates
+npm run seed:learning-resources
+npm run seed:clear
 ```
+
+## Documentation
+
+- System flow and business rules: `docs/system-end-to-end-guide.md`
+- Detailed assessment lifecycle and scoring: `docs/complete-assessment-lifecycle-reference.md`
+- Email/notification contract: `docs/email-and-notification-matrix.md`
+- Architecture and reuse guide: `docs/architecture.md`
+- Human-readable Postman reference: `.codex-docs/POSTMAN_API_DOCUMENTATION.md`
+- Importable Postman artifacts: `postman/`
+
+Regenerate and validate Postman artifacts with:
+
+```bash
+npm run postman:check
+```
+
+Clear all application data in the local/development database:
+
+```bash
+npm run seed:clear
+```
+
+This command is hard-blocked outside local/test-style targets. It only runs when `NODE_ENV` is `development` or `test`, the database host is local (`localhost`, `127.0.0.1`, `::1`, or the Docker Compose `postgres` host), and the database target includes a `local`, `dev`, or `test` marker. It also skips Prisma migration history.
 
 Seed order is handled for dependent seeders. For example, role seeding ensures permissions exist, and admin seeding ensures permissions and roles exist.
 
@@ -230,14 +256,19 @@ The API prefix defaults to `/api/v1`.
 | --- | --- | --- |
 | Health | `/health` | Public service health check |
 | API info | `/api/v1` | Public API metadata |
-| Auth | `/api/v1/auth` | Register, login, logout, refresh, password reset, invite acceptance, current user |
-| Users | `/api/v1/users` | User CRUD, onboarding, suspension/reactivation, role assignment |
+| Auth | `/api/v1/auth` | Login, logout, refresh, password reset, invite acceptance, current user |
+| Users | `/api/v1/users` | User lifecycle, onboarding, supervisors, roles, and PM assignments |
 | Roles | `/api/v1/roles` | Role CRUD and permission assignment |
 | Permissions | `/api/v1/permissions` | Permission list/create/read |
 | Regions | `/api/v1/regions` | Public read, protected create/update |
 | Audit logs | `/api/v1/audit-logs` | Protected audit log listing |
-| Webhooks | `/api/v1/webhooks` | Safehaven webhook endpoint |
-| Assessments | `/api/v1/assessments` | Protected assessment CRUD |
+| Templates | `/api/v1/assessment-templates` | Draft/active role-targeted questionnaire definitions |
+| Cycles | `/api/v1/assessment-cycles` | Snapshot creation, publication, review, completion, and sharing |
+| Attempts | `/api/v1/assessment-attempts` | Self-assessment and BA/LCI feedback response workflow |
+| Reports | `/api/v1/reports` | Commentary, result generation, recommendations, insights, and risks |
+| Exports | `/api/v1/report-exports` | JSON, CSV, XLSX, and PDF artifacts |
+| Workspaces | `/api/v1/workspaces` | Role-specific work queues |
+| Analytics | `/api/v1/analytics` | PM, supervisor, and admin analytics |
 
 Most protected routes require:
 
@@ -260,7 +291,7 @@ Default roles:
 - `ADMIN`
 - `SUPERVISOR`
 - `PM`
-- `PARTNER`
+- `BA`
 - `LCI`
 
 Default permissions include:
@@ -274,10 +305,11 @@ Default permissions include:
 - `permissions.manage`
 - `audit.read`
 - `regions.manage`
-- `assessment.create`
-- `assessment.read`
-- `assessment.update`
-- `assessment.delete`
+- `assessmentTemplate.*`
+- `assessmentCycle.*`
+- `assessmentAttempt.*`
+- `reports.*`
+- `analytics.read`
 
 Route authorization is enforced with `authenticate`, `authorize(...)`, and in some cases `requireRoles(...)`.
 

@@ -3,6 +3,7 @@ import { RoleName, RoleNames } from '../../../common/constants/app.constants';
 import { createApp } from '../../../app';
 import { prisma } from '../../../database/prisma';
 import { createTestUser, getAuthToken } from '../../../../tests/helpers/auth.helper';
+import { AssessmentTemplateRepository } from '../assessment-template.repository';
 
 const app = createApp();
 let sequence = 0;
@@ -18,6 +19,7 @@ function payload(overrides: Record<string, unknown> = {}) {
   return {
     name: `Route Template ${Date.now()}-${sequence}`,
     description: 'Route template',
+    targetRoles: [RoleNames.PM],
     sections: [
       {
         title: 'Performance',
@@ -60,16 +62,19 @@ describe('AssessmentTemplate routes', () => {
 
     const id = created.body.data.id;
     expect(created.body.data.sections[0].questions).toHaveLength(2);
-    expect(created.body.data.classificationThresholds).toBeUndefined();
+    expect(created.body.data.status).toBe('DRAFT');
+    expect(created.body.data.isActive).toBe(false);
+    expect(created.body.data.classificationThresholds).toHaveLength(4);
 
     await request(app)
       .get('/api/v1/assessment-templates')
       .set('Authorization', `Bearer ${token}`)
-      .query({ search: 'Route Template', isActive: 'true' })
+      .query({ search: 'Route Template', status: 'DRAFT', targetRole: RoleNames.PM })
       .expect(200)
       .expect((res) => {
         expect(res.body.meta.total).toBeGreaterThanOrEqual(1);
         expect(res.body.data[0].sections).toBeUndefined();
+        expect(res.body.data[0].targetRoles).toContain(RoleNames.PM);
         expect(res.body.data[0].classificationThresholds).toBeUndefined();
       });
 
@@ -87,21 +92,23 @@ describe('AssessmentTemplate routes', () => {
       .expect((res) => expect(res.body.data.name).toBe('Route Template Updated'));
 
     await request(app)
-      .post(`/api/v1/assessment-templates/${id}/deactivate`)
+      .post(`/api/v1/assessment-templates/${id}/activate`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.isActive).toBe(false);
+        expect(res.body.data.status).toBe('ACTIVE');
+        expect(res.body.data.isActive).toBe(true);
         expect(res.body.data.sections).toBeUndefined();
         expect(res.body.data.classificationThresholds).toBeUndefined();
       });
 
     await request(app)
-      .post(`/api/v1/assessment-templates/${id}/activate`)
+      .post(`/api/v1/assessment-templates/${id}/deactivate`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.isActive).toBe(true);
+        expect(res.body.data.status).toBe('DRAFT');
+        expect(res.body.data.isActive).toBe(false);
         expect(res.body.data.sections).toBeUndefined();
         expect(res.body.data.classificationThresholds).toBeUndefined();
       });
@@ -118,10 +125,11 @@ describe('AssessmentTemplate routes', () => {
     const created = await request(app)
       .post('/api/v1/assessment-templates')
       .set('Authorization', `Bearer ${token}`)
-      .send({ name: `Empty Route Template ${Date.now()}` })
+      .send({ name: `Empty Route Template ${Date.now()}`, targetRoles: [RoleNames.PM] })
       .expect(201);
 
     expect(created.body.data.sections).toHaveLength(0);
+    expect(created.body.data.status).toBe('DRAFT');
     expect(created.body.data.isActive).toBe(false);
 
     await request(app)
@@ -275,7 +283,7 @@ describe('AssessmentTemplate routes', () => {
         frequency: 'QUARTERLY',
         startDate: new Date(Date.now() + 86_400_000),
         endDate: new Date(Date.now() + 172_800_000),
-        assessmentTemplateId: created.body.data.id,
+        roleTemplateIds: { PM: created.body.data.id },
         targetRoles: [RoleNames.PM],
         status: 'DRAFT',
         regionId: region.id,
@@ -409,7 +417,7 @@ describe('AssessmentTemplate routes', () => {
         frequency: 'QUARTERLY',
         startDate: new Date(Date.now() + 86_400_000),
         endDate: new Date(Date.now() + 172_800_000),
-        assessmentTemplateId: created.body.data.id,
+        roleTemplateIds: { PM: created.body.data.id },
         targetRoles: [RoleNames.PM],
         status: 'SCHEDULED',
         regionId: region.id,
@@ -443,7 +451,7 @@ describe('AssessmentTemplate routes', () => {
           frequency: 'QUARTERLY',
           startDate: new Date(Date.now() + 86_400_000),
           endDate: new Date(Date.now() + 172_800_000),
-          assessmentTemplateId: created.body.data.id,
+          roleTemplateIds: { PM: created.body.data.id },
           targetRoles: [RoleNames.PM],
           status: 'DRAFT',
           regionId: region.id,
@@ -454,7 +462,7 @@ describe('AssessmentTemplate routes', () => {
           frequency: 'QUARTERLY',
           startDate: new Date(Date.now() + 259_200_000),
           endDate: new Date(Date.now() + 345_600_000),
-          assessmentTemplateId: created.body.data.id,
+          roleTemplateIds: { PM: created.body.data.id },
           targetRoles: [RoleNames.BA],
           status: 'DRAFT',
           regionId: region.id,
@@ -493,9 +501,7 @@ describe('AssessmentTemplate routes', () => {
     expect(cloned.body.data.sections[0].questions[0].id).not.toBe(
       created.body.data.sections[0].questions[0].id,
     );
-    await expect(
-      prisma.assessmentCycle.count({ where: { assessmentTemplateId: cloned.body.data.id } }),
-    ).resolves.toBe(0);
+    await expect(AssessmentTemplateRepository.countCycles(cloned.body.data.id)).resolves.toBe(0);
 
     await request(app)
       .patch(`/api/v1/assessment-templates/${cloned.body.data.id}`)

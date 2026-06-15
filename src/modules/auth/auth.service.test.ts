@@ -13,6 +13,7 @@ describe('AuthService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      frontendUrl: 'https://portal.example.com/app/',
     });
 
     expect(result.tokens.accessToken).toBeTruthy();
@@ -22,7 +23,11 @@ describe('AuthService', () => {
         expect.objectContaining({
           event: JobEvents.USER_REGISTERED,
           sideEffects: expect.objectContaining({
-            email: expect.objectContaining({ type: 'welcome', to: 'a@test.com' }),
+            email: expect.objectContaining({
+              type: 'welcome',
+              to: 'a@test.com',
+              frontendUrl: 'https://portal.example.com/app/',
+            }),
             audit: expect.objectContaining({ action: 'user.registered' }),
           }),
         }),
@@ -154,13 +159,19 @@ describe('AuthService', () => {
       status: 'active',
     });
 
-    await expect(AuthService.forgotPassword('a@test.com')).resolves.toHaveProperty('message');
+    await expect(
+      AuthService.forgotPassword('a@test.com', 'https://portal.example.com/app/'),
+    ).resolves.toHaveProperty('message');
     expect(BackgroundJobService.recordedEvents()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           event: JobEvents.PASSWORD_RESET_REQUESTED,
           sideEffects: expect.objectContaining({
-            email: expect.objectContaining({ type: 'password_reset', to: 'a@test.com' }),
+            email: expect.objectContaining({
+              type: 'password_reset',
+              to: 'a@test.com',
+              frontendUrl: 'https://portal.example.com/app/',
+            }),
           }),
         }),
       ]),

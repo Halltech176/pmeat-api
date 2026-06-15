@@ -2,6 +2,7 @@ import { RoleNames } from '../../../common/constants/app.constants';
 import { prisma } from '../../../database/prisma';
 import { AssessmentTemplateService } from '../assessment-template.service';
 import { CreateAssessmentTemplateDto } from '../assessment-template.dto';
+import { AssessmentTemplateRepository } from '../assessment-template.repository';
 
 let sequence = 0;
 
@@ -9,6 +10,7 @@ function payload(overrides: Partial<CreateAssessmentTemplateDto> = {}) {
   return {
     name: `PM Assessment Template ${Date.now()}-${sequence}`,
     description: 'Template for PM assessments',
+    targetRoles: [RoleNames.PM],
     sections: [
       {
         title: 'Delivery',
@@ -70,7 +72,7 @@ async function cycleContext(
       frequency: 'QUARTERLY',
       startDate: new Date(Date.now() + 86_400_000),
       endDate: new Date(Date.now() + 172_800_000),
-      assessmentTemplateId: templateId,
+      roleTemplateIds: { PM: templateId },
       targetRoles: [RoleNames.PM],
       status,
       regionId: region.id,
@@ -88,13 +90,19 @@ describe('AssessmentTemplateService', () => {
     expect(created.sections).toHaveLength(1);
     expect(created.sections[0].questions).toHaveLength(2);
     expect(created.sections[0].questions[0].questionType).toBe('RATING');
-    expect(created.isActive).toBe(true);
+    expect(created.status).toBe('DRAFT');
+    expect(created.isActive).toBe(false);
   });
 
   it('creates empty templates as inactive until structure is added and activated', async () => {
     const admin = await actor();
     const created = await AssessmentTemplateService.createAssessmentTemplate(
-      { name: 'Empty Draft Template', description: 'Draft template', sections: [] },
+      {
+        name: 'Empty Draft Template',
+        description: 'Draft template',
+        targetRoles: [RoleNames.PM],
+        sections: [],
+      },
       admin.id,
     );
 
@@ -110,7 +118,52 @@ describe('AssessmentTemplateService', () => {
       { sections: payload().sections },
       admin.id,
     );
-    expect(structured.isActive).toBe(true);
+    expect(structured.status).toBe('DRAFT');
+    expect(structured.isActive).toBe(false);
+    await expect(
+      AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id),
+    ).resolves.toMatchObject({ status: 'ACTIVE', isActive: true });
+  });
+
+  it('allows draft threshold labels and percentages but validates them on activation', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(
+      payload({
+        name: 'Custom Threshold Labels',
+        classificationThresholds: [
+          { classification: 'EXCEPTIONAL', name: 'Outstanding', minPercent: 90 },
+          { classification: 'STRONG', name: 'Very Good', minPercent: 50 },
+          { classification: 'DEVELOPING', name: 'Fair', minPercent: 30 },
+        ],
+      }),
+      admin.id,
+    );
+
+    expect(created.status).toBe('DRAFT');
+    await expect(
+      AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id),
+    ).rejects.toThrow('must define four valid classification thresholds');
+
+    const updated = await AssessmentTemplateService.updateAssessmentTemplate(
+      created.id,
+      {
+        classificationThresholds: [
+          { classification: 'EXCEPTIONAL', name: 'Outstanding', minPercent: 90 },
+          { classification: 'STRONG', name: 'Very Good', minPercent: 70 },
+          { classification: 'DEVELOPING', name: 'Fair', minPercent: 30 },
+          { classification: 'NEEDS_SUPPORT', name: 'Needs Support', minPercent: 0 },
+        ],
+      },
+      admin.id,
+    );
+    expect(updated.classificationThresholds).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ classification: 'STRONG', name: 'Very Good', minPercent: 70 }),
+      ]),
+    );
+    await expect(
+      AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id),
+    ).resolves.toMatchObject({ status: 'ACTIVE', isActive: true });
   });
 
   it('rejects duplicate template names', async () => {
@@ -165,9 +218,7 @@ describe('AssessmentTemplateService', () => {
     await cycleContext(created.id, 'DRAFT');
     await cycleContext(created.id, 'DRAFT');
 
-    const count = await prisma.assessmentCycle.count({
-      where: { assessmentTemplateId: created.id, deletedAt: null },
-    });
+    const count = await AssessmentTemplateRepository.countCycles(created.id);
     expect(count).toBe(2);
   });
 
@@ -256,6 +307,7 @@ describe('AssessmentTemplateService', () => {
   it('blocks deactivation for active or scheduled cycles', async () => {
     const admin = await actor();
     const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    await AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id);
     await cycleContext(created.id, 'SCHEDULED');
 
     await expect(
@@ -297,9 +349,7 @@ describe('AssessmentTemplateService', () => {
     );
     expect(clone.isActive).toBe(false);
 
-    await expect(
-      prisma.assessmentCycle.count({ where: { assessmentTemplateId: clone.id } }),
-    ).resolves.toBe(0);
+    await expect(AssessmentTemplateRepository.countCycles(clone.id)).resolves.toBe(0);
 
     const modifiedClone = await AssessmentTemplateService.updateAssessmentTemplate(
       clone.id,

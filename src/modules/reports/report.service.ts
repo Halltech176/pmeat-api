@@ -17,10 +17,16 @@ import {
 } from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
 import { AuditLogService } from '../audit-logs/audit-log.service';
-import { aiConfig, appConfig } from '../../config';
-import { BackgroundJobService } from '../../jobs/background-job.service';
-import { JobEvents } from '../../jobs/job.types';
+import { aiConfig } from '../../config';
 import { ReportAiAnalysis, ReportAiService } from './report.ai';
+import {
+  averageScores,
+  classifyScore,
+  competencyKey,
+  normalizeResponseScore,
+  parseClassificationThresholds,
+  roundScore,
+} from '../assessment-scoring/assessment-scoring';
 import {
   BulkReportGenerationDto,
   CreateLearningResourceDto,
@@ -58,98 +64,24 @@ type Competency = {
   }>;
 };
 
-type Threshold = {
-  classification: ResultClassification;
-  minPercent: number;
-};
-
-const defaultThresholds: Threshold[] = [
-  { classification: 'EXCEPTIONAL', minPercent: 90 },
-  { classification: 'STRONG', minPercent: 75 },
-  { classification: 'DEVELOPING', minPercent: 60 },
-  { classification: 'NEEDS_SUPPORT', minPercent: 0 },
-];
 function slug(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  return competencyKey(value);
 }
 
 function round(value: number): number {
-  return Number(value.toFixed(2));
+  return roundScore(value);
 }
 
 function average(values: Array<number | null>): number | null {
-  const present = values.filter((value): value is number => value !== null);
-  return present.length
-    ? round(present.reduce((sum, value) => sum + value, 0) / present.length)
-    : null;
+  return averageScores(values);
 }
 
 function responseScore(response: Response): number | null {
-  const question = response.question;
-  if (question.questionType === 'RATING' && response.ratingValue !== null) {
-    const min = question.minScore ?? 0;
-    const max = question.maxScore ?? 0;
-    return max > min ? round(((response.ratingValue - min) / (max - min)) * 100) : null;
-  }
-  if (question.questionType === 'BOOLEAN' && response.booleanValue !== null) {
-    return response.booleanValue ? 100 : 0;
-  }
-  if (question.questionType === 'SINGLE_CHOICE' && response.selectedOptionValue) {
-    const selected = question.options.find(
-      (option) => option.value === response.selectedOptionValue,
-    );
-    const max = Math.max(...question.options.map((option) => option.score), 0);
-    return selected && max > 0 ? round((selected.score / max) * 100) : null;
-  }
-  if (question.questionType === 'MULTIPLE_CHOICE' && response.selectedOptionValues.length) {
-    const selected = new Set(response.selectedOptionValues);
-    const selectedScores = question.options
-      .filter((option) => selected.has(option.value))
-      .map((option) => option.score);
-    const max = Math.max(...question.options.map((option) => option.score), 0);
-    return selectedScores.length && max > 0
-      ? round(((average(selectedScores) ?? 0) / max) * 100)
-      : null;
-  }
-  return null;
-}
-
-function thresholdsFrom(value: unknown): Threshold[] {
-  if (!Array.isArray(value)) return defaultThresholds;
-  const parsed = value
-    .map((item) => {
-      if (!item || typeof item !== 'object') return null;
-      const source = item as Record<string, unknown>;
-      if (
-        typeof source.classification !== 'string' ||
-        typeof source.minPercent !== 'number' ||
-        !defaultThresholds.some((threshold) => threshold.classification === source.classification)
-      ) {
-        return null;
-      }
-      return {
-        classification: source.classification as ResultClassification,
-        minPercent: source.minPercent,
-      };
-    })
-    .filter((item): item is Threshold => Boolean(item))
-    .sort((left, right) => right.minPercent - left.minPercent);
-  return parsed.length ? parsed : defaultThresholds;
-}
-
-function classify(score: number | null, thresholds: Threshold[]): ResultClassification {
-  if (score === null) return 'INSUFFICIENT_DATA';
-  return (
-    thresholds.find((threshold) => score >= threshold.minPercent)?.classification ?? 'NEEDS_SUPPORT'
-  );
+  return normalizeResponseScore(response);
 }
 
 function competencyResults(bundle: SourceBundle): Competency[] {
-  const thresholds = thresholdsFrom(bundle.classificationThresholds);
+  const thresholds = parseClassificationThresholds(bundle.classificationThresholds);
   const grouped = new Map<
     string,
     {
@@ -205,7 +137,7 @@ function competencyResults(bundle: SourceBundle): Competency[] {
         selfScore,
         stakeholderScore,
         combinedScore,
-        classification: classify(combinedScore, thresholds),
+        classification: classifyScore(combinedScore, thresholds),
         alignmentGap:
           selfScore !== null && stakeholderScore !== null
             ? round(Math.abs(selfScore - stakeholderScore))
@@ -398,42 +330,6 @@ async function assertCanAccessPm(pmId: string, scope: ReportScope): Promise<void
   throw NotFoundError('Assessment report not found.');
 }
 
-async function notifyPmReportReady(
-  result: NonNullable<Awaited<ReturnType<typeof ReportRepository.findById>>>,
-) {
-  const reportUrl = `${appConfig.frontendUrl.replace(/\/+$/, '')}/reports/${result.id}`;
-  await Promise.all([
-    BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
-      userId: result.pm.id,
-      metadata: {
-        email: {
-          type: 'report_ready',
-          to: result.pm.email,
-          firstName: result.pm.firstName,
-          cycleName: result.assessmentCycle.name,
-          reportUrl,
-          classification: result.overallClassification,
-        },
-      },
-    }),
-    BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
-      metadata: {
-        userId: result.pm.id,
-        type: 'report_ready',
-        title: 'Your assessment report is ready',
-        message: `Your report for ${result.assessmentCycle.name} is ready. Review your classification, insights, and development recommendations.`,
-        entityType: 'AssessmentResult',
-        entityId: result.id,
-        actionUrl: reportUrl,
-        metadata: {
-          assessmentCycleId: result.assessmentCycleId,
-          classification: result.overallClassification,
-        },
-      },
-    }),
-  ]);
-}
-
 export const ReportService = {
   async generate(dto: ReportGenerationDto, scope?: ReportScope) {
     if (scope) {
@@ -522,7 +418,7 @@ export const ReportService = {
       const resources = await ReportRepository.activeResources();
       const evidence = evidenceById(competencies);
       const overallScore = average(competencies.map((item) => item.combinedScore));
-      const thresholds = thresholdsFrom(bundle.classificationThresholds);
+      const thresholds = parseClassificationThresholds(bundle.classificationThresholds);
       const alignmentScore = average(
         competencies.map((item) =>
           item.alignmentGap === null ? null : Math.max(0, 100 - item.alignmentGap),
@@ -536,7 +432,7 @@ export const ReportService = {
 
       const result = await ReportRepository.replaceGenerated(pending.id, {
         overallScore,
-        overallClassification: classify(overallScore, thresholds),
+        overallClassification: classifyScore(overallScore, thresholds),
         responseCount: bundle.attempts.reduce((sum, attempt) => sum + attempt.responses.length, 0),
         stakeholderCount,
         sourceSnapshot,
@@ -602,31 +498,21 @@ export const ReportService = {
           competencyKey: item.competencyKey,
           evidence: item.evidenceRefs.map((ref) => evidence.get(ref)).filter(Boolean) as never,
         })),
+        audit: scope
+          ? {
+              actorId: scope.actorId,
+              actorRole: scope.actorRoles?.[0],
+              action: AuditActions.REPORT_GENERATED,
+              entityType: 'AssessmentResult',
+              entityId: pending.id,
+              metadata: {
+                assessmentCycleId: dto.assessmentCycleId,
+                pmId: dto.pmId,
+                analysisModel,
+              },
+            }
+          : undefined,
       });
-      if (scope && result) {
-        await AuditLogService.saveAsync({
-          actorId: scope.actorId,
-          actorRole: scope.actorRoles?.[0],
-          action: AuditActions.REPORT_GENERATED,
-          entityType: 'AssessmentResult',
-          entityId: result.id,
-          metadata: {
-            assessmentCycleId: dto.assessmentCycleId,
-            pmId: dto.pmId,
-            analysisModel,
-          },
-        });
-      }
-      if (result) {
-        try {
-          await notifyPmReportReady(result);
-        } catch (error) {
-          logger.error(
-            { error, reportId: result.id, pmId: result.pmId },
-            'Report generated but report-ready delivery could not be queued',
-          );
-        }
-      }
       return result;
     } catch (error) {
       await ReportRepository.markFailed(

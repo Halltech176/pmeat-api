@@ -44,13 +44,7 @@ export const AssessmentCyclePolicy = {
     }
 
     if (existing.status === 'ACTIVE') {
-      const blocked = attempted(dto, [
-        'assessmentTemplateId',
-        'stakeholderFeedbackTemplateId',
-        'classificationThresholds',
-        'targetRoles',
-        'startDate',
-      ]);
+      const blocked = attempted(dto, ['classificationThresholds', 'targetRoles', 'startDate']);
       if (blocked) throw UnprocessableError(`ACTIVE cycles cannot update ${blocked}`);
     }
 
@@ -58,8 +52,6 @@ export const AssessmentCyclePolicy = {
       const blocked = attempted(dto, [
         'startDate',
         'endDate',
-        'assessmentTemplateId',
-        'stakeholderFeedbackTemplateId',
         'classificationThresholds',
         'targetRoles',
         'reviewEndDate',

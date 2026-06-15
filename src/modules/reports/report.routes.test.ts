@@ -2,7 +2,11 @@ import request from 'supertest';
 import { createApp } from '../../app';
 import { RoleNames } from '../../common/constants/app.constants';
 import { prisma } from '../../database/prisma';
+import { EmailService } from '../../email/email.service';
+import { JobEvents } from '../../jobs/job.types';
+import { dispatchOutboxEvent } from '../../jobs/outbox.dispatcher';
 import { BackgroundJobService } from '../../jobs/background-job.service';
+import { OutboxService } from '../outbox/outbox.service';
 import { createTestUser, getAuthToken } from '../../../tests/helpers/auth.helper';
 import { ReportAiService } from './report.ai';
 
@@ -24,7 +28,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       data: { regionId: region.id },
     });
     const template = await prisma.assessmentTemplate.create({
-      data: { name: 'Report Template', isActive: true },
+      data: { name: 'Report Template', isActive: true, status: 'ACTIVE' },
     });
     const cycle = await prisma.assessmentCycle.create({
       data: {
@@ -33,7 +37,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         startDate: new Date(Date.now() - 172_800_000),
         endDate: new Date(Date.now() - 86_400_000),
         reviewEndDate: new Date(Date.now() + 86_400_000),
-        assessmentTemplateId: template.id,
+        roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'COMPLETED',
         regionId: region.id,
@@ -187,6 +191,8 @@ describe('Report, workspace, analytics, and export routes', () => {
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
       .expect(404);
 
+    BackgroundJobService.clearRecordedEvents();
+
     const exported = await request(app)
       .post('/api/v1/report-exports')
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
@@ -194,11 +200,75 @@ describe('Report, workspace, analytics, and export routes', () => {
       .send({ assessmentResultId: result.id, format: 'PDF' })
       .expect(201);
 
-    await request(app)
+    const pdfDownload = await request(app)
       .get(`/api/v1/report-exports/${exported.body.data.id}/download`)
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
       .expect('Content-Type', /application\/pdf/)
       .expect(200);
+    const pdf = Buffer.isBuffer(pdfDownload.body)
+      ? pdfDownload.body
+      : Buffer.from(pdfDownload.text, 'binary');
+    const pageCount = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+    expect(pageCount).toBeGreaterThan(0);
+    expect(pageCount).toBeLessThan(10);
+    expect(
+      BackgroundJobService.recordedEvents().filter((event) => event.event === JobEvents.SEND_EMAIL),
+    ).toEqual([
+      expect.objectContaining({
+        event: JobEvents.SEND_EMAIL,
+        sideEffects: expect.objectContaining({
+          email: expect.objectContaining({
+            type: 'report_ready',
+            to: pm.email,
+            attachments: [
+              expect.objectContaining({
+                filename: expect.stringMatching(/\.pdf$/),
+                contentType: 'application/pdf',
+                contentBase64: expect.stringMatching(/^JVBER/),
+              }),
+            ],
+          }),
+        }),
+      }),
+    ]);
+
+    await request(app)
+      .post('/api/v1/report-exports')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .set('Idempotency-Key', 'report-export-csv-private')
+      .send({ assessmentResultId: result.id, format: 'CSV' })
+      .expect(201);
+
+    await request(app)
+      .post('/api/v1/report-exports')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .set('Idempotency-Key', 'report-export-xlsx-private')
+      .send({ assessmentResultId: result.id, format: 'XLSX' })
+      .expect(201);
+
+    const emailedExports = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+    expect(emailedExports).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          to: pm.email,
+          attachments: [expect.objectContaining({ contentType: 'application/pdf' })],
+        }),
+        expect.objectContaining({
+          to: pm.email,
+          attachments: [expect.objectContaining({ contentType: 'text/csv' })],
+        }),
+        expect.objectContaining({
+          to: pm.email,
+          attachments: [
+            expect.objectContaining({
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            }),
+          ],
+        }),
+      ]),
+    );
 
     const jsonExport = await request(app)
       .post('/api/v1/report-exports')
@@ -216,6 +286,9 @@ describe('Report, workspace, analytics, and export routes', () => {
         const report = JSON.parse(Buffer.isBuffer(res.body) ? res.body.toString('utf8') : res.text);
         expect(report.insights[0].evidence).toBeUndefined();
       });
+    expect(
+      BackgroundJobService.recordedEvents().filter((event) => event.event === JobEvents.SEND_EMAIL),
+    ).toHaveLength(3);
   });
 
   it('generates a report once and notifies the PM by email and in-app notification', async () => {
@@ -237,7 +310,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       data: { supervisorId: supervisor.id },
     });
     const template = await prisma.assessmentTemplate.create({
-      data: { name: 'Generated Report Template', isActive: true },
+      data: { name: 'Generated Report Template', isActive: true, status: 'ACTIVE' },
     });
     const cycle = await prisma.assessmentCycle.create({
       data: {
@@ -246,7 +319,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         startDate: new Date(Date.now() - 172_800_000),
         endDate: new Date(Date.now() - 86_400_000),
         reviewEndDate: new Date(Date.now() + 86_400_000),
-        assessmentTemplateId: template.id,
+        roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'COMPLETED',
         regionId: region.id,
@@ -295,7 +368,6 @@ describe('Report, workspace, analytics, and export routes', () => {
       },
     });
 
-    BackgroundJobService.clearRecordedEvents();
     const generated = await request(app)
       .post('/api/v1/reports/generate')
       .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
@@ -304,30 +376,65 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect(201);
 
     expect(generated.body.data.status).toBe('COMPLETED');
-    const events = BackgroundJobService.recordedEvents();
+    const events = await prisma.outboxEvent.findMany({
+      where: { aggregateId: generated.body.data.id },
+      orderBy: { type: 'asc' },
+    });
     expect(events).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          event: 'SEND_EMAIL',
-          sideEffects: {
-            email: expect.objectContaining({
-              type: 'report_ready',
-              to: pm.email,
-              cycleName: cycle.name,
-            }),
-          },
+          type: 'REPORT_READY_EMAIL',
+          status: 'PENDING',
+          payload: { reportId: generated.body.data.id },
         }),
         expect.objectContaining({
-          event: 'SEND_NOTIFICATION',
-          sideEffects: {
-            notification: expect.objectContaining({
-              userId: pm.id,
-              type: 'report_ready',
-            }),
-          },
+          type: 'REPORT_READY_NOTIFICATION',
+          status: 'PENDING',
+          payload: { reportId: generated.body.data.id },
+        }),
+        expect.objectContaining({
+          type: 'REPORT_SUPERVISOR_CONFIRMATION',
+          status: 'PENDING',
+          payload: { reportId: generated.body.data.id },
         }),
       ]),
     );
+
+    const emailSpy = jest.spyOn(EmailService, 'send');
+    const delivery = await OutboxService.processPending(dispatchOutboxEvent);
+    expect(delivery).toMatchObject({ claimed: 4, completed: 4, retried: 0, failed: 0 });
+    expect(emailSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'report_ready',
+        to: pm.email,
+        attachments: [
+          expect.objectContaining({
+            contentType: 'application/pdf',
+            contentBase64: expect.stringMatching(/^JVBER/),
+          }),
+        ],
+      }),
+    );
+    await expect(
+      prisma.notification.count({
+        where: {
+          userId: pm.id,
+          type: 'report_ready',
+          entityId: generated.body.data.id,
+        },
+      }),
+    ).resolves.toBe(1);
+    expect(emailSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'supervisor_results_published',
+        to: supervisor.email,
+      }),
+    );
+    await expect(
+      prisma.outboxEvent.count({
+        where: { aggregateId: generated.body.data.id, status: 'COMPLETED' },
+      }),
+    ).resolves.toBe(4);
 
     await request(app)
       .post('/api/v1/reports/generate')

@@ -26,6 +26,13 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
   assessment_assigned: { subject: `New assessment assigned in ${appConfig.name}` },
   assessment_reminder: { subject: `${appConfig.name} assessment reminder` },
   assessment_started: { subject: `${appConfig.name} assessment started` },
+  assessment_submitted: { subject: `${appConfig.name} assessment successfully submitted` },
+  assessment_closed: { subject: `${appConfig.name} assessment closed - submission not received` },
+  all_feedback_received: { subject: `${appConfig.name} feedback collection completed` },
+  supervisor_review_pending: { subject: `${appConfig.name} assessment ready for review` },
+  results_published: { subject: `${appConfig.name} assessment results available` },
+  supervisor_results_published: { subject: `${appConfig.name} results published successfully` },
+  draft_cycle_overdue: { subject: `${appConfig.name} cycle awaiting publication` },
   feedback_submitted: { subject: `${appConfig.name} feedback submitted` },
   report_ready: { subject: `Your ${appConfig.name} assessment report is ready` },
 };
@@ -74,27 +81,39 @@ function renderString(template: string, context: TemplateContext): string {
     .replace(/{{\s*([\w]+)\s*}}/g, (_, key: string) => escapeHtml(context[key] ?? ''));
 }
 
-function actionUrl(pathname: string, token?: string): string | undefined {
+function frontendBase(frontendUrl?: string): string {
+  return (frontendUrl ?? appConfig.frontendUrl).replace(/\/+$/, '');
+}
+
+function actionUrl(pathname: string, token?: string, frontendUrl?: string): string | undefined {
   if (!token) return undefined;
-  return `${appConfig.frontendUrl}${pathname}?token=${encodeURIComponent(token)}`;
+  return `${frontendBase(frontendUrl)}${pathname}?token=${encodeURIComponent(token)}`;
 }
 
 function contextFrom(data: EmailJobData): TemplateContext {
+  const baseUrl = frontendBase(data.frontendUrl);
   return {
     appName: appConfig.name,
     firstName: data.firstName || 'there',
-    dashboardUrl: appConfig.frontendUrl,
-    inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token),
-    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token),
-    assessmentUrl: data.assessmentUrl ?? `${appConfig.frontendUrl}/assessments`,
+    dashboardUrl: baseUrl,
+    inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token, data.frontendUrl),
+    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token, data.frontendUrl),
+    assessmentUrl: data.assessmentUrl ?? `${baseUrl}/assessments`,
     cycleName: data.cycleName,
     startDate: data.startDate,
     endDate: data.endDate,
     assessmentKind: data.assessmentKind,
     roleLabel: data.roleLabel,
     pmName: data.pmName,
-    reportUrl: data.reportUrl ?? `${appConfig.frontendUrl}/reports`,
+    reportUrl: data.reportUrl ?? `${baseUrl}/reports`,
     classification: data.classification,
+    expiryDate: data.expiryDate,
+    submissionDate: data.submissionDate,
+    completionDate: data.completionDate,
+    generatedDate: data.generatedDate,
+    daysRemaining: data.daysRemaining,
+    submitterName: data.submitterName,
+    hasAttachments: data.attachments?.length ? 'true' : undefined,
   };
 }
 

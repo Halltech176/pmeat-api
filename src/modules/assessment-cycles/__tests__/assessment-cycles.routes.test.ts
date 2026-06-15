@@ -19,6 +19,7 @@ async function authContext() {
     data: {
       name: `Route Template ${suffix}`,
       isActive: true,
+      status: 'ACTIVE',
       sections: {
         create: {
           title: 'Route Cycle Section',
@@ -43,7 +44,7 @@ function payload(templateId: string, overrides: Record<string, unknown> = {}) {
     frequency: 'QUARTERLY',
     startDate: new Date(Date.now() + 86_400_000).toISOString(),
     endDate: new Date(Date.now() + 172_800_000).toISOString(),
-    assessmentTemplateId: templateId,
+    roleTemplateIds: { PM: templateId },
     targetRoles: [RoleNames.PM],
     ...overrides,
   };
@@ -189,7 +190,7 @@ describe('AssessmentCycle routes', () => {
         name: 'Invalid Mixed Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
-        assessmentTemplateId: template.id,
+        roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
       })
       .expect(400);
@@ -224,8 +225,7 @@ describe('AssessmentCycle routes', () => {
 
     expect(created.body.data).toMatchObject({
       creationMode: 'CUSTOM',
-      assessmentTemplateId: null,
-      stakeholderFeedbackTemplateId: null,
+      roleTemplateIds: {},
     });
     expect(created.body.data.sections[0]).toMatchObject({
       title: 'Delivery',

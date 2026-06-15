@@ -97,6 +97,11 @@ enum ResultClassification {
   INSUFFICIENT_DATA
 }
 
+enum AssessmentTemplateStatus {
+  DRAFT
+  ACTIVE
+}
+
 enum InsightType {
   STRENGTH
   DEVELOPMENT_AREA

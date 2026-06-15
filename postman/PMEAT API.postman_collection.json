@@ -1,0 +1,3685 @@
+{
+  "info": {
+    "_postman_id": "f0a7a23f-d304-4c85-a19e-ec86ad4a5b7a",
+    "name": "PMEAT API",
+    "description": "Generated from the Express router inventory. Field semantics, response formats, access rules, and end-to-end workflows are documented in .codex-docs/POSTMAN_API_DOCUMENTATION.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.request.url.toString().includes(\"/auth/login\") && pm.response.code === 200) {",
+          "  const json = pm.response.json();",
+          "  if (json.data?.tokens?.accessToken) pm.environment.set(\"accessToken\", json.data.tokens.accessToken);",
+          "  if (json.data?.tokens?.refreshToken) pm.environment.set(\"refreshToken\", json.data.tokens.refreshToken);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "apiBaseUrl",
+      "value": "http://localhost:3000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Service",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/health",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": []
+            },
+            "description": "Service liveness check."
+          }
+        },
+        {
+          "name": "GET /",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [],
+              "query": []
+            },
+            "description": "Service discovery root."
+          }
+        },
+        {
+          "name": "GET /api/v1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [],
+              "query": []
+            },
+            "description": "Versioned API discovery root."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /auth/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/login",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/login. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/login/social",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/login/social",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login",
+                "social"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/login/social. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/logout",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/logout. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/refresh-token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/refresh-token",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh-token"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/refresh-token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/forgot-password",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/forgot-password. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/reset-password",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/reset-password. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/accept-invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/accept-invite",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "accept-invite"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/accept-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /auth/accept-invite/social",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/accept-invite/social",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "accept-invite",
+                "social"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/accept-invite/social. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /auth/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/me",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /auth/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "GET /users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Search name, email, organization, location, role, region name, or region code.",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Case-insensitive role alias: ADMIN, SUPERVISOR, PM, BA, or LCI.",
+                  "disabled": true
+                },
+                {
+                  "key": "roles.name",
+                  "value": "",
+                  "description": "Canonical nested-role filter; equivalent to role.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "active, pending, inactive, suspended, or deleted.",
+                  "disabled": true
+                },
+                {
+                  "key": "regionId",
+                  "value": "",
+                  "description": "Filter by region UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "regionName",
+                  "value": "",
+                  "description": "Filter by region name.",
+                  "disabled": true
+                },
+                {
+                  "key": "regionCode",
+                  "value": "",
+                  "description": "Filter by region code.",
+                  "disabled": true
+                },
+                {
+                  "key": "supervisorId",
+                  "value": "",
+                  "description": "Filter by supervisor UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "groupBy",
+                  "value": "",
+                  "description": "Set to region for grouped region counts.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "createdAt, firstName, lastName, email, status, regionName, regionCode, or count when grouped.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number; default 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size; maximum 100.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List users with search, filtering, sorting, pagination, and optional region grouping."
+          }
+        },
+        {
+          "name": "GET /users/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /users",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /users. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /users/onboard",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/onboard",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "onboard"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /users/onboard. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /users/:id/resend-invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/resend-invite",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "resend-invite"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /users/:id/resend-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /users/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /users/:id/suspend",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/suspend",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "suspend"
+              ],
+              "query": []
+            },
+            "description": "Update /users/:id/suspend. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /users/:id/reactivate",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/reactivate",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "reactivate"
+              ],
+              "query": []
+            },
+            "description": "Update /users/:id/reactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /users/pm-assignments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pmId\": \"{{pmId}}\",\n  \"assigneeId\": \"{{stakeholderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/pm-assignments",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "pm-assignments"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /users/pm-assignments. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /users/pm-assignments",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/pm-assignments",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "pm-assignments"
+              ],
+              "query": []
+            },
+            "description": "Delete /users/pm-assignments. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /users/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /users/:id/assigned-users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/assigned-users",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "assigned-users"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /users/:id/assigned-users. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /users/:id/assigned-pms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/assigned-pms",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "assigned-pms"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /users/:id/assigned-pms. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /users/:id/roles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/roles",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "roles"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /users/:id/roles. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /users/:id/supervisor",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/supervisor",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "supervisor"
+              ],
+              "query": []
+            },
+            "description": "Update /users/:id/supervisor. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /users/:id/supervisor",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/supervisor",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "supervisor"
+              ],
+              "query": []
+            },
+            "description": "Delete /users/:id/supervisor. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Roles",
+      "item": [
+        {
+          "name": "GET /roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/roles",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "roles"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /roles. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /roles/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/roles/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /roles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /roles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/roles",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "roles"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /roles. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /roles/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/roles/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /roles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /roles/:id/permissions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/roles/:id/permissions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{id}}",
+                "permissions"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /roles/:id/permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /roles/:id/permissions",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/roles/:id/permissions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{id}}",
+                "permissions"
+              ],
+              "query": []
+            },
+            "description": "Delete /roles/:id/permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Permissions",
+      "item": [
+        {
+          "name": "GET /permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/permissions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "permissions"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /permissions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/permissions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "permissions"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /permissions/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/permissions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "permissions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /permissions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Regions",
+      "item": [
+        {
+          "name": "GET /regions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/regions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "regions"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /regions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /regions/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/regions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "regions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /regions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /regions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/regions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "regions"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /regions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /regions/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/regions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "regions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /regions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit Logs",
+      "item": [
+        {
+          "name": "GET /audit-logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/audit-logs",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "audit-logs"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /audit-logs. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assessment Templates",
+      "item": [
+        {
+          "name": "GET /assessment-templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search template name or description.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "DRAFT or ACTIVE.",
+                  "disabled": true
+                },
+                {
+                  "key": "targetRoles",
+                  "value": "",
+                  "description": "Role contained by the template: PM, BA, or LCI.",
+                  "disabled": true
+                },
+                {
+                  "key": "isActive",
+                  "value": "",
+                  "description": "true or false.",
+                  "disabled": true
+                },
+                {
+                  "key": "createdById",
+                  "value": "",
+                  "description": "Creator UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "name, status, targetRoles, isActive, or createdAt.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List reusable questionnaire templates, including role-targeted filtering."
+          }
+        },
+        {
+          "name": "POST /assessment-templates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM Partnership Effectiveness Self-Assessment\",\n  \"description\": \"Draft role-targeted assessment template.\",\n  \"targetRoles\": [\n    \"PM\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /assessment-templates/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-templates/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-templates/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-templates/:id/activate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id/activate",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}",
+                "activate"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates/:id/activate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-templates/:id/deactivate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id/deactivate",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}",
+                "deactivate"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates/:id/deactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-templates/:id/clone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id/clone",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}",
+                "clone"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates/:id/clone. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-templates/:id/sections",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id/sections",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "{{id}}",
+                "sections"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-templates/sections/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/sections/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "sections",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-templates/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-templates/sections/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/sections/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "sections",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-templates/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-templates/sections/:id/questions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/sections/:id/questions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "sections",
+                "{{id}}",
+                "questions"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates/sections/:id/questions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-templates/questions/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/questions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "questions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-templates/questions/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/questions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-templates",
+                "questions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assessment Cycles",
+      "item": [
+        {
+          "name": "GET /assessment-cycles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search cycle name or description.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "DRAFT, SCHEDULED, ACTIVE, UNDER_REVIEW, COMPLETED, or CANCELLED.",
+                  "disabled": true
+                },
+                {
+                  "key": "frequency",
+                  "value": "",
+                  "description": "Cycle frequency.",
+                  "disabled": true
+                },
+                {
+                  "key": "creationMode",
+                  "value": "",
+                  "description": "TEMPLATE_BASED or CUSTOM.",
+                  "disabled": true
+                },
+                {
+                  "key": "regionId",
+                  "value": "",
+                  "description": "Region UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "templateId",
+                  "value": "",
+                  "description": "Find cycles copied from a template snapshot.",
+                  "disabled": true
+                },
+                {
+                  "key": "startDateGte",
+                  "value": "",
+                  "description": "Start-date lower bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "endDateLte",
+                  "value": "",
+                  "description": "End-date upper bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "name, status, frequency, creationMode, startDate, endDate, or createdAt.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List assessment-cycle snapshots and lifecycle status."
+          }
+        },
+        {
+          "name": "GET /assessment-cycles/active/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/active/me",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "active",
+                "me"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-cycles/active/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PMEAT Quarter 3\",\n  \"description\": \"PM self-assessment with separate BA and LCI feedback snapshots.\",\n  \"frequency\": \"QUARTERLY\",\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\",\n    \"LCI\"\n  ],\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\",\n    \"LCI\": \"{{lciTemplateId}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles"
+              ],
+              "query": []
+            },
+            "description": "Create a draft, scheduled, or active cycle using roleTemplateIds or custom sections."
+          }
+        },
+        {
+          "name": "GET /assessment-cycles/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-cycles/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/publish",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/publish",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "publish"
+              ],
+              "query": []
+            },
+            "description": "Validate and publish a draft cycle; future cycles become scheduled."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/cancel",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "cancel"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/cancel. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/complete",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "complete"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/complete. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/review",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "review"
+              ],
+              "query": []
+            },
+            "description": "Move an active cycle into supervisor review before the scheduled end transition."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/share",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/share",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "share"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/share. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/:id/share",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/share",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "share"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/:id/share. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/sections",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/sections",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "sections"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-cycles/sections/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/sections/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "sections",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-cycles/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/sections/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/sections/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "sections",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/sections/:id/questions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/sections/:id/questions",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "sections",
+                "{{id}}",
+                "questions"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/sections/:id/questions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-cycles/questions/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/questions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "questions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-cycles/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/questions/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/questions/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "questions",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public Assessment Cycles",
+      "item": [
+        {
+          "name": "GET /public/assessment-cycles/:token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/public/assessment-cycles/:token",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "public",
+                "assessment-cycles",
+                "{{token}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /public/assessment-cycles/:token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assessment Attempts",
+      "item": [
+        {
+          "name": "POST /assessment-attempts/start",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assessmentCycleId\": \"{{cycleId}}\",\n  \"targetPmId\": \"{{targetPmId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/start",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "start"
+              ],
+              "query": []
+            },
+            "description": "Start or resume the eligible PM self-assessment or BA/LCI feedback attempt."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/me",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "me"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts/me/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/me/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "me",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/me/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /assessment-attempts/:id/responses",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"responses\": [\n    {\n      \"questionId\": \"{{questionId}}\",\n      \"ratingValue\": 5,\n      \"narrativeEvidence\": \"A specific result and observable evidence.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/:id/responses",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "{{id}}",
+                "responses"
+              ],
+              "query": []
+            },
+            "description": "Save one or more typed answers and return compact next-action navigation."
+          }
+        },
+        {
+          "name": "PATCH /assessment-attempts/:id/follow-up-responses/:followUpId",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/:id/follow-up-responses/:followUpId",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "{{id}}",
+                "follow-up-responses",
+                "{{followUpId}}"
+              ],
+              "query": []
+            },
+            "description": "Update /assessment-attempts/:id/follow-up-responses/:followUpId. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-attempts/:id/submit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/:id/submit",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "{{id}}",
+                "submit"
+              ],
+              "query": []
+            },
+            "description": "Validate completeness and submit an attempt."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts/cycle/:id/aggregation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id/aggregation",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "cycle",
+                "{{id}}",
+                "aggregation"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/cycle/:id/aggregation. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts/cycle/:id/progress",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id/progress",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "cycle",
+                "{{id}}",
+                "progress"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/cycle/:id/progress. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "GET /notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/notifications?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Search notification title or message; search is an alias.",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "",
+                  "description": "Notification event type.",
+                  "disabled": true
+                },
+                {
+                  "key": "entityType",
+                  "value": "",
+                  "description": "Related entity type.",
+                  "disabled": true
+                },
+                {
+                  "key": "entityId",
+                  "value": "",
+                  "description": "Related entity UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "read",
+                  "value": "",
+                  "description": "true or false.",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "ISO-8601 creation lower bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "ISO-8601 creation upper bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "createdAt, readAt, or type.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Retrieve /notifications. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /notifications/read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/notifications/read",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "read"
+              ],
+              "query": []
+            },
+            "description": "Update /notifications/read. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /notifications/read-all",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/notifications/read-all",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "read-all"
+              ],
+              "query": []
+            },
+            "description": "Update /notifications/read-all. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /notifications/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/notifications/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /notifications/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "GET /reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "assessmentCycleId",
+                  "value": "",
+                  "description": "Cycle UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "pmId",
+                  "value": "",
+                  "description": "PM UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "PENDING, PROCESSING, COMPLETED, or FAILED.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "createdAt, generatedAt, or overallScore.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Retrieve /reports. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /reports/generate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assessmentCycleId\": \"{{cycleId}}\",\n  \"pmId\": \"{{pmId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/generate",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "generate"
+              ],
+              "query": []
+            },
+            "description": "Generate one immutable PM result and enqueue durable email, notification, PDF, and audit delivery."
+          }
+        },
+        {
+          "name": "POST /reports/generate/bulk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assessmentCycleId\": \"{{cycleId}}\",\n  \"pmIds\": [\n    \"{{pmId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/generate/bulk",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "generate",
+                "bulk"
+              ],
+              "query": []
+            },
+            "description": "Generate results for up to 100 unique PM IDs."
+          }
+        },
+        {
+          "name": "GET /reports/commentaries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/commentaries",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "commentaries"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /reports/commentaries. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /reports/commentaries/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commentary\": \"A specific, evidence-based supervisor review with development context.\",\n  \"submit\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/commentaries/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "commentaries",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /reports/commentaries/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /reports/risks/:id/acknowledge",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/risks/:id/acknowledge",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "risks",
+                "{{id}}",
+                "acknowledge"
+              ],
+              "query": []
+            },
+            "description": "Update /reports/risks/:id/acknowledge. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /reports/cycle/:cycleId/pm/:pmId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/cycle/:cycleId/pm/:pmId",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "cycle",
+                "{{cycleId}}",
+                "pm",
+                "{{pmId}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /reports/cycle/:cycleId/pm/:pmId. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /reports/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/reports/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /reports/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Learning Resources",
+      "item": [
+        {
+          "name": "GET /learning-resources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/learning-resources?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "learning-resources"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search resource title, description, or provider.",
+                  "disabled": true
+                },
+                {
+                  "key": "isActive",
+                  "value": "",
+                  "description": "true or false.",
+                  "disabled": true
+                },
+                {
+                  "key": "provider",
+                  "value": "",
+                  "description": "Provider name.",
+                  "disabled": true
+                },
+                {
+                  "key": "competency",
+                  "value": "",
+                  "description": "Competency tag.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Retrieve /learning-resources. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /learning-resources",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/learning-resources",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "learning-resources"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /learning-resources. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "PATCH /learning-resources/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/learning-resources/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "learning-resources",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Update /learning-resources/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /learning-resources/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/learning-resources/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "learning-resources",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Delete /learning-resources/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Report Exports",
+      "item": [
+        {
+          "name": "GET /report-exports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/report-exports",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "report-exports"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /report-exports. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /report-exports",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assessmentResultId\": \"{{reportId}}\",\n  \"format\": \"PDF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/report-exports",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "report-exports"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /report-exports. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /report-exports/:id/download",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/report-exports/:id/download",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "report-exports",
+                "{{id}}",
+                "download"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /report-exports/:id/download. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /report-exports/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/report-exports/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "report-exports",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /report-exports/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Workspaces",
+      "item": [
+        {
+          "name": "GET /workspaces/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/workspaces/me",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "me"
+              ],
+              "query": []
+            },
+            "description": "Return the authenticated user’s role-specific actionable work queue."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "GET /analytics/pm/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/pm/me",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "pm",
+                "me"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /analytics/pm/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /analytics/pm/self-assessment/:cycleId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/pm/self-assessment/:cycleId",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "pm",
+                "self-assessment",
+                "{{cycleId}}"
+              ],
+              "query": []
+            },
+            "description": "Return the authenticated PM’s self-assessment analytics for one cycle."
+          }
+        },
+        {
+          "name": "GET /analytics/supervisor/portfolio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/supervisor/portfolio",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "supervisor",
+                "portfolio"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /analytics/supervisor/portfolio. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /analytics/admin/overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/admin/overview",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "admin",
+                "overview"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /analytics/admin/overview. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /analytics/admin/users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/admin/users?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "regionId",
+                  "value": "",
+                  "description": "Region UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "ADMIN, SUPERVISOR, PM, BA, or LCI; case-insensitive.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "active, pending, inactive, or suspended.",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "ISO-8601 creation lower bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "ISO-8601 creation upper bound.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Retrieve /analytics/admin/users. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /analytics/admin/assessment-flows",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/admin/assessment-flows?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "admin",
+                "assessment-flows"
+              ],
+              "query": [
+                {
+                  "key": "regionId",
+                  "value": "",
+                  "description": "Region UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "cycleId",
+                  "value": "",
+                  "description": "Cycle UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Participant role.",
+                  "disabled": true
+                },
+                {
+                  "key": "cycleStatus",
+                  "value": "",
+                  "description": "Cycle lifecycle status.",
+                  "disabled": true
+                },
+                {
+                  "key": "participantStatus",
+                  "value": "",
+                  "description": "PENDING, IN_PROGRESS, or SUBMITTED.",
+                  "disabled": true
+                },
+                {
+                  "key": "reportStatus",
+                  "value": "",
+                  "description": "PENDING, PROCESSING, COMPLETED, or FAILED.",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "ISO-8601 lower bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "ISO-8601 upper bound.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Retrieve /analytics/admin/assessment-flows. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /analytics/admin/insights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/analytics/admin/insights?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "analytics",
+                "admin",
+                "insights"
+              ],
+              "query": [
+                {
+                  "key": "regionId",
+                  "value": "",
+                  "description": "Region UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "cycleId",
+                  "value": "",
+                  "description": "Cycle UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Participant role.",
+                  "disabled": true
+                },
+                {
+                  "key": "cycleStatus",
+                  "value": "",
+                  "description": "Cycle lifecycle status.",
+                  "disabled": true
+                },
+                {
+                  "key": "participantStatus",
+                  "value": "",
+                  "description": "PENDING, IN_PROGRESS, or SUBMITTED.",
+                  "disabled": true
+                },
+                {
+                  "key": "reportStatus",
+                  "value": "",
+                  "description": "Report status.",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "ISO-8601 lower bound.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "ISO-8601 upper bound.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Retrieve /analytics/admin/insights. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        }
+      ]
+    }
+  ]
+}

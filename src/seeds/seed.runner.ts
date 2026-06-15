@@ -6,6 +6,7 @@ import { seedRegions } from './region.seed';
 import { seedRoles } from './role.seed';
 import { seedAssessmentTemplates } from './assessment-template.seed';
 import { seedLearningResources } from './learning-resource.seed';
+import { clearLocalDatabase } from './clear-local-db.seed';
 export type SeedTarget =
   | 'regions'
   | 'permissions'
@@ -13,10 +14,12 @@ export type SeedTarget =
   | 'admin'
   | 'assessment-templates'
   | 'learning-resources'
+  | 'clear-local'
   | 'all';
 export async function runSeeds(target: SeedTarget = 'all'): Promise<void> {
   await connectDatabase();
   try {
+    if (target === 'clear-local') await clearLocalDatabase();
     if (target === 'regions' || target === 'all') await seedRegions();
     if (target === 'permissions' || target === 'all') await seedPermissions();
     if (target === 'roles' || target === 'all') {

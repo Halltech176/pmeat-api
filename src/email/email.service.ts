@@ -9,6 +9,7 @@ interface EmailPayload {
   to: string;
   subject: string;
   html: string;
+  attachments?: EmailJobData['attachments'];
 }
 
 let smtpTransporter: Transporter | undefined;
@@ -34,6 +35,7 @@ function payloadFrom(data: EmailJobData, rendered: RenderedEmail): EmailPayload 
     to: data.to,
     subject: rendered.subject,
     html: rendered.html,
+    attachments: data.attachments,
   };
 }
 
@@ -54,6 +56,11 @@ async function sendWithSmtp(payload: EmailPayload): Promise<void> {
     to: payload.to,
     subject: payload.subject,
     html: payload.html,
+    attachments: payload.attachments?.map((attachment) => ({
+      filename: attachment.filename,
+      contentType: attachment.contentType,
+      content: Buffer.from(attachment.contentBase64, 'base64'),
+    })),
   });
   logger.info(
     {
@@ -107,6 +114,11 @@ async function sendWithZepto(payload: EmailPayload): Promise<void> {
       to: [{ email_address: { address: payload.to } }],
       subject: payload.subject,
       htmlbody: payload.html,
+      attachments: payload.attachments?.map((attachment) => ({
+        name: attachment.filename,
+        mime_type: attachment.contentType,
+        content: attachment.contentBase64,
+      })),
     },
   );
   logger.info(

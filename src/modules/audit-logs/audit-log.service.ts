@@ -1,6 +1,5 @@
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { AuditJobData, JobEvents } from '../../jobs/job.types';
-import { prisma } from '../../database/prisma';
 import { AuditLogRepository } from './audit-log.repository';
 import { AuditLogQuery } from './audit-log.dto';
 
@@ -22,12 +21,7 @@ export const AuditLogService = {
           .filter((actorId): actorId is string => Boolean(actorId && uuidPattern.test(actorId))),
       ),
     ];
-    const actors = actorIds.length
-      ? await prisma.user.findMany({
-          where: { id: { in: actorIds } },
-          select: { id: true, firstName: true, lastName: true, email: true },
-        })
-      : [];
+    const actors = actorIds.length ? await AuditLogRepository.findActorsByIds(actorIds) : [];
     const actorsById = new Map(actors.map((actor) => [actor.id, actor]));
 
     return {

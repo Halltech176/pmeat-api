@@ -1,0 +1,414 @@
+import fs from 'fs';
+import path from 'path';
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Endpoint = {
+  folder: string;
+  method: Method;
+  path: string;
+  description: string;
+};
+
+const root = process.cwd();
+const outputDir = path.join(root, 'postman');
+
+const routers = [
+  ['Auth', '/auth', 'src/modules/auth/auth.routes.ts', 'authRoutes'],
+  ['Users', '/users', 'src/modules/users/user.routes.ts', 'userRoutes'],
+  ['Roles', '/roles', 'src/modules/roles/role.routes.ts', 'roleRoutes'],
+  [
+    'Permissions',
+    '/permissions',
+    'src/modules/permissions/permission.routes.ts',
+    'permissionRoutes',
+  ],
+  ['Regions', '/regions', 'src/modules/regions/region.routes.ts', 'regionRoutes'],
+  ['Audit Logs', '/audit-logs', 'src/modules/audit-logs/audit-log.routes.ts', 'auditLogRoutes'],
+  [
+    'Assessment Templates',
+    '/assessment-templates',
+    'src/modules/assessment-templates/assessment-template.routes.ts',
+    'assessmentTemplateRoutes',
+  ],
+  [
+    'Assessment Cycles',
+    '/assessment-cycles',
+    'src/modules/assessment-cycles/assessment-cycles.routes.ts',
+    'assessmentCycleRoutes',
+  ],
+  [
+    'Public Assessment Cycles',
+    '/public/assessment-cycles',
+    'src/modules/assessment-cycles/assessment-cycles.routes.ts',
+    'publicAssessmentCycleRoutes',
+  ],
+  [
+    'Assessment Attempts',
+    '/assessment-attempts',
+    'src/modules/assessment-attempts/assessment-attempt.routes.ts',
+    'assessmentAttemptRoutes',
+  ],
+  [
+    'Notifications',
+    '/notifications',
+    'src/modules/notifications/notification.routes.ts',
+    'notificationRoutes',
+  ],
+  ['Reports', '/reports', 'src/modules/reports/report.routes.ts', 'reportRoutes'],
+  [
+    'Learning Resources',
+    '/learning-resources',
+    'src/modules/reports/report.routes.ts',
+    'learningResourceRoutes',
+  ],
+  ['Report Exports', '/report-exports', 'src/modules/reports/export.routes.ts', 'exportRoutes'],
+  ['Workspaces', '/workspaces', 'src/modules/workspaces/workspace.routes.ts', 'workspaceRoutes'],
+  ['Analytics', '/analytics', 'src/modules/analytics/analytics.routes.ts', 'analyticsRoutes'],
+] as const;
+
+const purpose: Record<string, string> = {
+  'GET /users':
+    'List users with search, filtering, sorting, pagination, and optional region grouping.',
+  'GET /assessment-templates':
+    'List reusable questionnaire templates, including role-targeted filtering.',
+  'GET /assessment-cycles': 'List assessment-cycle snapshots and lifecycle status.',
+  'POST /assessment-cycles':
+    'Create a draft, scheduled, or active cycle using roleTemplateIds or custom sections.',
+  'POST /assessment-cycles/:id/publish':
+    'Validate and publish a draft cycle; future cycles become scheduled.',
+  'POST /assessment-cycles/:id/review':
+    'Move an active cycle into supervisor review before the scheduled end transition.',
+  'POST /assessment-attempts/start':
+    'Start or resume the eligible PM self-assessment or BA/LCI feedback attempt.',
+  'PATCH /assessment-attempts/:id/responses':
+    'Save one or more typed answers and return compact next-action navigation.',
+  'POST /assessment-attempts/:id/submit': 'Validate completeness and submit an attempt.',
+  'POST /reports/generate':
+    'Generate one immutable PM result and enqueue durable email, notification, PDF, and audit delivery.',
+  'POST /reports/generate/bulk': 'Generate results for up to 100 unique PM IDs.',
+  'GET /analytics/pm/self-assessment/:cycleId':
+    'Return the authenticated PM’s self-assessment analytics for one cycle.',
+  'GET /workspaces/me': 'Return the authenticated user’s role-specific actionable work queue.',
+};
+
+const queries: Record<string, Array<[string, string]>> = {
+  'GET /users': [
+    ['q', 'Search name, email, organization, location, role, region name, or region code.'],
+    ['role', 'Case-insensitive role alias: ADMIN, SUPERVISOR, PM, BA, or LCI.'],
+    ['roles.name', 'Canonical nested-role filter; equivalent to role.'],
+    ['status', 'active, pending, inactive, suspended, or deleted.'],
+    ['regionId', 'Filter by region UUID.'],
+    ['regionName', 'Filter by region name.'],
+    ['regionCode', 'Filter by region code.'],
+    ['supervisorId', 'Filter by supervisor UUID.'],
+    ['groupBy', 'Set to region for grouped region counts.'],
+    [
+      'sortBy',
+      'createdAt, firstName, lastName, email, status, regionName, regionCode, or count when grouped.',
+    ],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number; default 1.'],
+    ['limit', 'Page size; maximum 100.'],
+  ],
+  'GET /assessment-templates': [
+    ['search', 'Search template name or description.'],
+    ['status', 'DRAFT or ACTIVE.'],
+    ['targetRoles', 'Role contained by the template: PM, BA, or LCI.'],
+    ['isActive', 'true or false.'],
+    ['createdById', 'Creator UUID.'],
+    ['sortBy', 'name, status, targetRoles, isActive, or createdAt.'],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number.'],
+    ['limit', 'Page size.'],
+  ],
+  'GET /assessment-cycles': [
+    ['search', 'Search cycle name or description.'],
+    ['status', 'DRAFT, SCHEDULED, ACTIVE, UNDER_REVIEW, COMPLETED, or CANCELLED.'],
+    ['frequency', 'Cycle frequency.'],
+    ['creationMode', 'TEMPLATE_BASED or CUSTOM.'],
+    ['regionId', 'Region UUID.'],
+    ['templateId', 'Find cycles copied from a template snapshot.'],
+    ['startDateGte', 'Start-date lower bound.'],
+    ['endDateLte', 'End-date upper bound.'],
+    ['sortBy', 'name, status, frequency, creationMode, startDate, endDate, or createdAt.'],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number.'],
+    ['limit', 'Page size.'],
+  ],
+  'GET /notifications': [
+    ['q', 'Search notification title or message; search is an alias.'],
+    ['type', 'Notification event type.'],
+    ['entityType', 'Related entity type.'],
+    ['entityId', 'Related entity UUID.'],
+    ['read', 'true or false.'],
+    ['from', 'ISO-8601 creation lower bound.'],
+    ['to', 'ISO-8601 creation upper bound.'],
+    ['sortBy', 'createdAt, readAt, or type.'],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number.'],
+    ['limit', 'Page size.'],
+  ],
+  'GET /reports': [
+    ['assessmentCycleId', 'Cycle UUID.'],
+    ['pmId', 'PM UUID.'],
+    ['status', 'PENDING, PROCESSING, COMPLETED, or FAILED.'],
+    ['sortBy', 'createdAt, generatedAt, or overallScore.'],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number.'],
+    ['limit', 'Page size.'],
+  ],
+  'GET /learning-resources': [
+    ['search', 'Search resource title, description, or provider.'],
+    ['isActive', 'true or false.'],
+    ['provider', 'Provider name.'],
+    ['competency', 'Competency tag.'],
+    ['page', 'Page number.'],
+    ['limit', 'Page size.'],
+  ],
+  'GET /analytics/admin/users': [
+    ['regionId', 'Region UUID.'],
+    ['role', 'ADMIN, SUPERVISOR, PM, BA, or LCI; case-insensitive.'],
+    ['status', 'active, pending, inactive, or suspended.'],
+    ['from', 'ISO-8601 creation lower bound.'],
+    ['to', 'ISO-8601 creation upper bound.'],
+  ],
+  'GET /analytics/admin/assessment-flows': [
+    ['regionId', 'Region UUID.'],
+    ['cycleId', 'Cycle UUID.'],
+    ['role', 'Participant role.'],
+    ['cycleStatus', 'Cycle lifecycle status.'],
+    ['participantStatus', 'PENDING, IN_PROGRESS, or SUBMITTED.'],
+    ['reportStatus', 'PENDING, PROCESSING, COMPLETED, or FAILED.'],
+    ['from', 'ISO-8601 lower bound.'],
+    ['to', 'ISO-8601 upper bound.'],
+  ],
+  'GET /analytics/admin/insights': [
+    ['regionId', 'Region UUID.'],
+    ['cycleId', 'Cycle UUID.'],
+    ['role', 'Participant role.'],
+    ['cycleStatus', 'Cycle lifecycle status.'],
+    ['participantStatus', 'PENDING, IN_PROGRESS, or SUBMITTED.'],
+    ['reportStatus', 'Report status.'],
+    ['from', 'ISO-8601 lower bound.'],
+    ['to', 'ISO-8601 upper bound.'],
+  ],
+};
+
+const bodies: Record<string, unknown> = {
+  'POST /auth/login': { email: '{{adminEmail}}', password: '{{adminPassword}}' },
+  'POST /users/pm-assignments': { pmId: '{{pmId}}', assigneeId: '{{stakeholderId}}' },
+  'POST /assessment-templates': {
+    name: 'PM Partnership Effectiveness Self-Assessment',
+    description: 'Draft role-targeted assessment template.',
+    targetRoles: ['PM'],
+  },
+  'POST /assessment-cycles': {
+    name: 'PMEAT Quarter 3',
+    description: 'PM self-assessment with separate BA and LCI feedback snapshots.',
+    frequency: 'QUARTERLY',
+    creationMode: 'TEMPLATE_BASED',
+    startDate: '2026-07-01T00:00:00.000Z',
+    endDate: '2026-09-30T23:59:59.999Z',
+    reviewEndDate: '2026-10-07T23:59:59.999Z',
+    targetRoles: ['PM', 'BA', 'LCI'],
+    roleTemplateIds: {
+      PM: '{{pmTemplateId}}',
+      BA: '{{baTemplateId}}',
+      LCI: '{{lciTemplateId}}',
+    },
+  },
+  'POST /assessment-attempts/start': {
+    assessmentCycleId: '{{cycleId}}',
+    targetPmId: '{{targetPmId}}',
+  },
+  'PATCH /assessment-attempts/:id/responses': {
+    responses: [
+      {
+        questionId: '{{questionId}}',
+        ratingValue: 5,
+        narrativeEvidence: 'A specific result and observable evidence.',
+      },
+    ],
+  },
+  'PATCH /reports/commentaries/:id': {
+    commentary: 'A specific, evidence-based supervisor review with development context.',
+    submit: true,
+  },
+  'POST /reports/generate': { assessmentCycleId: '{{cycleId}}', pmId: '{{pmId}}' },
+  'POST /reports/generate/bulk': {
+    assessmentCycleId: '{{cycleId}}',
+    pmIds: ['{{pmId}}'],
+  },
+  'POST /report-exports': { assessmentResultId: '{{reportId}}', format: 'PDF' },
+};
+
+function parseEndpoints(): Endpoint[] {
+  const endpoints: Endpoint[] = [
+    { folder: 'Service', method: 'GET', path: '/health', description: 'Service liveness check.' },
+    { folder: 'Service', method: 'GET', path: '/', description: 'Service discovery root.' },
+    { folder: 'Service', method: 'GET', path: '', description: 'Versioned API discovery root.' },
+  ];
+  for (const [folder, prefix, relativeFile, routerName] of routers) {
+    const source = fs.readFileSync(path.join(root, relativeFile), 'utf8');
+    const expression = new RegExp(
+      `${routerName}\\.(get|post|patch|delete)\\(\\s*['"]([^'"]+)['"]`,
+      'g',
+    );
+    for (const match of source.matchAll(expression)) {
+      const method = match[1].toUpperCase() as Method;
+      const routePath = match[2] === '/' ? '' : match[2];
+      const endpointPath = `${prefix}${routePath}`;
+      const key = `${method} ${endpointPath}`;
+      endpoints.push({
+        folder,
+        method,
+        path: endpointPath,
+        description:
+          purpose[key] ??
+          `${method === 'GET' ? 'Retrieve' : method === 'POST' ? 'Create or execute' : method === 'PATCH' ? 'Update' : 'Delete'} ${endpointPath}. See the PMEAT Postman API documentation for fields, permissions, and business rules.`,
+      });
+    }
+  }
+  return endpoints;
+}
+
+function postmanPath(value: string): string[] {
+  return value
+    .split('/')
+    .filter(Boolean)
+    .map((part) => part.replace(/^:/, '{{').replace(/$/, part.startsWith(':') ? '}}' : ''));
+}
+
+function requestItem(endpoint: Endpoint) {
+  const key = `${endpoint.method} ${endpoint.path}`;
+  const query = (queries[key] ?? []).map(([name, description]) => ({
+    key: name,
+    value: '',
+    description,
+    disabled: true,
+  }));
+  const body = bodies[key];
+  const isPublic =
+    endpoint.folder === 'Service' ||
+    endpoint.folder === 'Public Assessment Cycles' ||
+    endpoint.folder === 'Regions' ||
+    (endpoint.folder === 'Auth' &&
+      endpoint.path !== '/auth/logout' &&
+      endpoint.path !== '/auth/me');
+  return {
+    name: `${endpoint.method} ${endpoint.path || '/api/v1'}`,
+    request: {
+      method: endpoint.method,
+      header:
+        endpoint.method === 'GET'
+          ? []
+          : [
+              { key: 'Content-Type', value: 'application/json' },
+              {
+                key: 'Idempotency-Key',
+                value: '{{$guid}}',
+                description: 'Required only on routes documented as idempotent.',
+                disabled: true,
+              },
+            ],
+      ...(isPublic ? { auth: { type: 'noauth' } } : {}),
+      ...(body
+        ? {
+            body: {
+              mode: 'raw',
+              raw: JSON.stringify(body, null, 2),
+              options: { raw: { language: 'json' } },
+            },
+          }
+        : {}),
+      url: {
+        raw: `{{apiBaseUrl}}${endpoint.path}${query.length ? '?' : ''}`,
+        host: ['{{apiBaseUrl}}'],
+        path: postmanPath(endpoint.path),
+        query,
+      },
+      description: endpoint.description,
+    },
+  };
+}
+
+const endpoints = parseEndpoints();
+const folders = [...new Set(endpoints.map((endpoint) => endpoint.folder))].map((folder) => ({
+  name: folder,
+  item: endpoints.filter((endpoint) => endpoint.folder === folder).map(requestItem),
+}));
+
+const collection = {
+  info: {
+    _postman_id: 'f0a7a23f-d304-4c85-a19e-ec86ad4a5b7a',
+    name: 'PMEAT API',
+    description:
+      'Generated from the Express router inventory. Field semantics, response formats, access rules, and end-to-end workflows are documented in .codex-docs/POSTMAN_API_DOCUMENTATION.md.',
+    schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+  },
+  auth: {
+    type: 'bearer',
+    bearer: [{ key: 'token', value: '{{accessToken}}', type: 'string' }],
+  },
+  event: [
+    {
+      listen: 'test',
+      script: {
+        type: 'text/javascript',
+        exec: [
+          'if (pm.request.url.toString().includes("/auth/login") && pm.response.code === 200) {',
+          '  const json = pm.response.json();',
+          '  if (json.data?.tokens?.accessToken) pm.environment.set("accessToken", json.data.tokens.accessToken);',
+          '  if (json.data?.tokens?.refreshToken) pm.environment.set("refreshToken", json.data.tokens.refreshToken);',
+          '}',
+        ],
+      },
+    },
+  ],
+  variable: [{ key: 'apiBaseUrl', value: 'http://localhost:3000/api/v1' }],
+  item: folders,
+};
+
+const environment = {
+  id: '7ee3ad36-21ee-4da9-af18-8c1c62eb5a7a',
+  name: 'PMEAT Local',
+  values: [
+    ['apiBaseUrl', 'http://localhost:3000/api/v1'],
+    ['accessToken', ''],
+    ['refreshToken', ''],
+    ['adminEmail', 'admin@pmeat.org'],
+    ['adminPassword', 'Admin@PMEAT2026!'],
+    ['userId', ''],
+    ['pmId', ''],
+    ['stakeholderId', ''],
+    ['targetPmId', ''],
+    ['pmTemplateId', ''],
+    ['baTemplateId', ''],
+    ['lciTemplateId', ''],
+    ['cycleId', ''],
+    ['attemptId', ''],
+    ['questionId', ''],
+    ['reportId', ''],
+  ].map(([key, value]) => ({ key, value, enabled: true, type: 'default' })),
+  _postman_variable_scope: 'environment',
+  _postman_exported_at: new Date().toISOString(),
+  _postman_exported_using: 'PMEAT generate-postman.ts',
+};
+
+fs.mkdirSync(outputDir, { recursive: true });
+fs.writeFileSync(
+  path.join(outputDir, 'PMEAT API.postman_collection.json'),
+  `${JSON.stringify(collection, null, 2)}\n`,
+);
+fs.writeFileSync(
+  path.join(outputDir, 'PMEAT Local.postman_environment.json'),
+  `${JSON.stringify(environment, null, 2)}\n`,
+);
+fs.writeFileSync(
+  path.join(outputDir, 'ENDPOINT_INDEX.md'),
+  `# PMEAT Generated Endpoint Index\n\nGenerated from Express routers. Total: **${endpoints.length}**.\n\n${endpoints
+    .map((endpoint) => `- \`${endpoint.method} /api/v1${endpoint.path}\` - ${endpoint.description}`)
+    .join('\n')}\n`,
+);
+
+process.stdout.write(`Generated Postman collection with ${endpoints.length} endpoints.\n`);

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 import { descriptionSchema, labelSchema } from '../../common/validation/common.schemas';
+import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
+import { RoleNames } from '../../common/constants/app.constants';
 
 export const QuestionTypes = [
   'RATING',
@@ -9,25 +11,85 @@ export const QuestionTypes = [
   'SINGLE_CHOICE',
   'MULTIPLE_CHOICE',
 ] as const;
-export const DEFAULT_NARRATIVE_PROMPT =
-  'Please explain your answer and provide specific evidence or examples.';
+export { DEFAULT_NARRATIVE_PROMPT };
 const OptionQuestionTypes = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
+export const AssessmentTemplateTargetRoles = [RoleNames.PM, RoleNames.BA, RoleNames.LCI] as const;
 
 const orderSchema = z.coerce.number().int().positive();
 const scoreSchema = z.coerce.number().int();
+export const ResultClassifications = [
+  'EXCEPTIONAL',
+  'STRONG',
+  'DEVELOPING',
+  'NEEDS_SUPPORT',
+] as const;
 const classificationThresholdSchema = z
   .object({
-    classification: z.enum(['EXCEPTIONAL', 'STRONG', 'DEVELOPING', 'NEEDS_SUPPORT']),
+    classification: z.enum(ResultClassifications),
+    name: labelSchema.optional(),
     minPercent: z.number().min(0).max(100),
   })
   .strict();
 export const classificationThresholdsSchema = z
   .array(classificationThresholdSchema)
-  .length(4)
+  .max(4)
   .refine(
     (items) => new Set(items.map((item) => item.classification)).size === items.length,
     'Each classification may appear only once.',
   );
+export const publishableClassificationThresholdsSchema = z
+  .array(classificationThresholdSchema)
+  .length(4)
+  .superRefine((items, ctx) => {
+    const byClassification = new Map(items.map((item) => [item.classification, item]));
+    for (const classification of ResultClassifications) {
+      if (!byClassification.has(classification)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `${classification} classification is required.`,
+        });
+      }
+    }
+    if (new Set(items.map((item) => item.minPercent)).size !== items.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Classification minimum percentages must be unique.',
+      });
+    }
+    const exceptional = byClassification.get('EXCEPTIONAL')?.minPercent;
+    const strong = byClassification.get('STRONG')?.minPercent;
+    const developing = byClassification.get('DEVELOPING')?.minPercent;
+    const needsSupport = byClassification.get('NEEDS_SUPPORT')?.minPercent;
+    if (
+      exceptional !== undefined &&
+      strong !== undefined &&
+      developing !== undefined &&
+      needsSupport !== undefined &&
+      !(exceptional > strong && strong > developing && developing > needsSupport)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'Thresholds must descend in this order: EXCEPTIONAL, STRONG, DEVELOPING, NEEDS_SUPPORT.',
+      });
+    }
+    if (needsSupport !== undefined && needsSupport !== 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [items.findIndex((item) => item.classification === 'NEEDS_SUPPORT'), 'minPercent'],
+        message: 'NEEDS_SUPPORT minPercent must be 0 so every score can be classified.',
+      });
+    }
+    const names = items
+      .map((item) => item.name?.trim().toLowerCase())
+      .filter((name): name is string => Boolean(name));
+    if (new Set(names).size !== names.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Classification display names must be unique.',
+      });
+    }
+  });
 
 const optionShape = {
   id: uuidSchema.optional(),
@@ -56,14 +118,18 @@ const questionShape = {
   order: orderSchema,
   minScore: z.coerce.number().int().positive().optional(),
   maxScore: z.coerce.number().int().positive().optional(),
+  trueScore: scoreSchema.optional(),
+  falseScore: scoreSchema.optional(),
   options: z.array(optionSchema).optional().default([]),
 };
 
 function validateOptionRules(
   question: {
     questionType?: QuestionType;
-    minScore?: number;
-    maxScore?: number;
+    minScore?: number | null;
+    maxScore?: number | null;
+    trueScore?: number | null;
+    falseScore?: number | null;
     options?: Array<{ value: string; order: number }>;
   },
   ctx: z.RefinementCtx,
@@ -85,8 +151,8 @@ function validateOptionRules(
       });
     }
     if (
-      question.minScore !== undefined &&
-      question.maxScore !== undefined &&
+      question.minScore != null &&
+      question.maxScore != null &&
       question.minScore >= question.maxScore
     ) {
       ctx.addIssue({
@@ -100,6 +166,24 @@ function validateOptionRules(
       code: z.ZodIssueCode.custom,
       path: ['minScore'],
       message: 'minScore and maxScore are only allowed for rating questions.',
+    });
+  }
+
+  if (question.questionType === 'BOOLEAN') {
+    const hasTrueScore = question.trueScore !== undefined;
+    const hasFalseScore = question.falseScore !== undefined;
+    if (hasTrueScore !== hasFalseScore) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [hasTrueScore ? 'falseScore' : 'trueScore'],
+        message: 'BOOLEAN questions must define both trueScore and falseScore together.',
+      });
+    }
+  } else if (question.trueScore !== undefined || question.falseScore !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['trueScore'],
+      message: 'trueScore and falseScore are only allowed for boolean questions.',
     });
   }
 
@@ -190,6 +274,8 @@ export const createAssessmentTemplateQuestionSchema = z
     order: questionShape.order,
     minScore: questionShape.minScore,
     maxScore: questionShape.maxScore,
+    trueScore: questionShape.trueScore,
+    falseScore: questionShape.falseScore,
     options: questionShape.options,
   })
   .strict()
@@ -212,6 +298,8 @@ export const updateAssessmentTemplateQuestionSchema = z
     order: orderSchema.optional(),
     minScore: z.coerce.number().int().positive().optional(),
     maxScore: z.coerce.number().int().positive().optional(),
+    trueScore: scoreSchema.optional(),
+    falseScore: scoreSchema.optional(),
     options: z.array(optionSchema).optional(),
   })
   .strict()
@@ -236,6 +324,27 @@ export const updateAssessmentTemplateQuestionSchema = z
         message: 'minScore and maxScore are only allowed for rating questions.',
       });
     }
+    if (question.questionType === 'BOOLEAN') {
+      const hasTrueScore = question.trueScore !== undefined;
+      const hasFalseScore = question.falseScore !== undefined;
+      if (hasTrueScore !== hasFalseScore) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [hasTrueScore ? 'falseScore' : 'trueScore'],
+          message: 'BOOLEAN questions must define both trueScore and falseScore together.',
+        });
+      }
+    }
+    if (
+      question.questionType !== 'BOOLEAN' &&
+      (question.trueScore !== undefined || question.falseScore !== undefined)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['trueScore'],
+        message: 'trueScore and falseScore are only allowed for boolean questions.',
+      });
+    }
     if (
       question.minScore !== undefined &&
       question.maxScore !== undefined &&
@@ -254,6 +363,7 @@ export const createAssessmentTemplateSchema = z
   .object({
     name: labelSchema,
     description: descriptionSchema.optional(),
+    targetRoles: z.array(z.enum(AssessmentTemplateTargetRoles)).max(3).optional().default([]),
     classificationThresholds: classificationThresholdsSchema.optional(),
     sections: z.array(assessmentTemplateSectionSchema).optional().default([]),
   })
@@ -276,7 +386,7 @@ export const updateAssessmentTemplateSchema = z
   .object({
     name: labelSchema.optional(),
     description: descriptionSchema.optional().nullable(),
-    isActive: z.boolean().optional(),
+    targetRoles: z.array(z.enum(AssessmentTemplateTargetRoles)).max(3).optional(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     sections: z.array(assessmentTemplateSectionSchema).min(1).optional(),
   })
@@ -303,6 +413,9 @@ export const listAssessmentTemplatesQuerySchema = z
     sort: z.string().optional(),
     sortBy: z.string().optional(),
     order: z.enum(['asc', 'desc']).optional(),
+    sortOrder: z.enum(['asc', 'desc']).optional(),
+    status: z.enum(['DRAFT', 'ACTIVE']).optional(),
+    targetRole: z.enum(AssessmentTemplateTargetRoles).optional(),
     isActive: z.enum(['true', 'false']).optional(),
     createdById: uuidSchema.optional(),
   })
@@ -321,6 +434,8 @@ export interface IAssessmentTemplateQuestion {
   order: number;
   minScore?: number | null;
   maxScore?: number | null;
+  trueScore?: number | null;
+  falseScore?: number | null;
   options: IAssessmentTemplateQuestionOption[];
   createdAt: Date;
   updatedAt: Date;
@@ -353,6 +468,8 @@ export interface IAssessmentTemplate {
   name: string;
   description?: string | null;
   classificationThresholds: unknown;
+  targetRoles: Array<(typeof AssessmentTemplateTargetRoles)[number]>;
+  status: 'DRAFT' | 'ACTIVE';
   isActive: boolean;
   createdById?: string | null;
   updatedById?: string | null;
@@ -362,13 +479,26 @@ export interface IAssessmentTemplate {
   sections: IAssessmentTemplateSection[];
 }
 
-export const AssessmentTemplateAllowedFilters = ['isActive', 'createdById', 'createdAt'] as const;
-export const AssessmentTemplateAllowedSortFields = ['name', 'isActive', 'createdAt'] as const;
+export const AssessmentTemplateAllowedFilters = [
+  'status',
+  'targetRoles',
+  'isActive',
+  'createdById',
+  'createdAt',
+] as const;
+export const AssessmentTemplateAllowedSortFields = [
+  'name',
+  'status',
+  'targetRoles',
+  'isActive',
+  'createdAt',
+] as const;
 export const AssessmentTemplateSearchableFields = ['name', 'description'] as const;
 export const AssessmentTemplateSelectableFields = [
   'id',
   'name',
   'description',
+  'status',
   'isActive',
   'createdById',
   'updatedById',

@@ -6,6 +6,8 @@ import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { RegionService } from '../regions/region.service';
+import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
+import { publishableClassificationThresholdsSchema } from '../assessment-templates/assessment-template.dto';
 import {
   CancelAssessmentCycleDto,
   CreateAssessmentCycleQuestionsDto,
@@ -48,9 +50,9 @@ async function requiredDefaultRegionId(): Promise<string> {
   return region.id;
 }
 
-async function assertTemplateActive(assessmentTemplateId: string): Promise<void> {
-  const template = await AssessmentCycleRepository.findTemplateById(assessmentTemplateId);
-  if (!template || !template.isActive) {
+async function assertTemplateActive(templateId: string, targetRole: RoleName) {
+  const template = await AssessmentCycleRepository.findTemplateById(templateId);
+  if (!template || !template.isActive || template.status !== 'ACTIVE') {
     throw NotFoundError('Assessment template not found or inactive.');
   }
   if (
@@ -61,34 +63,41 @@ async function assertTemplateActive(assessmentTemplateId: string): Promise<void>
       'Assessment template must have at least one section and one question before use.',
     );
   }
+  if (template.targetRoles.length > 0 && !template.targetRoles.includes(targetRole)) {
+    throw UnprocessableError(
+      `Assessment template is not configured for the ${targetRole} respondent role.`,
+    );
+  }
+  return template;
 }
 
 async function assertCycleTemplatesActive(cycle: {
   creationMode: 'TEMPLATE_BASED' | 'CUSTOM';
-  assessmentTemplateId?: string | null;
-  stakeholderFeedbackTemplateId?: string | null;
+  roleTemplateIds?: unknown;
   targetRoles: RoleName[];
 }): Promise<void> {
   if (cycle.creationMode === 'CUSTOM') {
-    if (cycle.assessmentTemplateId || cycle.stakeholderFeedbackTemplateId) {
+    if (
+      cycle.roleTemplateIds &&
+      typeof cycle.roleTemplateIds === 'object' &&
+      Object.keys(cycle.roleTemplateIds).length > 0
+    ) {
       throw UnprocessableError('Custom cycles cannot reference assessment templates.');
     }
     return;
   }
-  if (!cycle.assessmentTemplateId) {
-    throw UnprocessableError('assessmentTemplateId is required for template-based cycles.');
-  }
-  await assertTemplateActive(cycle.assessmentTemplateId);
-  const requiresStakeholderTemplate = cycle.targetRoles.some(
-    (role) => role === RoleNames.BA || role === RoleNames.LCI,
-  );
-  if (requiresStakeholderTemplate && !cycle.stakeholderFeedbackTemplateId) {
-    throw UnprocessableError(
-      'A stakeholder feedback template is required when BA or LCI roles are targeted.',
-    );
-  }
-  if (cycle.stakeholderFeedbackTemplateId) {
-    await assertTemplateActive(cycle.stakeholderFeedbackTemplateId);
+  const configuredRoleTemplateIds =
+    cycle.roleTemplateIds && typeof cycle.roleTemplateIds === 'object'
+      ? (cycle.roleTemplateIds as Partial<Record<RoleName, string>>)
+      : {};
+  for (const role of cycle.targetRoles) {
+    const templateId = configuredRoleTemplateIds[role];
+    if (!templateId) {
+      throw UnprocessableError(
+        `A ${role} assessment template is required when ${role} is targeted.`,
+      );
+    }
+    await assertTemplateActive(templateId, role);
   }
 }
 
@@ -106,6 +115,7 @@ function assertCycleStructureComplete(cycle: {
   targetRoles: RoleName[];
   sections?: Array<{
     audience: 'SELF' | 'STAKEHOLDER';
+    targetRole?: RoleName | null;
     questions: Array<unknown>;
   }>;
 }): void {
@@ -120,6 +130,20 @@ function assertCycleStructureComplete(cycle: {
   if (cycle.targetRoles.includes(RoleNames.PM) && selfSections.length === 0) {
     throw UnprocessableError('A self-assessment section is required when PM is targeted.');
   }
+  for (const role of cycle.targetRoles) {
+    const matchingSections = sections.filter(
+      (section) =>
+        section.targetRole === role ||
+        (!section.targetRole &&
+          ((role === RoleNames.PM && section.audience === 'SELF') ||
+            (role !== RoleNames.PM && section.audience === 'STAKEHOLDER'))),
+    );
+    if (matchingSections.length === 0) {
+      throw UnprocessableError(
+        `An assessment section is required for the ${role} respondent role.`,
+      );
+    }
+  }
   if (
     cycle.targetRoles.some((role) => role === RoleNames.BA || role === RoleNames.LCI) &&
     stakeholderSections.length === 0
@@ -133,7 +157,6 @@ function assertCycleStructureComplete(cycle: {
 async function assertNoOverlap(cycle: {
   id?: string;
   regionId: string;
-  assessmentTemplateId?: string | null;
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
@@ -280,6 +303,19 @@ function stakeholderRoles(roles: RoleName[]): RoleName[] {
   return roles.filter((role) => role === RoleNames.BA || role === RoleNames.LCI);
 }
 
+function stakeholderRoleLabel(
+  assignment: {
+    assignee: { roles?: Array<{ role: { name: string } }> };
+  },
+  targetedRoles: RoleName[],
+): string {
+  return (
+    assignment.assignee.roles
+      ?.map(({ role }) => role.name)
+      .find((role) => targetedRoles.includes(role as RoleName)) ?? targetedRoles.join('/')
+  );
+}
+
 async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
   let sent = 0;
   logger.info(
@@ -362,12 +398,13 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
       'Resolved stakeholder feedback recipients',
     );
     for (const assignment of assignments) {
+      const roleLabel = stakeholderRoleLabel(assignment, feedbackRoles);
       await emitCycleEmail('assessment_assigned', cycle, {
         ...assignment.assignee,
         pmId: assignment.pm.id,
         pmName: userFullName(assignment.pm),
-        roleLabel: feedbackRoles.join('/'),
-        assessmentKind: 'PM feedback assessment available',
+        roleLabel,
+        assessmentKind: `${roleLabel} feedback assessment available`,
       });
       sent += 1;
     }
@@ -398,12 +435,157 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
   return sent;
 }
 
+async function emitLifecycleMessage(
+  email: {
+    type: 'assessment_closed' | 'all_feedback_received' | 'supervisor_review_pending';
+    to: string;
+    firstName: string;
+    cycleName: string;
+    endDate?: string;
+    pmName?: string;
+    completionDate?: string;
+    assessmentUrl?: string;
+  },
+  notification: {
+    userId: string;
+    type: string;
+    title: string;
+    message: string;
+    cycleId: string;
+    actionUrl?: string;
+  },
+): Promise<void> {
+  await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+    userId: notification.userId,
+    email: email.to,
+    firstName: email.firstName,
+    metadata: { email },
+  });
+  await BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
+    metadata: {
+      userId: notification.userId,
+      type: notification.type,
+      title: notification.title,
+      message: notification.message,
+      entityType: 'assessmentCycle',
+      entityId: notification.cycleId,
+      actionUrl: notification.actionUrl,
+    },
+  });
+}
+
+async function notifyReviewStarted(cycle: IAssessmentCycle, now = new Date()): Promise<number> {
+  const recipients = await AssessmentCycleRepository.findReviewTransitionRecipients(cycle.id);
+  const submittedPmIds = new Set(
+    recipients.participants
+      .filter(
+        (participant) => participant.role === RoleNames.PM && participant.status === 'SUBMITTED',
+      )
+      .map((participant) => participant.user.id),
+  );
+  let sent = 0;
+
+  for (const participant of recipients.participants.filter((item) => item.status !== 'SUBMITTED')) {
+    await emitLifecycleMessage(
+      {
+        type: 'assessment_closed',
+        to: participant.user.email,
+        firstName: participant.user.firstName,
+        cycleName: cycle.name,
+        endDate: dateText(cycle.endDate),
+      },
+      {
+        userId: participant.user.id,
+        type: 'assessment_closed',
+        title: 'Assessment window closed',
+        message: `${cycle.name} closed on ${dateText(cycle.endDate)} without a completed submission from you.`,
+        cycleId: cycle.id,
+      },
+    );
+    sent += 1;
+  }
+
+  for (const request of recipients.feedbackRequests.filter((item) => item.status !== 'SUBMITTED')) {
+    await emitLifecycleMessage(
+      {
+        type: 'assessment_closed',
+        to: request.stakeholder.email,
+        firstName: request.stakeholder.firstName,
+        cycleName: cycle.name,
+        endDate: dateText(cycle.endDate),
+      },
+      {
+        userId: request.stakeholder.id,
+        type: 'assessment_closed',
+        title: 'Feedback window closed',
+        message: `${cycle.name} closed on ${dateText(cycle.endDate)} before your feedback for ${userFullName(request.targetPm)} was submitted.`,
+        cycleId: cycle.id,
+      },
+    );
+    sent += 1;
+  }
+
+  for (const commentary of recipients.commentaries.filter((item) =>
+    submittedPmIds.has(item.pm.id),
+  )) {
+    const actionUrl = `${appConfig.frontendUrl}/assessment-cycles/${cycle.id}/review?pmId=${commentary.pm.id}`;
+    await emitLifecycleMessage(
+      {
+        type: 'supervisor_review_pending',
+        to: commentary.supervisor.email,
+        firstName: commentary.supervisor.firstName,
+        cycleName: cycle.name,
+        pmName: userFullName(commentary.pm),
+        completionDate: dateText(now),
+        assessmentUrl: actionUrl,
+      },
+      {
+        userId: commentary.supervisor.id,
+        type: 'supervisor_review_pending',
+        title: 'Assessment ready for review',
+        message: `${userFullName(commentary.pm)}'s assessment for ${cycle.name} is ready for supervisor review.`,
+        cycleId: cycle.id,
+        actionUrl,
+      },
+    );
+    sent += 1;
+  }
+
+  for (const participant of recipients.participants.filter(
+    (item) => item.role === RoleNames.PM && item.status === 'SUBMITTED',
+  )) {
+    const feedback = recipients.feedbackRequests.filter(
+      (request) => request.targetPm.id === participant.user.id,
+    );
+    if (feedback.length === 0 || feedback.some((request) => request.status !== 'SUBMITTED')) {
+      continue;
+    }
+    await emitLifecycleMessage(
+      {
+        type: 'all_feedback_received',
+        to: participant.user.email,
+        firstName: participant.user.firstName,
+        cycleName: cycle.name,
+      },
+      {
+        userId: participant.user.id,
+        type: 'all_feedback_received',
+        title: 'Feedback collection completed',
+        message: `All assigned feedback for ${cycle.name} has been received and the assessment is moving to supervisor review.`,
+        cycleId: cycle.id,
+      },
+    );
+    sent += 1;
+  }
+
+  return sent;
+}
+
 async function validateReadyForScheduling(cycle: {
   id?: string;
   regionId: string;
   creationMode: 'TEMPLATE_BASED' | 'CUSTOM';
-  assessmentTemplateId?: string | null;
-  stakeholderFeedbackTemplateId?: string | null;
+  roleTemplateIds?: unknown;
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
@@ -411,6 +593,7 @@ async function validateReadyForScheduling(cycle: {
     audience: 'SELF' | 'STAKEHOLDER';
     questions: Array<unknown>;
   }>;
+  classificationThresholds?: unknown;
 }) {
   AssessmentCyclePolicy.validateCycle(cycle);
   AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
@@ -418,13 +601,21 @@ async function validateReadyForScheduling(cycle: {
   if (cycle.creationMode === 'CUSTOM' || cycle.id) {
     assertCycleStructureComplete(cycle);
   }
+  const thresholds = publishableClassificationThresholdsSchema.safeParse(
+    cycle.classificationThresholds ?? DEFAULT_CLASSIFICATION_THRESHOLDS,
+  );
+  if (!thresholds.success) {
+    throw UnprocessableError(
+      'Assessment cycle must define four valid classification thresholds before publishing.',
+      thresholds.error.flatten(),
+    );
+  }
   await assertNoOverlap(cycle);
 }
 
 async function validateDraft(cycle: {
   creationMode: 'TEMPLATE_BASED' | 'CUSTOM';
-  assessmentTemplateId?: string | null;
-  stakeholderFeedbackTemplateId?: string | null;
+  roleTemplateIds?: unknown;
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
@@ -459,7 +650,6 @@ export const AssessmentCycleService = {
       });
       await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CREATED, actorId, cycle.id, undefined, cycle);
       if (cycle.status === 'ACTIVE') {
-        await AssessmentCycleRepository.ensureParticipationSnapshot(cycle.id);
         await emitCycleEvent(
           JobEvents.ASSESSMENT_CYCLE_PUBLISHED,
           actorId,
@@ -489,7 +679,6 @@ export const AssessmentCycleService = {
   },
 
   async getAssessmentCycles(query: Record<string, unknown>) {
-    await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
     return AssessmentCycleRepository.findAll(query);
   },
 
@@ -500,11 +689,6 @@ export const AssessmentCycleService = {
   async updateAssessmentCycle(id: string, dto: UpdateAssessmentCycleDto, actorId: string) {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertEditable(existing, dto);
-    if (dto.assessmentTemplateId && dto.assessmentTemplateId !== existing.assessmentTemplateId) {
-      throw UnprocessableError(
-        'Assessment template cannot be changed after cycle creation. Create a new cycle from the desired template.',
-      );
-    }
     if (dto.classificationThresholds && existing.creationMode !== 'CUSTOM') {
       throw UnprocessableError(
         'Classification thresholds can only be edited directly on custom cycles.',
@@ -513,14 +697,13 @@ export const AssessmentCycleService = {
     const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, dto));
     AssessmentCyclePolicy.validateCycle(next);
     if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
-    if (dto.assessmentTemplateId || dto.stakeholderFeedbackTemplateId || dto.targetRoles) {
+    if (dto.targetRoles) {
       await assertCycleTemplatesActive(next);
     }
 
     if (
       dto.startDate ||
       dto.endDate ||
-      dto.assessmentTemplateId ||
       dto.targetRoles ||
       ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'].includes(existing.status)
     ) {
@@ -528,7 +711,6 @@ export const AssessmentCycleService = {
         await assertNoOverlap({
           id: existing.id,
           regionId: existing.regionId,
-          assessmentTemplateId: next.assessmentTemplateId,
           targetRoles: next.targetRoles,
           startDate: next.startDate,
           endDate: next.endDate,
@@ -556,7 +738,6 @@ export const AssessmentCycleService = {
     const published = await AssessmentCycleRepository.publish(id, actorId, status);
     if (!published) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PUBLISHED, actorId, id, existing, published);
-    await AssessmentCycleRepository.ensureParticipationSnapshot(published.id);
     const notifiedCount = published.status === 'ACTIVE' ? await notifyTargetUsers(published) : 0;
     logger.info(
       {
@@ -577,6 +758,7 @@ export const AssessmentCycleService = {
     const underReview = await AssessmentCycleRepository.startReview(id, actorId);
     if (!underReview) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_UPDATED, actorId, id, existing, underReview);
+    await notifyReviewStarted(underReview);
     return underReview;
   },
 
@@ -634,7 +816,6 @@ export const AssessmentCycleService = {
   },
 
   async getActiveAssessmentCyclesForUser(scope: ActorScope) {
-    await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
     if (!scope.regionId) return { data: [], meta: { total: 0 } };
     const roles = scope.actorRoles ?? [];
     const data = await AssessmentCycleRepository.findActiveForUser({
@@ -671,12 +852,13 @@ export const AssessmentCycleService = {
           targetRoles: feedbackRoles,
         });
         for (const assignment of pendingFeedback) {
+          const roleLabel = stakeholderRoleLabel(assignment, feedbackRoles);
           await emitCycleEmail('assessment_reminder', cycle, {
             ...assignment.assignee,
             pmId: assignment.pm.id,
             pmName: userFullName(assignment.pm),
-            roleLabel: feedbackRoles.join('/'),
-            assessmentKind: 'PM feedback assessment reminder',
+            roleLabel,
+            assessmentKind: `${roleLabel} feedback assessment reminder`,
           });
           sent += 1;
         }
@@ -685,12 +867,64 @@ export const AssessmentCycleService = {
     return { cycles: cycles.length, sent };
   },
 
+  async sendOverdueDraftCycleReminders(now = new Date()) {
+    const [cycles, admins] = await Promise.all([
+      AssessmentCycleRepository.findOverdueDraftCycles(now),
+      AssessmentCycleRepository.findActiveAdmins(),
+    ]);
+    const startOfDay = new Date(now);
+    startOfDay.setHours(0, 0, 0, 0);
+    let sent = 0;
+
+    for (const cycle of cycles) {
+      for (const admin of admins) {
+        if (
+          await AssessmentCycleRepository.hasDraftCycleReminderToday(cycle.id, admin.id, startOfDay)
+        ) {
+          continue;
+        }
+        const actionUrl = `${appConfig.frontendUrl}/assessment-cycles/${cycle.id}`;
+        await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+          userId: admin.id,
+          email: admin.email,
+          firstName: admin.firstName,
+          metadata: {
+            email: {
+              type: 'draft_cycle_overdue',
+              to: admin.email,
+              firstName: admin.firstName,
+              cycleName: cycle.name,
+              startDate: dateText(cycle.startDate),
+              assessmentUrl: actionUrl,
+            },
+          },
+        });
+        await BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
+          metadata: {
+            userId: admin.id,
+            type: 'draft_cycle_overdue',
+            title: 'Assessment cycle still in draft',
+            message: `${cycle.name} was due to start on ${dateText(cycle.startDate)} but has not been published.`,
+            entityType: 'assessmentCycle',
+            entityId: cycle.id,
+            actionUrl,
+          },
+        });
+        sent += 1;
+      }
+    }
+    return { cycles: cycles.length, admins: admins.length, sent };
+  },
+
   async synchronizeAssessmentCycleStatuses(now = new Date()) {
     const transitions = await AssessmentCycleRepository.transitionPublishedStatuses(now);
     let notifiedCount = 0;
     for (const cycle of transitions.activated) {
       await AssessmentCycleRepository.ensureParticipationSnapshot(cycle.id);
       notifiedCount += await notifyTargetUsers({ ...cycle, status: 'ACTIVE' });
+    }
+    for (const cycle of transitions.underReview) {
+      notifiedCount += await notifyReviewStarted({ ...cycle, status: 'UNDER_REVIEW' }, now);
     }
     return {
       activatedCount: transitions.activated.length,

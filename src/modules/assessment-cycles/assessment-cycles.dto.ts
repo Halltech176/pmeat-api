@@ -32,6 +32,13 @@ const isoDateSchema = z.preprocess((value) => {
 }, z.date());
 
 const targetRolesSchema = z.array(z.enum(AssessableRoles)).min(1);
+const roleTemplateIdsSchema = z
+  .object({
+    PM: uuidSchema.optional(),
+    BA: uuidSchema.optional(),
+    LCI: uuidSchema.optional(),
+  })
+  .strict();
 const cycleSectionBaseSchema = z.preprocess((value) => {
   if (!value || typeof value !== 'object') return value;
   const section = { ...(value as Record<string, unknown>) };
@@ -39,7 +46,10 @@ const cycleSectionBaseSchema = z.preprocess((value) => {
   return section;
 }, assessmentTemplateSectionSchema);
 const cycleSectionSchema = cycleSectionBaseSchema.and(
-  z.object({ audience: z.enum(['SELF', 'STAKEHOLDER']) }),
+  z.object({
+    audience: z.enum(['SELF', 'STAKEHOLDER']),
+    targetRole: z.enum(AssessableRoles).optional(),
+  }),
 );
 
 export const createAssessmentCycleSchema = z
@@ -50,8 +60,7 @@ export const createAssessmentCycleSchema = z
     startDate: isoDateSchema,
     endDate: isoDateSchema,
     creationMode: z.enum(CycleCreationModes).optional().default('TEMPLATE_BASED'),
-    assessmentTemplateId: uuidSchema.optional(),
-    stakeholderFeedbackTemplateId: uuidSchema.optional(),
+    roleTemplateIds: roleTemplateIdsSchema.optional(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     sections: z.array(cycleSectionSchema).optional().default([]),
     reviewEndDate: isoDateSchema.optional(),
@@ -61,12 +70,21 @@ export const createAssessmentCycleSchema = z
   .strict()
   .superRefine((cycle, ctx) => {
     if (cycle.creationMode === 'TEMPLATE_BASED') {
-      if (!cycle.assessmentTemplateId) {
+      if (cycle.targetRoles.includes(RoleNames.PM) && !cycle.roleTemplateIds?.PM) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['assessmentTemplateId'],
-          message: 'assessmentTemplateId is required for template-based cycles.',
+          path: ['roleTemplateIds', 'PM'],
+          message: 'A PM template is required for template-based cycles targeting PM.',
         });
+      }
+      for (const role of cycle.targetRoles.filter((role) => role !== RoleNames.PM)) {
+        if (!cycle.roleTemplateIds?.[role]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['roleTemplateIds', role],
+            message: `A ${role} template is required when ${role} is targeted.`,
+          });
+        }
       }
       if (cycle.sections.length > 0) {
         ctx.addIssue({
@@ -83,16 +101,16 @@ export const createAssessmentCycleSchema = z
         });
       }
     } else {
-      if (cycle.assessmentTemplateId || cycle.stakeholderFeedbackTemplateId) {
+      if (cycle.roleTemplateIds) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['assessmentTemplateId'],
+          path: ['roleTemplateIds'],
           message: 'Custom cycles cannot reference assessment templates.',
         });
       }
       const keys = new Set<string>();
       for (const [index, section] of cycle.sections.entries()) {
-        const key = `${section.audience}:${section.order}`;
+        const key = `${section.targetRole ?? section.audience}:${section.order}`;
         if (keys.has(key)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -112,8 +130,6 @@ export const updateAssessmentCycleSchema = z
     frequency: z.enum(CycleFrequencies).optional(),
     startDate: isoDateSchema.optional(),
     endDate: isoDateSchema.optional(),
-    assessmentTemplateId: uuidSchema.optional(),
-    stakeholderFeedbackTemplateId: uuidSchema.optional().nullable(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     reviewEndDate: isoDateSchema.optional().nullable(),
     targetRoles: targetRolesSchema.optional(),
@@ -153,7 +169,7 @@ export const listAssessmentCyclesQuerySchema = z
     frequency: z.enum(CycleFrequencies).optional(),
     creationMode: z.enum(CycleCreationModes).optional(),
     regionId: uuidSchema.optional(),
-    assessmentTemplateId: uuidSchema.optional(),
+    templateId: uuidSchema.optional(),
     createdById: uuidSchema.optional(),
     startDateFrom: z.string().datetime().optional(),
     startDateTo: z.string().datetime().optional(),
@@ -165,7 +181,9 @@ export const listAssessmentCyclesQuerySchema = z
 export interface IAssessmentTemplate {
   id: string;
   name: string;
+  status: 'DRAFT' | 'ACTIVE';
   isActive: boolean;
+  targetRoles: RoleName[];
   deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -183,8 +201,7 @@ export interface IAssessmentCycle {
   creationMode: CycleCreationMode;
   startDate: Date;
   endDate: Date;
-  assessmentTemplateId?: string | null;
-  stakeholderFeedbackTemplateId?: string | null;
+  roleTemplateIds?: unknown;
   classificationThresholds: unknown;
   targetRoles: RoleName[];
   status: CycleStatus;
@@ -233,6 +250,8 @@ export interface IAssessmentCycleQuestion {
   order: number;
   minScore?: number | null;
   maxScore?: number | null;
+  trueScore?: number | null;
+  falseScore?: number | null;
   isCustom: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -247,6 +266,7 @@ export interface IAssessmentCycleSection {
   description?: string | null;
   order: number;
   audience: 'SELF' | 'STAKEHOLDER';
+  targetRole?: RoleName | null;
   createdAt: Date;
   updatedAt: Date;
   questions: IAssessmentCycleQuestion[];
@@ -257,8 +277,6 @@ export const AssessmentCycleAllowedFilters = [
   'frequency',
   'creationMode',
   'regionId',
-  'assessmentTemplateId',
-  'stakeholderFeedbackTemplateId',
   'createdById',
   'startDate',
   'endDate',
@@ -282,8 +300,7 @@ export const AssessmentCycleSelectableFields = [
   'creationMode',
   'startDate',
   'endDate',
-  'assessmentTemplateId',
-  'stakeholderFeedbackTemplateId',
+  'roleTemplateIds',
   'classificationThresholds',
   'targetRoles',
   'status',
@@ -309,6 +326,7 @@ export type CycleStatus = (typeof CycleStatuses)[number];
 export type AssessableRole = (typeof AssessableRoles)[number];
 type AssessmentCycleSectionOutput = z.output<typeof assessmentTemplateSectionSchema> & {
   audience: 'SELF' | 'STAKEHOLDER';
+  targetRole?: AssessableRole;
 };
 export interface CreateAssessmentCycleDto {
   name: string;
@@ -317,8 +335,7 @@ export interface CreateAssessmentCycleDto {
   creationMode?: CycleCreationMode;
   startDate: Date;
   endDate: Date;
-  assessmentTemplateId?: string;
-  stakeholderFeedbackTemplateId?: string;
+  roleTemplateIds?: Partial<Record<AssessableRole, string>>;
   classificationThresholds?: z.infer<typeof classificationThresholdsSchema>;
   sections?: AssessmentCycleSectionOutput[];
   reviewEndDate?: Date;

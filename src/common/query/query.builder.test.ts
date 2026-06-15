@@ -93,6 +93,20 @@ describe('query utilities', () => {
     ]);
   });
 
+  it('supports sortOrder and ignores grouping controls as filters', () => {
+    const built = QueryBuilder.build(
+      {
+        groupBy: 'region',
+        sortBy: 'email',
+        sortOrder: 'asc',
+      },
+      options,
+    );
+
+    expect(built.filter).toEqual({});
+    expect(built.sort).toEqual({ email: 1 });
+  });
+
   it('rejects unsafe filters and sorts', () => {
     expect(() => QueryBuilder.build({ password: 'secret' }, options)).toThrow(
       'Filter field is not allowed: password',

@@ -135,6 +135,7 @@ export const userListQuerySchema = z
     role: z.preprocess(normalizeEnum(roleValues), z.enum(roleValues)).optional(),
     'roles.name': z.preprocess(normalizeEnum(roleValues), z.enum(roleValues)).optional(),
     status: z.preprocess(normalizeEnum(userStatusValues), z.enum(userStatusValues)).optional(),
+    groupBy: z.enum(['region']).optional(),
   })
   .passthrough()
   .transform((query) => {
@@ -158,6 +159,8 @@ export const UserAllowedFilters = [
   'roles.name',
   'regionId.name',
   'regionId.code',
+  'regionName',
+  'regionCode',
 ] as const;
 export const UserAllowedSortFields = [
   'createdAt',
@@ -165,6 +168,8 @@ export const UserAllowedSortFields = [
   'lastName',
   'email',
   'status',
+  'regionName',
+  'regionCode',
 ] as const;
 export const UserSearchableFields = [
   'firstName',
@@ -176,6 +181,8 @@ export const UserSearchableFields = [
   'roles.name',
   'regionId.name',
   'regionId.code',
+  'regionName',
+  'regionCode',
 ] as const;
 export const UserSelectableFields = [
   'id',
@@ -200,6 +207,8 @@ export const UserQueryFieldPathMap = {
   'roles.permissions.module': 'roles.role.permissions.permission.module',
   'regionId.name': 'region.name',
   'regionId.code': 'region.code',
+  regionName: 'region.name',
+  regionCode: 'region.code',
   'supervisor.email': 'supervisor.email',
   'supervisor.roles.name': 'supervisor.roles.role.name',
   'onboardedBy.roles.name': 'onboardedBy.roles.role.name',

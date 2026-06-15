@@ -4,12 +4,7 @@ import { prisma } from '../database/prisma';
 import { createAssessmentTemplateSchema } from '../modules/assessment-templates/assessment-template.dto';
 import templateSeeds from './data/assessment-templates.json';
 
-const templateSeedSchema = z.array(
-  z.object({
-    intendedRoles: z.array(z.enum(['PM', 'BA', 'LCI'])).min(1),
-    template: createAssessmentTemplateSchema,
-  }),
-);
+const templateSeedSchema = z.array(createAssessmentTemplateSchema);
 
 function questionCreateData(
   question: z.infer<typeof createAssessmentTemplateSchema>['sections'][number]['questions'][number],
@@ -25,6 +20,8 @@ function questionCreateData(
     order: question.order,
     minScore: question.minScore,
     maxScore: question.maxScore,
+    trueScore: question.trueScore,
+    falseScore: question.falseScore,
     options: question.options.length
       ? {
           create: question.options.map((option) => ({
@@ -50,24 +47,30 @@ function sectionCreateData(template: z.infer<typeof createAssessmentTemplateSche
 export async function seedAssessmentTemplates(): Promise<void> {
   const seeds = templateSeedSchema.parse(templateSeeds);
 
-  await prisma.assessmentTemplate.updateMany({
+  await prisma.assessmentTemplate.deleteMany({
     where: {
       name: 'Default Assessment Template',
       deletedAt: null,
       sections: { none: {} },
     },
+  });
+  await prisma.assessmentTemplate.updateMany({
+    where: {
+      deletedAt: null,
+      status: 'ACTIVE',
+      targetRoles: { isEmpty: true },
+    },
     data: {
+      status: 'DRAFT',
       isActive: false,
-      description: 'Deprecated empty placeholder. Use one of the seeded assessment templates.',
     },
   });
 
-  for (const seed of seeds) {
+  for (const template of seeds) {
     const existing = await prisma.assessmentTemplate.findFirst({
-      where: { name: seed.template.name, deletedAt: null },
+      where: { name: template.name, deletedAt: null },
       select: { id: true },
     });
-    const description = `${seed.template.description ?? ''} Intended respondent roles: ${seed.intendedRoles.join(', ')}.`;
 
     if (existing) {
       await prisma.$transaction(async (tx) => {
@@ -75,28 +78,29 @@ export async function seedAssessmentTemplates(): Promise<void> {
         await tx.assessmentTemplate.update({
           where: { id: existing.id },
           data: {
-            description,
-            classificationThresholds: seed.template.classificationThresholds,
+            description: template.description,
+            targetRoles: template.targetRoles,
+            classificationThresholds: template.classificationThresholds,
             isActive: true,
-            sections: { create: sectionCreateData(seed.template) },
+            status: 'ACTIVE',
+            sections: { create: sectionCreateData(template) },
           },
         });
       });
     } else {
       await prisma.assessmentTemplate.create({
         data: {
-          name: seed.template.name,
-          description,
-          classificationThresholds: seed.template.classificationThresholds,
+          name: template.name,
+          description: template.description,
+          targetRoles: template.targetRoles,
+          classificationThresholds: template.classificationThresholds,
           isActive: true,
-          sections: { create: sectionCreateData(seed.template) },
+          status: 'ACTIVE',
+          sections: { create: sectionCreateData(template) },
         },
       });
     }
 
-    logger.info(
-      { template: seed.template.name, intendedRoles: seed.intendedRoles },
-      'Assessment template seeded',
-    );
+    logger.info({ template: template.name, targetRoles: template.targetRoles }, 'Template seeded');
   }
 }

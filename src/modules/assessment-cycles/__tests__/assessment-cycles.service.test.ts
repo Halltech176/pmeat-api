@@ -26,6 +26,7 @@ async function seedContext() {
     data: {
       name: `Template ${suffix}`,
       isActive: true,
+      status: 'ACTIVE',
       sections: {
         create: {
           title: 'Cycle Section',
@@ -78,7 +79,7 @@ function cycle(templateId: string, overrides: Partial<CreateAssessmentCycleDto> 
     frequency: 'QUARTERLY',
     startDate: daysFromNow(10),
     endDate: daysFromNow(20),
-    assessmentTemplateId: templateId,
+    roleTemplateIds: { PM: templateId },
     targetRoles: [RoleNames.PM],
     ...overrides,
   } satisfies CreateAssessmentCycleDto;
@@ -99,7 +100,7 @@ describe('AssessmentCycleService', () => {
 
     expect(created.status).toBe('DRAFT');
     expect(created.regionId).toBe(region.id);
-    expect(created.assessmentTemplateId).toBe(template.id);
+    expect(created.roleTemplateIds).toEqual({ PM: template.id });
     expect(created.targetRoles).toEqual([RoleNames.PM]);
     expect(BackgroundJobService.recordedEvents()[0]?.event).toBe(
       JobEvents.ASSESSMENT_CYCLE_CREATED,
@@ -107,6 +108,37 @@ describe('AssessmentCycleService', () => {
     expect(
       BackgroundJobService.recordedEvents().some((event) => event.event === JobEvents.SEND_EMAIL),
     ).toBe(false);
+  });
+
+  it('reminds admins when a cycle start date arrives while it remains in draft', async () => {
+    const { actor, template } = await seedContext();
+    const adminRole = await seedRole(RoleNames.ADMIN);
+    await prisma.userRole.create({ data: { userId: actor.id, roleId: adminRole.id } });
+    await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Overdue Draft Cycle',
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(5),
+      }),
+      actor.id,
+    );
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(
+      AssessmentCycleService.sendOverdueDraftCycleReminders(new Date()),
+    ).resolves.toMatchObject({ cycles: 1, admins: 1, sent: 1 });
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.SEND_EMAIL,
+          data: expect.objectContaining({
+            metadata: expect.objectContaining({
+              email: expect.objectContaining({ type: 'draft_cycle_overdue' }),
+            }),
+          }),
+        }),
+      ]),
+    );
   });
 
   it('creates an empty custom draft without an assessment template', async () => {
@@ -127,11 +159,51 @@ describe('AssessmentCycleService', () => {
     expect(created).toMatchObject({
       status: 'DRAFT',
       creationMode: 'CUSTOM',
-      assessmentTemplateId: null,
-      stakeholderFeedbackTemplateId: null,
+      roleTemplateIds: {},
       regionId: region.id,
       sections: [],
     });
+  });
+
+  it('allows incomplete draft thresholds but rejects publication until all four are valid', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Incomplete Threshold Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM],
+        classificationThresholds: [
+          { classification: 'EXCEPTIONAL', name: 'Excellent', minPercent: 90 },
+          { classification: 'STRONG', name: 'Very Good', minPercent: 70 },
+          { classification: 'DEVELOPING', name: 'Fair', minPercent: 30 },
+        ],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'TEXT',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: [],
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
+    ).rejects.toThrow('must define four valid classification thresholds');
   });
 
   it('publishes a complete custom cycle and enforces audience-specific sections', async () => {
@@ -167,9 +239,7 @@ describe('AssessmentCycleService', () => {
 
     await expect(
       AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
-    ).rejects.toThrow(
-      'An external stakeholder feedback section is required when BA or LCI is targeted.',
-    );
+    ).rejects.toThrow('An assessment section is required for the BA respondent role.');
 
     const withStakeholderSection = await AssessmentCycleService.addSection(
       custom.id,
@@ -246,6 +316,70 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow('Classification thresholds can only be edited directly on custom cycles.');
   });
 
+  it('snapshots separate PM, BA, and LCI templates by respondent role', async () => {
+    const { actor, template: pmTemplate } = await seedContext();
+    await prisma.assessmentTemplate.update({
+      where: { id: pmTemplate.id },
+      data: { targetRoles: [RoleNames.PM] },
+    });
+    const createRoleTemplate = (role: 'BA' | 'LCI') =>
+      prisma.assessmentTemplate.create({
+        data: {
+          name: `${role} Role Template ${Date.now()}-${role}`,
+          status: 'ACTIVE',
+          isActive: true,
+          targetRoles: [role],
+          sections: {
+            create: {
+              title: `${role} Feedback`,
+              order: 1,
+              questions: {
+                create: {
+                  questionText: `${role} respondent question`,
+                  questionType: 'TEXT',
+                  order: 1,
+                },
+              },
+            },
+          },
+        },
+      });
+    const [baTemplate, lciTemplate] = await Promise.all([
+      createRoleTemplate(RoleNames.BA),
+      createRoleTemplate(RoleNames.LCI),
+    ]);
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        ...cycle(pmTemplate.id),
+        name: 'Three Role Template Cycle',
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        roleTemplateIds: {
+          PM: pmTemplate.id,
+          BA: baTemplate.id,
+          LCI: lciTemplate.id,
+        },
+      },
+      actor.id,
+    );
+
+    expect(created.sections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ audience: 'SELF', targetRole: RoleNames.PM }),
+        expect.objectContaining({ audience: 'STAKEHOLDER', targetRole: RoleNames.BA }),
+        expect.objectContaining({ audience: 'STAKEHOLDER', targetRole: RoleNames.LCI }),
+      ]),
+    );
+    expect(
+      created.sections?.find((section) => section.targetRole === RoleNames.BA)?.questions[0]
+        .questionText,
+    ).toBe('BA respondent question');
+    expect(
+      created.sections?.find((section) => section.targetRole === RoleNames.LCI)?.questions[0]
+        .questionText,
+    ).toBe('LCI respondent question');
+  });
+
   it('emails targeted users when a scheduled cycle becomes active', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
@@ -320,7 +454,7 @@ describe('AssessmentCycleService', () => {
     const draft = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
         targetRoles: [RoleNames.BA, RoleNames.LCI],
-        stakeholderFeedbackTemplateId: template.id,
+        roleTemplateIds: { BA: template.id, LCI: template.id },
       }),
       actor.id,
     );
@@ -339,14 +473,16 @@ describe('AssessmentCycleService', () => {
           type: 'assessment_assigned',
           to: ba.email,
           pmName: 'Pat User',
-          assessmentKind: 'PM feedback assessment available',
-          roleLabel: 'BA/LCI',
+          assessmentKind: 'BA feedback assessment available',
+          roleLabel: 'BA',
           assessmentUrl: expect.stringContaining(`targetPmId=${pm.id}`),
         }),
         expect.objectContaining({
           type: 'assessment_assigned',
           to: lci.email,
           pmName: 'Pat User',
+          assessmentKind: 'LCI feedback assessment available',
+          roleLabel: 'LCI',
           assessmentUrl: expect.stringContaining(`targetPmId=${pm.id}`),
         }),
       ]),
@@ -359,6 +495,7 @@ describe('AssessmentCycleService', () => {
       data: {
         name: 'Inactive Template',
         isActive: false,
+        status: 'DRAFT',
         sections: {
           create: {
             title: 'Inactive Section',
@@ -407,7 +544,7 @@ describe('AssessmentCycleService', () => {
       cycle(template.id, {
         name: 'Current Cycle',
         targetRoles: [RoleNames.LCI],
-        stakeholderFeedbackTemplateId: template.id,
+        roleTemplateIds: { BA: template.id, LCI: template.id },
         startDate: new Date(Date.now() - 86_400_000),
         endDate: new Date(Date.now() + 86_400_000),
       }),
@@ -493,7 +630,7 @@ describe('AssessmentCycleService', () => {
       data: { status: 'UNDER_REVIEW' },
     });
 
-    await AssessmentCycleService.getAssessmentCycles({});
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
 
     await expect(
       prisma.assessmentCycle.findUnique({ where: { id: created.id } }),
@@ -565,6 +702,80 @@ describe('AssessmentCycleService', () => {
           type: 'assessment_reminder',
           to: startedPm.email,
           firstName: 'Started',
+        }),
+      ]),
+    );
+  });
+
+  it('notifies the PM and supervisor when complete feedback moves into review', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const supervisor = await prisma.user.create({
+      data: {
+        firstName: 'Sam',
+        lastName: 'Supervisor',
+        email: `review-supervisor-${Date.now()}@test.com`,
+        status: 'active',
+        regionId: region.id,
+      },
+    });
+    const pm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'review-pm',
+      firstName: 'Pat',
+    });
+    await prisma.user.update({
+      where: { id: pm.id },
+      data: { supervisorId: supervisor.id },
+    });
+    const ba = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'review-ba',
+      firstName: 'Bea',
+    });
+    await prisma.pmAssignment.create({ data: { pmId: pm.id, assigneeId: ba.id } });
+
+    const active = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Review Notification Cycle',
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        roleTemplateIds: { PM: template.id, BA: template.id },
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(2),
+      }),
+      actor.id,
+    );
+    const published = await AssessmentCycleService.publishAssessmentCycle(active.id, actor.id);
+    await prisma.assessmentParticipant.updateMany({
+      where: { assessmentCycleId: published.id, userId: pm.id },
+      data: { status: 'SUBMITTED', submittedAt: new Date() },
+    });
+    await prisma.feedbackRequest.updateMany({
+      where: { assessmentCycleId: published.id, stakeholderId: ba.id, targetPmId: pm.id },
+      data: { status: 'SUBMITTED', submittedAt: new Date() },
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    await AssessmentCycleService.startAssessmentCycleReview(published.id, actor.id);
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+    expect(emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'all_feedback_received',
+          to: pm.email,
+          cycleName: 'Review Notification Cycle',
+        }),
+        expect.objectContaining({
+          type: 'supervisor_review_pending',
+          to: supervisor.email,
+          pmName: 'Pat User',
+          cycleName: 'Review Notification Cycle',
         }),
       ]),
     );

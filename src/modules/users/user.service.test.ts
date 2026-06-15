@@ -316,6 +316,64 @@ describe('UserService', () => {
     expect(adminUser).not.toHaveProperty('onboardedByRole');
   });
 
+  it('searches, sorts, and groups users by region', async () => {
+    const africa = await prisma.region.findFirstOrThrow({ where: { isDefault: true } });
+    const europe = await prisma.region.create({
+      data: { name: 'Europe', code: 'EUROPE', status: 'active' },
+    });
+    await UserRepository.create({
+      firstName: 'Lagos',
+      lastName: 'User',
+      email: 'lagos-region@test.com',
+      password: 'Password1!',
+      status: 'active',
+      regionId: africa.id,
+    });
+    await UserRepository.create({
+      firstName: 'Paris',
+      lastName: 'User',
+      email: 'paris-region@test.com',
+      password: 'Password1!',
+      status: 'active',
+      regionId: europe.id,
+    });
+    await UserRepository.create({
+      firstName: 'Berlin',
+      lastName: 'User',
+      email: 'berlin-region@test.com',
+      password: 'Password1!',
+      status: 'active',
+      regionId: europe.id,
+    });
+
+    const searched = await UserService.getUsers(
+      { q: 'Europe', sortBy: 'regionName', sortOrder: 'asc' },
+      { actorRoles: [RoleNames.ADMIN] },
+    );
+    expect(searched.data.map((user) => user.email).sort()).toEqual([
+      'berlin-region@test.com',
+      'paris-region@test.com',
+    ]);
+
+    const grouped = await UserService.getUsers(
+      { groupBy: 'region', sortBy: 'count', sortOrder: 'desc' },
+      { actorRoles: [RoleNames.ADMIN] },
+    );
+    expect(grouped.data).toEqual([
+      expect.objectContaining({
+        region: expect.objectContaining({ name: 'Europe', code: 'EUROPE' }),
+        count: 2,
+      }),
+      expect.objectContaining({
+        region: expect.objectContaining({ name: 'Africa', code: 'AFRICA' }),
+        count: 1,
+      }),
+    ]);
+    expect(grouped.meta).toEqual(
+      expect.objectContaining({ groupBy: 'region', total: 2, totalUsers: 3 }),
+    );
+  });
+
   it('suspends reactivates and soft deletes', async () => {
     const user = await UserService.createUser({
       firstName: 'Ada',
@@ -417,6 +475,9 @@ describe('UserService', () => {
     const assigned = await UserService.assignSupervisorToUser(pm.id, supervisor.id);
     expect(assigned).not.toHaveProperty('supervisorId');
     expect(assigned).not.toHaveProperty('supervisor');
+    await expect(UserService.unassignSupervisorFromUser(pm.id)).rejects.toThrow(
+      'A PM must always have a supervisor',
+    );
 
     await expect(UserService.assignSupervisorToUser(admin.id, supervisor.id)).rejects.toThrow(
       'Only PM users can be assigned to a supervisor',

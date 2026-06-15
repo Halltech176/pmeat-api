@@ -26,6 +26,7 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
+  await prisma.outboxEvent.deleteMany();
   await prisma.reportExport.deleteMany();
   await prisma.riskAlert.deleteMany();
   await prisma.recommendedLearningResource.deleteMany();

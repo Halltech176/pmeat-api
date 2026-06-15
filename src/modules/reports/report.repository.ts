@@ -9,6 +9,7 @@ import {
 import { PaginationUtil } from '../../common/query/query.builder';
 import { prisma } from '../../database/prisma';
 import { CreateLearningResourceDto, UpdateLearningResourceDto } from './report.dto';
+import { AuditJobData } from '../../jobs/job.types';
 
 export const reportInclude = {
   assessmentCycle: {
@@ -20,6 +21,7 @@ export const reportInclude = {
       endDate: true,
       reviewEndDate: true,
       status: true,
+      classificationThresholds: true,
     },
   },
   pm: {
@@ -30,6 +32,13 @@ export const reportInclude = {
       email: true,
       regionId: true,
       supervisorId: true,
+      supervisor: {
+        select: {
+          id: true,
+          firstName: true,
+          email: true,
+        },
+      },
     },
   },
   competencies: { orderBy: { order: 'asc' } },
@@ -191,6 +200,7 @@ export const ReportRepository = {
         competencyKey: string | null;
         evidence: Prisma.InputJsonValue;
       }>;
+      audit?: AuditJobData;
     },
   ) {
     return prisma.$transaction(async (tx) => {
@@ -226,6 +236,35 @@ export const ReportRepository = {
           risks: { create: data.risks },
         },
       });
+      const deliveryEvents: Prisma.OutboxEventCreateManyInput[] = [
+        {
+          type: 'REPORT_READY_EMAIL',
+          aggregateType: 'AssessmentResult',
+          aggregateId: id,
+          payload: { reportId: id },
+        },
+        {
+          type: 'REPORT_READY_NOTIFICATION',
+          aggregateType: 'AssessmentResult',
+          aggregateId: id,
+          payload: { reportId: id },
+        },
+        {
+          type: 'REPORT_SUPERVISOR_CONFIRMATION',
+          aggregateType: 'AssessmentResult',
+          aggregateId: id,
+          payload: { reportId: id },
+        },
+      ];
+      if (data.audit) {
+        deliveryEvents.push({
+          type: 'AUDIT_LOG_DELIVERY',
+          aggregateType: 'REPORT_GENERATED',
+          aggregateId: id,
+          payload: data.audit as unknown as Prisma.InputJsonValue,
+        });
+      }
+      await tx.outboxEvent.createMany({ data: deliveryEvents });
       return tx.assessmentResult.findUnique({ where: { id }, include: reportInclude });
     });
   },

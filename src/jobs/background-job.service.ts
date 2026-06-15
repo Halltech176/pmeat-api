@@ -1,6 +1,7 @@
 import { AuditActions } from '../common/constants/audit.actions';
 import { appConfig } from '../config';
 import { logger } from '../common/logging/logger';
+import { OutboxRepository } from '../modules/outbox/outbox.repository';
 import {
   AuditJobData,
   DomainEventData,
@@ -201,7 +202,12 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
           userAgent: data.userAgent,
         },
         email: data.email
-          ? { type: 'welcome', to: data.email, firstName: data.firstName ?? 'there' }
+          ? {
+              type: 'welcome',
+              to: data.email,
+              firstName: data.firstName ?? 'there',
+              frontendUrl: data.frontendUrl,
+            }
           : undefined,
       };
 
@@ -249,6 +255,13 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               firstName: data.firstName ?? 'there',
               token: data.token,
               inviteUrl: data.inviteUrl,
+              frontendUrl: data.frontendUrl,
+              roleLabel:
+                typeof data.metadata?.roleLabel === 'string' ? data.metadata.roleLabel : undefined,
+              expiryDate:
+                typeof data.metadata?.expiryDate === 'string'
+                  ? data.metadata.expiryDate
+                  : undefined,
             }
           : undefined,
       };
@@ -262,7 +275,12 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
           entityId,
         },
         email: data.email
-          ? { type: 'welcome', to: data.email, firstName: data.firstName ?? 'there' }
+          ? {
+              type: 'welcome',
+              to: data.email,
+              firstName: data.firstName ?? 'there',
+              frontendUrl: data.frontendUrl,
+            }
           : undefined,
       };
 
@@ -312,6 +330,7 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               to: data.email,
               firstName: data.firstName ?? 'there',
               token: data.token,
+              frontendUrl: data.frontendUrl,
             }
           : undefined,
       };
@@ -408,39 +427,11 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
   }
 }
 
-async function enqueueSideEffects(event: JobEvent, sideEffects: DomainSideEffects): Promise<void> {
-  const { auditQueue, emailQueue, notificationQueue } = await import('../queues');
-
-  logger.info(
-    {
-      event: 'background_side_effects_enqueue_started',
-      jobEvent: event,
-      hasAudit: Boolean(sideEffects.audit),
-      hasEmail: Boolean(sideEffects.email),
-      hasNotification: Boolean(sideEffects.notification),
-      emailType: sideEffects.email?.type,
-      emailTo: sideEffects.email?.to,
-      notificationType: sideEffects.notification?.type,
-      notificationUserId: sideEffects.notification?.userId,
-    },
-    'Enqueuing background side effects',
-  );
-
-  if (sideEffects.audit) await auditQueue.add(event, sideEffects.audit);
-  if (sideEffects.email) await emailQueue.add(event, sideEffects.email);
-  if (sideEffects.notification) await notificationQueue.add(event, sideEffects.notification);
-
-  logger.info(
-    {
-      event: 'background_side_effects_enqueue_completed',
-      jobEvent: event,
-      emailType: sideEffects.email?.type,
-      emailTo: sideEffects.email?.to,
-      notificationType: sideEffects.notification?.type,
-      notificationUserId: sideEffects.notification?.userId,
-    },
-    'Background side effects enqueued',
-  );
+function uuidOrNull(value: string | undefined): string | null {
+  return value &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+    ? value
+    : null;
 }
 
 export class BackgroundJobService {
@@ -469,11 +460,45 @@ export class BackgroundJobService {
       return;
     }
 
-    try {
-      await enqueueSideEffects(event, sideEffects);
-    } catch (err) {
-      logger.error({ err, event }, 'Failed to dispatch domain event side effects');
-    }
+    const aggregateId = uuidOrNull(userEntity(data));
+    const events = [
+      sideEffects.audit
+        ? {
+            type: 'AUDIT_LOG_DELIVERY',
+            aggregateType: event,
+            aggregateId,
+            payload: sideEffects.audit as never,
+          }
+        : null,
+      sideEffects.email
+        ? {
+            type: 'EMAIL_DELIVERY',
+            aggregateType: event,
+            aggregateId,
+            payload: sideEffects.email as never,
+          }
+        : null,
+      sideEffects.notification
+        ? {
+            type: 'NOTIFICATION_DELIVERY',
+            aggregateType: event,
+            aggregateId,
+            payload: sideEffects.notification as never,
+          }
+        : null,
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+    if (!events.length) return;
+    await OutboxRepository.enqueueMany(events);
+    logger.info(
+      {
+        event: 'background_side_effects_persisted',
+        jobEvent: event,
+        hasAudit: Boolean(sideEffects.audit),
+        hasEmail: Boolean(sideEffects.email),
+        hasNotification: Boolean(sideEffects.notification),
+      },
+      'Background side effects persisted to transactional outbox',
+    );
   }
 
   static recordedEvents(): RecordedEvent[] {

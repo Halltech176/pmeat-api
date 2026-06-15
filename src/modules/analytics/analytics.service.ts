@@ -5,6 +5,13 @@ import { NotFoundError } from '../../common/errors/http.errors';
 import { prisma } from '../../database/prisma';
 import { ReportRepository } from '../reports/report.repository';
 import { serializeReport } from '../reports/report.serializer';
+import {
+  averageScores,
+  classifyScore,
+  competencyKey,
+  normalizeResponseScore,
+  parseClassificationThresholds,
+} from '../assessment-scoring/assessment-scoring';
 
 type Scope = { actorId: string; actorRoles?: RoleName[]; regionId?: string | null };
 type UserAnalyticsQuery = {
@@ -31,13 +38,6 @@ const reportableStatuses = [
   UserStatus.INACTIVE,
   UserStatus.SUSPENDED,
 ] as const;
-const defaultClassificationThresholds = [
-  { classification: 'EXCEPTIONAL', minPercent: 90 },
-  { classification: 'STRONG', minPercent: 75 },
-  { classification: 'DEVELOPING', minPercent: 60 },
-  { classification: 'NEEDS_SUPPORT', minPercent: 0 },
-] as const;
-
 type SelfAssessmentAttempt = Prisma.AssessmentAttemptGetPayload<{
   include: {
     assessmentCycle: {
@@ -151,92 +151,18 @@ function flowFilters(query: AnalyticsOverviewQuery) {
   };
 }
 
-function round(value: number): number {
-  return Number(value.toFixed(2));
-}
-
-function average(values: Array<number | null>): number | null {
-  const present = values.filter((value): value is number => value !== null);
-  return present.length
-    ? round(present.reduce((sum, value) => sum + value, 0) / present.length)
-    : null;
-}
-
 function slug(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  return competencyKey(value);
 }
 
 function selfResponseScore(response: SelfAssessmentAttempt['responses'][number]): number | null {
-  const question = response.question;
-  if (question.questionType === 'RATING' && response.ratingValue !== null) {
-    const min = question.minScore ?? 0;
-    const max = question.maxScore ?? 0;
-    return max > min ? round(((response.ratingValue - min) / (max - min)) * 100) : null;
-  }
-  if (question.questionType === 'BOOLEAN' && response.booleanValue !== null) {
-    return response.booleanValue ? 100 : 0;
-  }
-  if (question.questionType === 'SINGLE_CHOICE' && response.selectedOptionValue) {
-    const selected = question.options.find(
-      (option) => option.value === response.selectedOptionValue,
-    );
-    const max = Math.max(...question.options.map((option) => option.score), 0);
-    return selected && max > 0 ? round((selected.score / max) * 100) : null;
-  }
-  if (question.questionType === 'MULTIPLE_CHOICE' && response.selectedOptionValues.length > 0) {
-    const selected = new Set(response.selectedOptionValues);
-    const selectedScores = question.options
-      .filter((option) => selected.has(option.value))
-      .map((option) => option.score);
-    const max = Math.max(...question.options.map((option) => option.score), 0);
-    return selectedScores.length && max > 0
-      ? round(((average(selectedScores) ?? 0) / max) * 100)
-      : null;
-  }
-  return null;
-}
-
-function thresholdsFrom(value: unknown) {
-  if (!Array.isArray(value)) return [...defaultClassificationThresholds];
-  const parsed = value
-    .map((item) => {
-      if (!item || typeof item !== 'object') return null;
-      const source = item as Record<string, unknown>;
-      if (
-        typeof source.classification !== 'string' ||
-        typeof source.minPercent !== 'number' ||
-        !defaultClassificationThresholds.some(
-          (threshold) => threshold.classification === source.classification,
-        )
-      ) {
-        return null;
-      }
-      return {
-        classification: source.classification,
-        minPercent: source.minPercent,
-      };
-    })
-    .filter((item): item is { classification: string; minPercent: number } => Boolean(item))
-    .sort((left, right) => right.minPercent - left.minPercent);
-  return parsed.length ? parsed : [...defaultClassificationThresholds];
-}
-
-function classify(
-  score: number | null,
-  thresholds: Array<{ classification: string; minPercent: number }>,
-) {
-  if (score === null) return 'INSUFFICIENT_DATA';
-  return (
-    thresholds.find((threshold) => score >= threshold.minPercent)?.classification ?? 'NEEDS_SUPPORT'
-  );
+  return normalizeResponseScore(response);
 }
 
 function selfAssessmentCompetencies(attempt: SelfAssessmentAttempt): SelfAssessmentCompetency[] {
-  const thresholds = thresholdsFrom(attempt.assessmentCycle.classificationThresholds);
+  const thresholds = parseClassificationThresholds(
+    attempt.assessmentCycle.classificationThresholds,
+  );
   const grouped = new Map<
     string,
     {
@@ -265,12 +191,12 @@ function selfAssessmentCompetencies(attempt: SelfAssessmentAttempt): SelfAssessm
 
   return [...grouped.entries()]
     .map(([competencyKey, item]) => {
-      const selfScore = average(item.scores);
+      const selfScore = averageScores(item.scores);
       return {
         competencyKey,
         competencyName: item.competencyName,
         selfScore,
-        classification: classify(selfScore, thresholds),
+        classification: classifyScore(selfScore, thresholds),
         evidenceCount: item.evidenceCount,
         order: item.order,
       };
@@ -362,9 +288,11 @@ export const AnalyticsService = {
     }
 
     const competencies = selfAssessmentCompetencies(attempt);
-    const thresholds = thresholdsFrom(attempt.assessmentCycle.classificationThresholds);
-    const overallScore = average(competencies.map((item) => item.selfScore));
-    const overallClassification = classify(overallScore, thresholds);
+    const thresholds = parseClassificationThresholds(
+      attempt.assessmentCycle.classificationThresholds,
+    );
+    const overallScore = averageScores(competencies.map((item) => item.selfScore));
+    const overallClassification = classifyScore(overallScore, thresholds);
     const resources = await ReportRepository.activeResources();
     const recommendations = [...competencies]
       .filter((item) => (item.selfScore ?? 100) < RECOMMENDATION_SCORE_THRESHOLD)

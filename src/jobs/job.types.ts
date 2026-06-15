@@ -37,6 +37,7 @@ export interface DomainEventData {
   firstName?: string;
   token?: string;
   inviteUrl?: string;
+  frontendUrl?: string;
   ipAddress?: string;
   userAgent?: string;
   oldValue?: unknown;
@@ -55,10 +56,18 @@ export interface EmailJobData {
     | 'assessment_assigned'
     | 'assessment_reminder'
     | 'assessment_started'
+    | 'assessment_submitted'
+    | 'assessment_closed'
+    | 'all_feedback_received'
+    | 'supervisor_review_pending'
+    | 'results_published'
+    | 'supervisor_results_published'
+    | 'draft_cycle_overdue'
     | 'feedback_submitted'
     | 'report_ready';
   to: string;
   firstName: string;
+  frontendUrl?: string;
   token?: string;
   resetUrl?: string;
   inviteUrl?: string;
@@ -71,6 +80,17 @@ export interface EmailJobData {
   pmName?: string;
   reportUrl?: string;
   classification?: string;
+  expiryDate?: string;
+  submissionDate?: string;
+  completionDate?: string;
+  generatedDate?: string;
+  daysRemaining?: string;
+  submitterName?: string;
+  attachments?: Array<{
+    filename: string;
+    contentType: string;
+    contentBase64: string;
+  }>;
 }
 export interface NotificationJobData {
   userId: string;

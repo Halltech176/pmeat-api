@@ -85,6 +85,7 @@ async function context() {
     data: {
       name: `Attempt Template ${suffix}`,
       isActive: true,
+      status: 'ACTIVE',
       sections: {
         create: {
           title: 'Core',
@@ -131,7 +132,7 @@ async function context() {
       frequency: 'QUARTERLY',
       startDate: new Date(Date.now() - 86_400_000),
       endDate: new Date(Date.now() + 86_400_000),
-      assessmentTemplateId: template.id,
+      roleTemplateIds: { PM: template.id },
       targetRoles: [RoleNames.PM],
       status: 'ACTIVE',
     },

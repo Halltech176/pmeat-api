@@ -96,12 +96,17 @@ module.exports = function configurePlop(plop) {
         type: 'input',
         name: 'name',
         message: 'Module name:',
+        validate(value) {
+          return /^[A-Za-z][A-Za-z0-9 _-]*$/.test(String(value).trim())
+            ? true
+            : 'Use letters, numbers, spaces, hyphens, or underscores and start with a letter.';
+        },
       },
       {
         type: 'checkbox',
         name: 'permissionRoleTargets',
         message: 'Assign generated CRUD permissions to which default roles?',
-        choices: ['ADMIN', 'SUPERVISOR', 'PM', 'PARTNER', 'LCI'],
+        choices: ['ADMIN', 'SUPERVISOR', 'PM', 'BA', 'LCI'],
         default: ['ADMIN'],
       },
     ],
@@ -137,9 +142,8 @@ module.exports = function configurePlop(plop) {
         templateFile: 'plop-templates/module/module.service.test.hbs',
       },
       {
-        type: 'modify',
-        path: 'prisma/schema.prisma',
-        pattern: /(?=\nenum UserStatus \{)/,
+        type: 'add',
+        path: 'prisma/models/{{dashCase name}}.prisma',
         templateFile: 'plop-templates/module/module.prisma.hbs',
       },
       {

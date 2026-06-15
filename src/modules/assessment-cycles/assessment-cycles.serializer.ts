@@ -1,5 +1,5 @@
 import { IAssessmentCycle } from './assessment-cycles.dto';
-import { DEFAULT_NARRATIVE_PROMPT } from '../assessment-templates/assessment-template.dto';
+import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
 type AssessmentCycleSerializeOptions = {
   includeStructure?: boolean;
@@ -24,8 +24,7 @@ export function serializeAssessmentCycle(
     creationMode: cycle.creationMode,
     startDate: cycle.startDate,
     endDate: cycle.endDate,
-    assessmentTemplateId: cycle.assessmentTemplateId,
-    stakeholderFeedbackTemplateId: cycle.stakeholderFeedbackTemplateId,
+    roleTemplateIds: cycle.roleTemplateIds ?? {},
     targetRoles: cycle.targetRoles,
     status: cycle.status,
     publishedAt: cycle.publishedAt,
@@ -47,6 +46,7 @@ export function serializeAssessmentCycle(
       description: section.description,
       order: section.order,
       audience: section.audience,
+      targetRole: section.targetRole,
       createdAt: section.createdAt,
       updatedAt: section.updatedAt,
       questions: section.questions.map((question) => ({
@@ -81,16 +81,12 @@ export function serializeAssessmentCycles(cycles: IAssessmentCycle[]) {
 export function serializePublicAssessmentCycle(cycle: IAssessmentCycle): Record<string, unknown> {
   const serialized = serializeAssessmentCycle(cycle);
   const {
-    assessmentTemplateId: _assessmentTemplateId,
-    stakeholderFeedbackTemplateId: _stakeholderFeedbackTemplateId,
     createdById: _createdById,
     updatedById: _updatedById,
     publicShareEnabled: _publicShareEnabled,
     publicSharedAt: _publicSharedAt,
     ...publicCycle
   } = serialized;
-  void _assessmentTemplateId;
-  void _stakeholderFeedbackTemplateId;
   void _createdById;
   void _updatedById;
   void _publicShareEnabled;

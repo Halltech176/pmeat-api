@@ -75,7 +75,7 @@ function buildWhere(params: Record<string, unknown>): AttemptWhere {
   }
   if (typeof params.userId === 'string') where.userId = params.userId;
   if (typeof params.targetPmId === 'string') where.targetPmId = params.targetPmId;
-  if (typeof params.status === 'string') where.status = params.status as never;
+  // if (typeof params.status === 'string') where.status = params.status as never;
   if (typeof params.audience === 'string') where.audience = params.audience as never;
   if (typeof params.supervisorId === 'string') userWhere.supervisorId = params.supervisorId;
   if (typeof params.role === 'string') {
@@ -189,8 +189,12 @@ export const AssessmentAttemptRepository = {
     attemptId: string,
     response: AssessmentResponseValueDto,
     ai: {
-      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP' | 'EXHAUSTED_REVIEW_REQUIRED';
-      aiValidationSummary: string;
+      aiValidationStatus:
+        | 'NOT_RUN'
+        | 'PASSED'
+        | 'NEEDS_FOLLOW_UP'
+        | 'EXHAUSTED_REVIEW_REQUIRED';
+      aiValidationSummary: string | null;
       aiFollowUps: unknown;
     },
   ) {
@@ -261,8 +265,8 @@ export const AssessmentAttemptRepository = {
       totalScore: number;
       averageScore: number;
       maxScore: number;
-      aiValidationStatus: 'PASSED' | 'NEEDS_FOLLOW_UP';
-      aiValidationSummary: string;
+      aiValidationStatus: 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP';
+      aiValidationSummary: string | null;
       aiFollowUpQuestions: string[];
     },
   ) {

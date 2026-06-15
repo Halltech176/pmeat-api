@@ -37,7 +37,7 @@ function payload(overrides: Record<string, unknown> = {}) {
           },
           {
             questionText: 'Any comments?',
-            questionType: 'TEXT',
+            questionType: 'BOOLEAN',
             isRequired: false,
             requiresNarrative: true,
             order: 2,
@@ -223,7 +223,7 @@ describe('AssessmentTemplate routes', () => {
         },
         {
           questionText: 'Describe communication blockers',
-          questionType: 'TEXT',
+          questionType: 'BOOLEAN',
           isRequired: false,
           requiresNarrative: true,
           order: 3,
@@ -296,7 +296,7 @@ describe('AssessmentTemplate routes', () => {
     await request(app)
       .post(`/api/v1/assessment-templates/sections/${sectionId}/questions`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ questionText: 'New locked question', questionType: 'TEXT', order: 3 })
+      .send({ questionText: 'New locked question', questionType: 'BOOLEAN', order: 3 })
       .expect(422)
       .expect((res) =>
         expect(res.body.error.message).toBe(
@@ -324,7 +324,7 @@ describe('AssessmentTemplate routes', () => {
       .patch(`/api/v1/assessment-templates/questions/${questionId}`)
       .set('Authorization', `Bearer ${token}`)
       .send({ questionType: 'TEXT' })
-      .expect(422);
+      .expect(400);
   });
 
   it('validates nested order and rating score rules', async () => {
@@ -367,14 +367,14 @@ describe('AssessmentTemplate routes', () => {
               questions: [
                 {
                   questionText: 'First question',
-                  questionType: 'TEXT',
+                  questionType: 'BOOLEAN',
                   requiresNarrative: true,
                   order: 1,
                   options: [],
                 },
                 {
                   questionText: 'Second question',
-                  questionType: 'TEXT',
+                  questionType: 'BOOLEAN',
                   requiresNarrative: true,
                   order: 1,
                   options: [],
@@ -475,7 +475,7 @@ describe('AssessmentTemplate routes', () => {
           {
             title: 'New structure',
             order: 1,
-            questions: [{ questionText: 'New question', questionType: 'TEXT', order: 1 }],
+            questions: [{ questionText: 'New question', questionType: 'BOOLEAN', order: 1 }],
           },
         ],
       })

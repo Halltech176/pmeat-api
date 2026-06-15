@@ -85,9 +85,16 @@ function frontendBase(frontendUrl?: string): string {
   return (frontendUrl ?? appConfig.frontendUrl).replace(/\/+$/, '');
 }
 
-function actionUrl(pathname: string, token?: string, frontendUrl?: string): string | undefined {
+function actionUrl(
+  pathname: string,
+  token?: string,
+  frontendUrl?: string,
+  email?: string,
+): string | undefined {
   if (!token) return undefined;
-  return `${frontendBase(frontendUrl)}${pathname}?token=${encodeURIComponent(token)}`;
+  const base = frontendBase(frontendUrl);
+  const q = `token=${encodeURIComponent(token)}${email ? `&email=${encodeURIComponent(email)}` : ''}`;
+  return `${base}${pathname}?${q}`;
 }
 
 function contextFrom(data: EmailJobData): TemplateContext {
@@ -96,8 +103,9 @@ function contextFrom(data: EmailJobData): TemplateContext {
     appName: appConfig.name,
     firstName: data.firstName || 'there',
     dashboardUrl: baseUrl,
-    inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token, data.frontendUrl),
-    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token, data.frontendUrl),
+    inviteUrl:
+      data.inviteUrl ?? actionUrl('/accept-invite', data.token, data.frontendUrl, data.to),
+    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token, data.frontendUrl, data.to),
     assessmentUrl: data.assessmentUrl ?? `${baseUrl}/assessments`,
     cycleName: data.cycleName,
     startDate: data.startDate,

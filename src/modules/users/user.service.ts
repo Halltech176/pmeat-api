@@ -75,9 +75,15 @@ function duplicateEmails(users: OnboardUserDto[]): string[] {
   return [...duplicates];
 }
 
-function inviteUrl(frontendUrl: string | undefined, token: string): string | undefined {
+function inviteUrl(
+  frontendUrl: string | undefined,
+  token: string,
+  email?: string,
+): string | undefined {
   if (!frontendUrl) return undefined;
-  return `${frontendUrl.replace(/\/+$/, '')}/accept-invite?token=${encodeURIComponent(token)}`;
+  const base = frontendUrl.replace(/\/+$/, '');
+  const q = `token=${encodeURIComponent(token)}${email ? `&email=${encodeURIComponent(email)}` : ''}`;
+  return `${base}/accept-invite?${q}`;
 }
 
 async function assertOnboardBatchValid(users: OnboardUserDto[]): Promise<void> {
@@ -303,7 +309,7 @@ async function createOnboardedUser(prepared: PreparedOnboarding, scope: Onboardi
     email: user.email,
     firstName: user.firstName,
     token: token.raw,
-    inviteUrl: inviteUrl(frontendUrl, token.raw),
+    inviteUrl: inviteUrl(frontendUrl, token.raw, user.email),
     metadata: {
       roleLabel: invitationRoleLabel(roles),
       expiryDate: inviteTokenExpiresAt.toISOString(),
@@ -387,7 +393,7 @@ export const UserService = {
       email: user.email,
       firstName: user.firstName,
       token: token.raw,
-      inviteUrl: inviteUrl(dto.frontendUrl, token.raw),
+      inviteUrl: inviteUrl(dto.frontendUrl, token.raw, user.email),
       newValue: { resent: true },
       metadata: {
         roleLabel: invitationRoleLabel(

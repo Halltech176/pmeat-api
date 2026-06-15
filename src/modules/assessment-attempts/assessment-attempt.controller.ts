@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { RoleNames } from '../../common/constants/app.constants';
 import { ApiResponse } from '../../common/responses/api.response';
 import { asyncWrapper } from '../../common/utils/app.utils';
 import {
@@ -103,7 +104,14 @@ export const AssessmentAttemptController = {
       message: 'Assessment attempt details retrieved successfully.',
       data: serializeAssessmentAttempt(
         await AssessmentAttemptService.getAssessmentAttemptById(req.params.id, scope(req)),
-        { includeCycleStructure: true, includeInternal: true },
+        {
+          includeCycleStructure: true,
+          includeInternal: Boolean(
+            req.currentUserRoleNames?.some(
+              (role) => role === RoleNames.ADMIN || role === RoleNames.SUPERVISOR,
+            ),
+          ),
+        },
       ),
     }),
   ),

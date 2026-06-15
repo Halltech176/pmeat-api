@@ -72,14 +72,12 @@ assessmentAttemptRoutes.get(
 assessmentAttemptRoutes.get(
   '/',
   authorize('assessmentAttempt.read'),
-  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
   validateRequest({ query: listAssessmentAttemptsQuerySchema }),
   AssessmentAttemptController.list,
 );
 assessmentAttemptRoutes.get(
   '/:id',
   authorize('assessmentAttempt.read'),
-  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
   validateRequest({ params: idParamSchema }),
   AssessmentAttemptController.getById,
 );

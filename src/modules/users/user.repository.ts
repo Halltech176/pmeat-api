@@ -37,27 +37,7 @@ const userProfileInclude = {
       status: true,
     },
   },
-  roles: {
-    include: {
-      role: {
-        include: {
-          permissions: { include: { permission: true } },
-        },
-      },
-    },
-  },
-  pmAssignments: {
-    include: {
-      assignee: { include: publicUserInclude },
-    },
-    orderBy: { createdAt: 'desc' },
-  },
-  assignedPmAssignments: {
-    include: {
-      pm: { include: publicUserInclude },
-    },
-    orderBy: { createdAt: 'desc' },
-  },
+  roles: { include: { role: true } },
 } satisfies Prisma.UserInclude;
 
 const pmAssignmentInclude = {
@@ -203,20 +183,9 @@ export const UserRepository = {
     });
     if (!user) return null;
 
-    const permissions = [
-      ...new Map(
-        user.roles
-          .flatMap(({ role }) => role.permissions.map(({ permission }) => permission))
-          .map((permission) => [permission.action, permission]),
-      ).values(),
-    ].sort((left, right) => left.action.localeCompare(right.action));
-
     return {
       ...mapUser(user),
       roles: user.roles.map(({ role }) => role.name),
-      permissions,
-      assignedUsers: user.pmAssignments.map(({ assignee }) => mapUser(assignee)),
-      assignedPms: user.assignedPmAssignments.map(({ pm }) => mapUser(pm)),
     };
   },
 

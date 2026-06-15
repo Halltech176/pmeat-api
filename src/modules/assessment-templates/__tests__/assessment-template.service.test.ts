@@ -31,7 +31,7 @@ function payload(overrides: Partial<CreateAssessmentTemplateDto> = {}) {
           },
           {
             questionText: 'Add delivery comments',
-            questionType: 'TEXT',
+            questionType: 'BOOLEAN',
             isRequired: false,
             requiresNarrative: true,
             order: 2,
@@ -242,7 +242,10 @@ describe('AssessmentTemplateService', () => {
               questionText: question.questionText,
               description: 'Updated question description',
               helpText: 'Updated help text',
-              questionType: question.questionType,
+              questionType: question.questionType as Exclude<
+                typeof question.questionType,
+                'TEXT'
+              >,
               isRequired: question.isRequired,
               requiresNarrative: question.requiresNarrative,
               order: question.order,
@@ -274,7 +277,7 @@ describe('AssessmentTemplateService', () => {
               questions: [
                 {
                   questionText: 'This should not be saved',
-                  questionType: 'TEXT',
+                  questionType: 'BOOLEAN',
                   isRequired: true,
                   requiresNarrative: true,
                   order: 1,
@@ -362,7 +365,10 @@ describe('AssessmentTemplateService', () => {
                 questionText: question.questionText,
                 description: question.description,
                 helpText: question.helpText,
-                questionType: question.questionType,
+                questionType: question.questionType as Exclude<
+                  typeof question.questionType,
+                  'TEXT'
+                >,
                 isRequired: question.isRequired,
                 requiresNarrative: question.requiresNarrative,
                 order: question.order,

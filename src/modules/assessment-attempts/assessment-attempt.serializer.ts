@@ -169,6 +169,7 @@ function nextCycleQuestion(attempt: IAssessmentAttempt) {
   for (const question of orderedCycleQuestions(attempt)) {
     const response = responses.get(String(question.id));
     if (!response) return question;
+    if (attempt.audience === 'STAKEHOLDER') continue;
     if (
       response.aiValidationStatus !== 'PASSED' &&
       response.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'

@@ -60,6 +60,26 @@ describe('AssessmentCycle routes', () => {
       .send({ ...payload(template.id), submissionStartDate: '2026-01-01T00:00:00.000Z' })
       .expect(400);
 
+    await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...payload(template.id),
+        startDate: '2026-04-15',
+        endDate: '2026-04-16',
+      })
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.error.details).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              field: 'startDate',
+              message: 'Assessment cycle start date cannot be in the past.',
+            }),
+          ]),
+        );
+      });
+
     const created = await request(app)
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
@@ -269,7 +289,7 @@ describe('AssessmentCycle routes', () => {
         questions: [
           {
             questionText: 'What outcome did you deliver?',
-            questionType: 'TEXT',
+            questionType: 'BOOLEAN',
             order: 1,
           },
         ],

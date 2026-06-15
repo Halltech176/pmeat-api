@@ -71,16 +71,5 @@ export function serializeUser(user: unknown): SerializedUser {
 }
 
 export function serializeUserProfile(profile: unknown): SerializedUser {
-  const source = profile as UserLike & {
-    permissions?: unknown[];
-    assignedUsers?: unknown[];
-    assignedPms?: unknown[];
-  };
-  const serialized = serializeUser(source);
-  return {
-    ...serialized,
-    permissions: source.permissions ?? [],
-    assignedUsers: (source.assignedUsers ?? []).map(serializeUser),
-    assignedPms: (source.assignedPms ?? []).map(serializeUser),
-  };
+  return serializeUser(profile);
 }

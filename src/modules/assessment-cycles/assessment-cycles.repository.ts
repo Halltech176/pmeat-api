@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { RoleName } from '../../common/constants/app.constants';
+import { RoleName, RoleNames } from '../../common/constants/app.constants';
 import { QueryBuilder } from '../../common/query/query.builder';
 import { toPrismaOrderBy, toPrismaWhere } from '../../common/repositories/base.repository';
 import { prisma } from '../../database/prisma';
@@ -131,7 +131,17 @@ function sectionCreateData(
     audience,
     targetRole,
     questions: {
-      create: section.questions.map((question) => questionCreateData(question as never, false)),
+      create: section.questions.map((question) =>
+        questionCreateData(
+          {
+            ...question,
+            requiresNarrative:
+              (question as { requiresNarrative?: boolean }).requiresNarrative ??
+              targetRole === RoleNames.PM,
+          } as never,
+          false,
+        ),
+      ),
     },
   }));
 }
@@ -146,7 +156,19 @@ function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto[
       (section as typeof section & { targetRole?: RoleName }).targetRole ??
       (section.audience === 'SELF' ? 'PM' : null),
     questions: {
-      create: section.questions.map((question) => questionCreateData(question as never, true)),
+      create: section.questions.map((question) =>
+        questionCreateData(
+          {
+            ...question,
+            requiresNarrative:
+              question.requiresNarrative ??
+              (section.targetRole
+                ? section.targetRole === RoleNames.PM
+                : section.audience === 'SELF'),
+          } as never,
+          true,
+        ),
+      ),
     },
   }));
 }
@@ -807,6 +829,9 @@ export const AssessmentCycleRepository = {
     const section = await this.findSectionById(sectionId);
     if (!section) return null;
     const questions = singleOrManyQuestions(dto);
+    const defaultRequiresNarrative = section.targetRole
+      ? section.targetRole === RoleNames.PM
+      : section.audience === 'SELF';
     await prisma.$transaction(async (tx) => {
       for (const question of questions) {
         await tx.assessmentCycleQuestion.create({
@@ -815,10 +840,10 @@ export const AssessmentCycleRepository = {
             questionText: question.questionText,
             description: question.description,
             helpText: question.helpText,
-            narrativePrompt: question.requiresNarrative
+            narrativePrompt: (question.requiresNarrative ?? defaultRequiresNarrative)
               ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
               : question.narrativePrompt,
-            requiresNarrative: question.requiresNarrative,
+            requiresNarrative: question.requiresNarrative ?? defaultRequiresNarrative,
             questionType: question.questionType,
             isRequired: question.isRequired,
             order: question.order,

@@ -34,7 +34,7 @@ async function seedContext() {
           questions: {
             create: {
               questionText: 'Cycle question',
-              questionType: 'TEXT',
+              questionType: 'BOOLEAN',
               order: 1,
             },
           },
@@ -186,7 +186,7 @@ describe('AssessmentCycleService', () => {
             questions: [
               {
                 questionText: 'Describe your delivery progress.',
-                questionType: 'TEXT',
+                questionType: 'BOOLEAN',
                 order: 1,
                 requiresNarrative: true,
                 isRequired: true,
@@ -222,7 +222,7 @@ describe('AssessmentCycleService', () => {
             questions: [
               {
                 questionText: 'Describe your delivery progress.',
-                questionType: 'TEXT',
+                questionType: 'BOOLEAN',
                 order: 1,
                 requiresNarrative: true,
                 isRequired: true,
@@ -334,7 +334,7 @@ describe('AssessmentCycleService', () => {
               questions: {
                 create: {
                   questionText: `${role} respondent question`,
-                  questionType: 'TEXT',
+                  questionType: 'BOOLEAN',
                   order: 1,
                 },
               },
@@ -501,7 +501,7 @@ describe('AssessmentCycleService', () => {
             questions: {
               create: {
                 questionText: 'Inactive question',
-                questionType: 'TEXT',
+                questionType: 'BOOLEAN',
                 order: 1,
               },
             },
@@ -577,7 +577,7 @@ describe('AssessmentCycleService', () => {
     await expect(
       AssessmentCycleService.publishAssessmentCycle(overlap.id, actor.id),
     ).rejects.toThrow(
-      'An overlapping assessment cycle already exists for one or more target roles.',
+      'Another assessment cycle is already scheduled or running during this period for one or more selected participant roles.',
     );
   });
 
@@ -637,7 +637,7 @@ describe('AssessmentCycleService', () => {
     });
   });
 
-  it('sends reminders to active targeted users until their attempt is submitted', async () => {
+  it('sends reminders to active targeted users exactly 7, 3, or 1 days before closing', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
     const baRole = await seedRole(RoleNames.BA);
@@ -662,7 +662,7 @@ describe('AssessmentCycleService', () => {
     const active = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
         startDate: daysFromNow(-1),
-        endDate: daysFromNow(2),
+        endDate: daysFromNow(3),
       }),
       actor.id,
     );
@@ -695,6 +695,7 @@ describe('AssessmentCycleService', () => {
           cycleName: 'Q1 2026 Cycle',
           assessmentKind: 'PM self-assessment reminder',
           roleLabel: 'PM',
+          daysRemaining: '3',
         }),
         expect.objectContaining({
           type: 'assessment_reminder',
@@ -703,6 +704,14 @@ describe('AssessmentCycleService', () => {
         }),
       ]),
     );
+
+    BackgroundJobService.clearRecordedEvents();
+    await expect(
+      AssessmentCycleService.sendPendingAssessmentReminders(daysFromNow(1)),
+    ).resolves.toEqual({
+      cycles: 1,
+      sent: 0,
+    });
   });
 
   it('notifies the PM and supervisor when complete feedback moves into review', async () => {

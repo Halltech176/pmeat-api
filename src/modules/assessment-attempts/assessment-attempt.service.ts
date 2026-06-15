@@ -486,8 +486,8 @@ async function buildSubmissionScore(
   const averageScore = maxScore > 0 ? Number(((totalScore / maxScore) * 100).toFixed(2)) : 0;
   const recommendation = isStakeholder
     ? {
-        aiValidationStatus: 'PASSED' as const,
-        aiValidationSummary: 'Stakeholder feedback submitted without AI validation.',
+        aiValidationStatus: 'NOT_RUN' as const,
+        aiValidationSummary: null,
         aiFollowUpQuestions: [],
       }
     : await AssessmentAttemptAiService.recommendForSubmission({
@@ -852,8 +852,8 @@ export const AssessmentAttemptService = {
     const aiValidation =
       attempt.audience === 'STAKEHOLDER'
         ? {
-            aiValidationStatus: 'PASSED' as const,
-            aiValidationSummary: 'AI validation is not required for stakeholder feedback.',
+            aiValidationStatus: 'NOT_RUN' as const,
+            aiValidationSummary: null,
             confidenceScore: 100,
             discrepancyScore: 0,
             evidenceQuality: 'ADEQUATE' as const,
@@ -1008,6 +1008,7 @@ export const AssessmentAttemptService = {
         continue;
       }
       if (
+        attempt.audience === 'SELF' &&
         existing.aiValidationStatus !== 'PASSED' &&
         existing.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'
       ) {

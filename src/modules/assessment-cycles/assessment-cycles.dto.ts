@@ -69,6 +69,15 @@ export const createAssessmentCycleSchema = z
   })
   .strict()
   .superRefine((cycle, ctx) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (cycle.startDate < today) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['startDate'],
+        message: 'Assessment cycle start date cannot be in the past.',
+      });
+    }
     if (cycle.creationMode === 'TEMPLATE_BASED') {
       if (cycle.targetRoles.includes(RoleNames.PM) && !cycle.roleTemplateIds?.PM) {
         ctx.addIssue({

@@ -31,10 +31,10 @@ describe('User routes supervisor assignment', () => {
           regionId: region.id,
           region: expect.objectContaining({ id: region.id, code: 'AFRICA' }),
           roles: [RoleNames.PM],
-          permissions: expect.any(Array),
-          assignedUsers: [],
-          assignedPms: [],
         });
+        expect(res.body.data).not.toHaveProperty('permissions');
+        expect(res.body.data).not.toHaveProperty('assignedUsers');
+        expect(res.body.data).not.toHaveProperty('assignedPms');
         expect(res.body.data).not.toHaveProperty('password');
         expect(res.body.data).not.toHaveProperty('inviteToken');
         expect(res.body.data).not.toHaveProperty('resetPasswordToken');

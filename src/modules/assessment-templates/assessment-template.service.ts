@@ -14,6 +14,7 @@ import {
   AssessmentTemplateRepository,
   isUniqueConstraintError,
 } from './assessment-template.repository';
+import { RoleNames, RoleName } from '../../common/constants/app.constants';
 
 const lockedTemplateMessage =
   'This template is already used by one or more assessment cycles. Create a clone to make structural changes.';
@@ -33,6 +34,32 @@ async function assertUniqueName(name: string, currentId?: string): Promise<void>
 function splitUpdate(dto: UpdateAssessmentTemplateDto) {
   const { sections, ...details } = dto;
   return { sections, details };
+}
+
+function defaultRequiresNarrative(targetRoles: RoleName[]): boolean {
+  return targetRoles.includes(RoleNames.PM);
+}
+
+function normalizeQuestionNarrative<T extends { requiresNarrative?: boolean }>(
+  question: T,
+  targetRoles: RoleName[],
+): T & { requiresNarrative: boolean } {
+  return {
+    ...question,
+    requiresNarrative:
+      question.requiresNarrative ?? defaultRequiresNarrative(targetRoles),
+  };
+}
+
+function normalizeSectionNarratives<
+  T extends { questions: Array<{ requiresNarrative?: boolean }> },
+>(section: T, targetRoles: RoleName[]) {
+  return {
+    ...section,
+    questions: section.questions.map((question) =>
+      normalizeQuestionNarrative(question, targetRoles),
+    ),
+  };
 }
 
 export function isTemplateComplete(template: IAssessmentTemplate): boolean {
@@ -287,9 +314,15 @@ export const AssessmentTemplateService = {
 
   async createAssessmentTemplate(dto: CreateAssessmentTemplateDto, actorId: string) {
     await assertUniqueName(dto.name);
+    const normalized = {
+      ...dto,
+      sections: dto.sections.map((section) =>
+        normalizeSectionNarratives(section, dto.targetRoles),
+      ),
+    };
     try {
       return await AssessmentTemplateRepository.create({
-        ...dto,
+        ...normalized,
         status: 'DRAFT',
         isActive: false,
         createdById: actorId,
@@ -306,14 +339,25 @@ export const AssessmentTemplateService = {
     if (dto.name) await assertUniqueName(dto.name, id);
     if (dto.sections || dto.classificationThresholds) assertDraft(existing);
 
-    const { sections, details } = splitUpdate(dto);
+    const normalizedDto = dto.sections
+      ? {
+          ...dto,
+          sections: dto.sections.map((section) =>
+            normalizeSectionNarratives(
+              section,
+              (dto.targetRoles ?? existing.targetRoles) as RoleName[],
+            ),
+          ),
+        }
+      : dto;
+    const { sections, details } = splitUpdate(normalizedDto);
     const cycleCount = sections ? await AssessmentTemplateRepository.countCycles(id) : 0;
     const isLocked = cycleCount > 0;
 
     if (isLocked) {
-      assertNoLockedStructuralChanges(existing, dto);
+      assertNoLockedStructuralChanges(existing, normalizedDto);
       const updated = await AssessmentTemplateRepository.updateLockedMetadata(id, {
-        ...dto,
+        ...normalizedDto,
         updatedById: actorId,
       });
       if (!updated) throw NotFoundError('Assessment template not found.');
@@ -412,7 +456,7 @@ export const AssessmentTemplateService = {
 
     try {
       const updated = await AssessmentTemplateRepository.addSection(templateId, {
-        ...dto,
+        ...normalizeSectionNarratives(dto, existing.targetRoles as RoleName[]),
         updatedById: actorId,
         isActive: false,
       });
@@ -464,8 +508,11 @@ export const AssessmentTemplateService = {
     assertDraft(existing);
     assertUnlocked(await AssessmentTemplateRepository.countCycles(existing.id));
     const items = Array.isArray(dto) ? dto : [dto];
+    const normalizedItems = items.map((question) =>
+      normalizeQuestionNarrative(question, existing.targetRoles as RoleName[]),
+    );
     const orders = new Set<number>();
-    for (const question of items) {
+    for (const question of normalizedItems) {
       if (orders.has(question.order))
         throw ConflictError('Question order must be unique within the request.');
       orders.add(question.order);
@@ -473,7 +520,7 @@ export const AssessmentTemplateService = {
 
     try {
       const updated = await AssessmentTemplateRepository.addQuestion(sectionId, {
-        questions: items,
+        questions: normalizedItems,
         updatedById: actorId,
         isActive: false,
       });

@@ -41,7 +41,8 @@ export function createApp(): Application {
   app.use(helmet());
   app.use(
     cors({
-      origin: appConfig.allowedOrigins,
+      // origin: appConfig.allowedOrigins,
+      origin : true,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id', 'Idempotency-Key'],

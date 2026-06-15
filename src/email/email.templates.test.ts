@@ -50,7 +50,11 @@ describe('Email templates', () => {
     const welcome = renderEmailTemplate({ ...base, type: 'welcome' });
     const reactivated = renderEmailTemplate({ ...base, type: 'account_reactivated' });
 
-    expect(invite.html).toContain(`${appConfig.frontendUrl}/accept-invite?token=raw-token`);
+    expect(invite.html).toContain(
+      `${appConfig.frontendUrl}/accept-invite?token=raw-token&amp;email=${encodeURIComponent(
+        base.to,
+      )}`,
+    );
     expect(reset.html).toContain(`${appConfig.frontendUrl}/reset-password?token=raw-token`);
     expect(welcome.html).toContain(`href="${appConfig.frontendUrl}"`);
     expect(reactivated.html).toContain(`href="${appConfig.frontendUrl}"`);
@@ -72,7 +76,11 @@ describe('Email templates', () => {
     const reset = renderEmailTemplate({ ...base, type: 'password_reset', frontendUrl });
     const welcome = renderEmailTemplate({ ...base, type: 'welcome', frontendUrl });
 
-    expect(invite.html).toContain('https://portal.example.com/app/accept-invite?token=raw-token');
+    expect(invite.html).toContain(
+      `https://portal.example.com/app/accept-invite?token=raw-token&amp;email=${encodeURIComponent(
+        base.to,
+      )}`,
+    );
     expect(reset.html).toContain('https://portal.example.com/app/reset-password?token=raw-token');
     expect(welcome.html).toContain('href="https://portal.example.com/app"');
   });

@@ -155,7 +155,7 @@ async function assertNoOverlap(cycle: {
   const overlap = await AssessmentCycleRepository.findOverlapping(cycle);
   if (overlap) {
     throw ConflictError(
-      'An overlapping assessment cycle already exists for one or more target roles.',
+      'Another assessment cycle is already scheduled or running during this period for one or more selected participant roles. Choose different dates or participant roles.',
     );
   }
 }
@@ -183,6 +183,21 @@ function assessmentUrl(cycleId: string, targetPmId?: string): string {
 
 function dateText(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+function lagosCalendarDay(date: Date): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Lagos',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return Date.UTC(Number(value.year), Number(value.month) - 1, Number(value.day));
+}
+
+function calendarDaysBetween(from: Date, to: Date): number {
+  return Math.round((lagosCalendarDay(to) - lagosCalendarDay(from)) / 86_400_000);
 }
 
 function cycleNotificationTitle(
@@ -217,6 +232,7 @@ async function emitCycleEmail(
   type: 'assessment_assigned' | 'assessment_reminder',
   cycle: IAssessmentCycle,
   recipient: CycleEmailRecipient,
+  daysRemaining?: number,
 ): Promise<void> {
   const url = assessmentUrl(cycle.id, recipient.pmId);
   logger.info(
@@ -249,6 +265,7 @@ async function emitCycleEmail(
         cycleName: cycle.name,
         startDate: dateText(cycle.startDate),
         endDate: dateText(cycle.endDate),
+        daysRemaining: daysRemaining?.toString(),
         assessmentKind: recipient.assessmentKind,
         roleLabel: recipient.roleLabel,
         pmName: recipient.pmName,
@@ -814,6 +831,8 @@ export const AssessmentCycleService = {
     const cycles = await AssessmentCycleRepository.findActiveCyclesForReminders(now);
     let sent = 0;
     for (const cycle of cycles) {
+      const daysRemaining = calendarDaysBetween(now, cycle.endDate);
+      if (![7, 3, 1].includes(daysRemaining)) continue;
       if (cycle.targetRoles.includes(RoleNames.PM)) {
         const users = await AssessmentCycleRepository.findUsersWithoutAttempt({
           ...cycle,
@@ -824,7 +843,7 @@ export const AssessmentCycleService = {
             ...user,
             roleLabel: 'PM',
             assessmentKind: 'PM self-assessment reminder',
-          });
+          }, daysRemaining);
           sent += 1;
         }
       }
@@ -842,7 +861,7 @@ export const AssessmentCycleService = {
             pmName: userFullName(assignment.pm),
             roleLabel,
             assessmentKind: `${roleLabel} feedback assessment reminder`,
-          });
+          }, daysRemaining);
           sent += 1;
         }
       }

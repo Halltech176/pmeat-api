@@ -11,6 +11,12 @@ export const QuestionTypes = [
   'SINGLE_CHOICE',
   'MULTIPLE_CHOICE',
 ] as const;
+export const AcceptedQuestionTypes = [
+  'RATING',
+  'BOOLEAN',
+  'SINGLE_CHOICE',
+  'MULTIPLE_CHOICE',
+] as const;
 export { DEFAULT_NARRATIVE_PROMPT };
 const OptionQuestionTypes = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
 export const AssessmentTemplateTargetRoles = [RoleNames.PM, RoleNames.BA, RoleNames.LCI] as const;
@@ -112,8 +118,8 @@ const questionShape = {
   description: descriptionSchema.optional().nullable(),
   helpText: descriptionSchema.optional().nullable(),
   narrativePrompt: descriptionSchema.optional().nullable(),
-  requiresNarrative: z.boolean().optional().default(true),
-  questionType: z.enum(QuestionTypes),
+  requiresNarrative: z.boolean().optional(),
+  questionType: z.enum(AcceptedQuestionTypes),
   isRequired: z.boolean().optional().default(true),
   order: orderSchema,
   minScore: z.coerce.number().int().positive().optional(),
@@ -293,7 +299,7 @@ export const updateAssessmentTemplateQuestionSchema = z
     helpText: descriptionSchema.optional().nullable(),
     narrativePrompt: descriptionSchema.optional().nullable(),
     requiresNarrative: z.boolean().optional(),
-    questionType: z.enum(QuestionTypes).optional(),
+    questionType: z.enum(AcceptedQuestionTypes).optional(),
     isRequired: z.boolean().optional(),
     order: orderSchema.optional(),
     minScore: z.coerce.number().int().positive().optional(),
@@ -306,9 +312,7 @@ export const updateAssessmentTemplateQuestionSchema = z
   .superRefine((question, ctx) => {
     const isRating = question.questionType === 'RATING';
     const isNonRating =
-      question.questionType === 'TEXT' ||
-      question.questionType === 'SINGLE_CHOICE' ||
-      question.questionType === 'MULTIPLE_CHOICE';
+      question.questionType === 'SINGLE_CHOICE' || question.questionType === 'MULTIPLE_CHOICE';
 
     if (isRating && (question.minScore === undefined || question.maxScore === undefined)) {
       ctx.addIssue({

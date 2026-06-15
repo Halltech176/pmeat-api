@@ -22,7 +22,7 @@ import {
 import { QuestionType } from '../assessment-templates/assessment-template.dto';
 import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
-type CreateCycleData = CreateAssessmentCycleDto & { regionId: string; createdById: string };
+type CreateCycleData = CreateAssessmentCycleDto & { createdById: string };
 type UpdateCycleData = UpdateAssessmentCycleDto & {
   status?: IAssessmentCycle['status'];
   publishedAt?: Date;
@@ -163,7 +163,7 @@ async function createParticipationSnapshot(
 ): Promise<void> {
   const cycle = await tx.assessmentCycle.findUnique({
     where: { id: cycleId },
-    select: { id: true, regionId: true, targetRoles: true, endDate: true },
+    select: { id: true, targetRoles: true, endDate: true },
   });
   if (!cycle) return;
 
@@ -172,7 +172,6 @@ async function createParticipationSnapshot(
         where: {
           deletedAt: null,
           status: 'active',
-          regionId: cycle.regionId,
           roles: { some: { role: { name: 'PM' } } },
         },
         select: { id: true, supervisorId: true },
@@ -185,11 +184,10 @@ async function createParticipationSnapshot(
     stakeholderRoles.length > 0
       ? await tx.pmAssignment.findMany({
           where: {
-            pm: { deletedAt: null, status: 'active', regionId: cycle.regionId },
+            pm: { deletedAt: null, status: 'active' },
             assignee: {
               deletedAt: null,
               status: 'active',
-              regionId: cycle.regionId,
               roles: { some: { role: { name: { in: stakeholderRoles } } } },
             },
           },
@@ -403,7 +401,7 @@ export const AssessmentCycleRepository = {
           const templateId = roleTemplateIds[role];
           const template = templateId ? templatesById.get(templateId) : undefined;
           if (!template) return [];
-   
+
           if (Array.isArray(template.targetRoles) && template.targetRoles.length > 0) {
             if (!template.targetRoles.includes(role)) {
               throw new Error(
@@ -541,17 +539,10 @@ export const AssessmentCycleRepository = {
     }) as Promise<IAssessmentCycle | null>;
   },
 
-  findOverlapping(cycle: {
-    id?: string;
-    regionId: string;
-    targetRoles: RoleName[];
-    startDate: Date;
-    endDate: Date;
-  }) {
+  findOverlapping(cycle: { id?: string; targetRoles: RoleName[]; startDate: Date; endDate: Date }) {
     return prisma.assessmentCycle.findFirst({
       where: {
         deletedAt: null,
-        regionId: cycle.regionId,
         status: { in: ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'] },
         targetRoles: { hasSome: cycle.targetRoles },
         ...(cycle.id ? { id: { not: cycle.id } } : {}),
@@ -561,12 +552,11 @@ export const AssessmentCycleRepository = {
     });
   },
 
-  findActiveForUser(user: { id: string; regionId: string; roles: RoleName[] }) {
+  findActiveForUser(user: { id: string; roles: RoleName[] }) {
     return prisma.assessmentCycle.findMany({
       where: {
         deletedAt: null,
         status: 'ACTIVE',
-        regionId: user.regionId,
         OR: [
           { participants: { some: { userId: user.id } } },
           { feedbackRequests: { some: { stakeholderId: user.id } } },
@@ -582,12 +572,11 @@ export const AssessmentCycleRepository = {
     await prisma.$transaction((tx) => createParticipationSnapshot(tx, cycleId));
   },
 
-  findTargetUsers(cycle: Pick<IAssessmentCycle, 'regionId' | 'targetRoles'>) {
+  findTargetUsers(cycle: Pick<IAssessmentCycle, 'targetRoles'>) {
     return prisma.user.findMany({
       where: {
         deletedAt: null,
         status: 'active',
-        regionId: cycle.regionId,
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
       },
       select: { id: true, firstName: true, email: true },
@@ -595,24 +584,22 @@ export const AssessmentCycleRepository = {
     });
   },
 
-  findTargetUserDiagnostics(cycle: Pick<IAssessmentCycle, 'regionId' | 'targetRoles'>) {
+  findTargetUserDiagnostics(cycle: Pick<IAssessmentCycle, 'targetRoles'>) {
     return prisma.user.groupBy({
       by: ['status'],
       where: {
         deletedAt: null,
-        regionId: cycle.regionId,
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
       },
       _count: { _all: true },
     });
   },
 
-  findUsersWithoutAttempt(cycle: Pick<IAssessmentCycle, 'id' | 'regionId' | 'targetRoles'>) {
+  findUsersWithoutAttempt(cycle: Pick<IAssessmentCycle, 'id' | 'targetRoles'>) {
     return prisma.user.findMany({
       where: {
         deletedAt: null,
         status: 'active',
-        regionId: cycle.regionId,
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
         assessmentAttempts: {
           none: {
@@ -628,16 +615,13 @@ export const AssessmentCycleRepository = {
     });
   },
 
-  async findPendingFeedbackAssignments(
-    cycle: Pick<IAssessmentCycle, 'id' | 'regionId' | 'targetRoles'>,
-  ) {
+  async findPendingFeedbackAssignments(cycle: Pick<IAssessmentCycle, 'id' | 'targetRoles'>) {
     const assignments = await prisma.pmAssignment.findMany({
       where: {
-        pm: { deletedAt: null, status: 'active', regionId: cycle.regionId },
+        pm: { deletedAt: null, status: 'active' },
         assignee: {
           deletedAt: null,
           status: 'active',
-          regionId: cycle.regionId,
           roles: { some: { role: { name: { in: cycle.targetRoles } } } },
         },
       },

@@ -5,7 +5,6 @@ import { TokenHashUtil } from '../../common/utils/app.utils';
 import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
-import { RegionService } from '../regions/region.service';
 import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
 import { publishableClassificationThresholdsSchema } from '../assessment-templates/assessment-template.dto';
 import {
@@ -24,7 +23,6 @@ import { AssessmentCycleRepository, isUniqueConstraintError } from './assessment
 type ActorScope = {
   actorId: string;
   actorRoles?: RoleName[];
-  regionId?: string | null;
 };
 
 type CycleEmailRecipient = {
@@ -150,7 +148,6 @@ function assertCycleStructureComplete(cycle: {
 
 async function assertNoOverlap(cycle: {
   id?: string;
-  regionId: string;
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
@@ -318,7 +315,6 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
       cycleId: cycle.id,
       cycleName: cycle.name,
       status: cycle.status,
-      regionId: cycle.regionId,
       targetRoles: cycle.targetRoles,
       startDate: cycle.startDate,
       endDate: cycle.endDate,
@@ -418,7 +414,6 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
         cycleId: cycle.id,
         cycleName: cycle.name,
         status: cycle.status,
-        regionId: cycle.regionId,
         targetRoles: cycle.targetRoles,
         reason:
           'No active users matched the PM target role or no active BA/LCI PM assignments matched the stakeholder target roles.',
@@ -577,7 +572,6 @@ async function notifyReviewStarted(cycle: IAssessmentCycle, now = new Date()): P
 
 async function validateReadyForScheduling(cycle: {
   id?: string;
-  regionId: string;
   creationMode: 'TEMPLATE_BASED' | 'CUSTOM';
   roleTemplateIds?: unknown;
   targetRoles: RoleName[];
@@ -621,16 +615,13 @@ async function validateDraft(cycle: {
 
 export const AssessmentCycleService = {
   async createAssessmentCycle(dto: CreateAssessmentCycleDto, actorId: string) {
-    const region = await RegionService.getRegionById(dto.regionId);
-    if (region.status !== 'active') throw NotFoundError('Region not found.');
-    const regionId = dto.regionId;
     const normalized = withDefaultReviewEndDate({
       ...dto,
       creationMode: dto.creationMode ?? 'TEMPLATE_BASED',
       sections: dto.sections ?? [],
     });
     if (normalized.status === 'ACTIVE') {
-      await validateReadyForScheduling({ ...normalized, regionId });
+      await validateReadyForScheduling(normalized);
       if (normalized.startDate > new Date()) {
         throw UnprocessableError('Active cycles must start immediately or have a past start date.');
       }
@@ -641,7 +632,6 @@ export const AssessmentCycleService = {
     try {
       const cycle = await AssessmentCycleRepository.create({
         ...normalized,
-        regionId,
         createdById: actorId,
       });
       await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_CREATED, actorId, cycle.id, undefined, cycle);
@@ -706,7 +696,6 @@ export const AssessmentCycleService = {
       if (existing.status !== 'DRAFT') {
         await assertNoOverlap({
           id: existing.id,
-          regionId: existing.regionId,
           targetRoles: next.targetRoles,
           startDate: next.startDate,
           endDate: next.endDate,
@@ -812,11 +801,9 @@ export const AssessmentCycleService = {
   },
 
   async getActiveAssessmentCyclesForUser(scope: ActorScope) {
-    if (!scope.regionId) return { data: [], meta: { total: 0 } };
     const roles = scope.actorRoles ?? [];
     const data = await AssessmentCycleRepository.findActiveForUser({
       id: scope.actorId,
-      regionId: scope.regionId,
       roles,
     });
     return { data, meta: { total: data.length } };

@@ -100,7 +100,6 @@ model AssessmentCycle {
   roleTemplateIds          Json              @default("{}") @map("role_template_ids")
   targetRoles              RoleName[]        @map("target_roles")
   status                   CycleStatus       @default(DRAFT)
-  regionId                 String            @map("region_id") @db.Uuid
   publishedAt              DateTime?         @map("published_at")
   publishedById            String?           @map("published_by_id") @db.Uuid
   completedAt              DateTime?         @map("completed_at")
@@ -118,7 +117,6 @@ model AssessmentCycle {
   updatedAt                DateTime          @updatedAt @map("updated_at")
   deletedAt                DateTime?         @map("deleted_at")
 
-  region                 Region                   @relation(fields: [regionId], references: [id])
   createdBy              User                     @relation("CycleCreatedBy", fields: [createdById], references: [id])
   updatedBy              User?                    @relation("CycleUpdatedBy", fields: [updatedById], references: [id])
   publishedBy            User?                    @relation("CyclePublishedBy", fields: [publishedById], references: [id])
@@ -136,9 +134,8 @@ model AssessmentCycle {
   @@index([frequency])
   @@index([startDate])
   @@index([endDate])
-  @@index([regionId])
   @@index([createdById])
-  @@index([regionId, status, startDate, endDate])
+  @@index([status, startDate, endDate])
   @@index([deletedAt])
   @@map("assessment_cycles")
 }

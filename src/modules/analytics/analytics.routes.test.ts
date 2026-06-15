@@ -100,7 +100,6 @@ describe('Analytics routes', () => {
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'ACTIVE',
-        regionId: region.id,
         createdById: admin.id,
       },
     });
@@ -174,7 +173,6 @@ describe('Analytics routes', () => {
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'COMPLETED',
-        regionId: region.id,
         createdById: admin.id,
       },
     });
@@ -267,7 +265,6 @@ describe('Analytics routes', () => {
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'ACTIVE',
-        regionId: region.id,
         createdById: admin.id,
       },
     });

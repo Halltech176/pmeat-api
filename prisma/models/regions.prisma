@@ -7,8 +7,7 @@ model Region {
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
 
-  users            User[]
-  assessmentCycles AssessmentCycle[]
+  users User[]
 
   @@unique([code])
   @@index([status, name])

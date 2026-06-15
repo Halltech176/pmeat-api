@@ -60,7 +60,6 @@ export const listAssessmentAttemptsQuerySchema = z
     status: z.enum(AttemptStatuses).optional(),
     audience: z.enum(['SELF', 'STAKEHOLDER']).optional(),
     role: z.string().optional(),
-    regionId: uuidSchema.optional(),
     submittedFrom: z.string().datetime().optional(),
     submittedTo: z.string().datetime().optional(),
   })
@@ -138,7 +137,6 @@ export interface IAssessmentAttempt {
     status: string;
     startDate: Date;
     endDate: Date;
-    regionId: string;
     targetRoles: RoleName[];
     sections?: Array<{
       id: string;

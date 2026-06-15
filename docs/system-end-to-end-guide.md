@@ -96,7 +96,7 @@ edits because cycles own snapshots.
 ## 4. Cycle Creation and Publication
 
 Cycle properties include `name`, `description`, `frequency`, `creationMode`, `startDate`, `endDate`,
-`reviewEndDate`, required `regionId`, `targetRoles`, `roleTemplateIds`,
+`reviewEndDate`, `targetRoles`, `roleTemplateIds`,
 `classificationThresholds`, status/audit fields,
 and copied `sections`.
 
@@ -137,14 +137,14 @@ templates.
 - Admins may complete manually when the completion policy allows.
 - Draft cycles whose start date has passed trigger one daily admin reminder.
 
-Publication rejects invalid dates, overlapping role/region windows, missing role templates,
+Publication rejects invalid dates, globally overlapping target-role windows, missing role templates,
 incomplete structure, or invalid thresholds.
 
 ## 5. Participation Snapshot
 
 Publication creates stable work records:
 
-- One `AssessmentParticipant` for every eligible active PM in the cycle region.
+- One `AssessmentParticipant` for every eligible active PM across the platform.
 - One `FeedbackRequest` per eligible PM assignment and targeted BA/LCI stakeholder.
 - One `SupervisorCommentary` task for every included PM with a supervisor.
 
@@ -244,7 +244,7 @@ business rules.
 - `/workspaces/me` returns actionable role-specific queues, not broad analytics.
 - PM analytics supports latest completed result and cycle-specific self-assessment analytics.
 - Supervisor analytics aggregates only supervised PMs.
-- Admin analytics supports user, assessment-flow, insight, health, risk, region, role, status, and
+- Admin analytics supports user-region analysis plus global assessment-flow, insight, health, risk, role, status, and
   date filtering as documented in Postman.
 - Audit logs retain actor IDs and populate available actor identity data while preserving records
   when an actor is later deleted.

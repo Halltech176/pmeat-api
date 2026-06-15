@@ -41,47 +41,47 @@ Base path: `/api/v1`
 
 ## Service Endpoints
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/health` | Liveness and application metadata. |
-| GET | `/` | Service welcome and discovery information. |
-| GET | `/api/v1` | Versioned API discovery information. |
+| Method | Endpoint  | Purpose                                    |
+| ------ | --------- | ------------------------------------------ |
+| GET    | `/health` | Liveness and application metadata.         |
+| GET    | `/`       | Service welcome and discovery information. |
+| GET    | `/api/v1` | Versioned API discovery information.       |
 
 ## Authentication
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/auth/login` | Email/password login; returns access and refresh tokens. |
-| POST | `/auth/login/social` | Validates a supported social identity and logs in. |
-| POST | `/auth/logout` | Revokes the supplied refresh token. |
-| POST | `/auth/refresh-token` | Rotates a valid refresh token and returns a new token pair. |
-| POST | `/auth/forgot-password` | Requests a password-reset email without disclosing account existence. |
-| POST | `/auth/reset-password` | Changes a password using a valid reset token. |
-| POST | `/auth/accept-invite` | Activates an invited account and sets its password/profile. |
-| POST | `/auth/accept-invite/social` | Accepts an invitation with a supported social identity. |
-| GET | `/auth/me` | Returns the authenticated user, roles, and permissions. |
+| Method | Endpoint                     | Purpose                                                               |
+| ------ | ---------------------------- | --------------------------------------------------------------------- |
+| POST   | `/auth/login`                | Email/password login; returns access and refresh tokens.              |
+| POST   | `/auth/login/social`         | Validates a supported social identity and logs in.                    |
+| POST   | `/auth/logout`               | Revokes the supplied refresh token.                                   |
+| POST   | `/auth/refresh-token`        | Rotates a valid refresh token and returns a new token pair.           |
+| POST   | `/auth/forgot-password`      | Requests a password-reset email without disclosing account existence. |
+| POST   | `/auth/reset-password`       | Changes a password using a valid reset token.                         |
+| POST   | `/auth/accept-invite`        | Activates an invited account and sets its password/profile.           |
+| POST   | `/auth/accept-invite/social` | Accepts an invitation with a supported social identity.               |
+| GET    | `/auth/me`                   | Returns the authenticated user, roles, and permissions.               |
 
 ## Users and Assignments
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/users` | Lists users with pagination, search, status, role, region, supervisor, and date filters. |
-| GET | `/users/me` | Returns the authenticated user's populated profile, permissions, region, supervisor, and assignments. |
-| GET | `/users/:id` | Returns one user with role and assignment context. |
-| POST | `/users` | Creates a user. Idempotent. |
-| POST | `/users/onboard` | Onboards one or more role-scoped users and sends invitations. Idempotent. |
-| POST | `/users/:id/resend-invite` | Reissues an invitation for an eligible pending user. |
-| PATCH | `/users/:id` | Updates editable user details. |
-| PATCH | `/users/:id/suspend` | Suspends access without deleting historical data. |
-| PATCH | `/users/:id/reactivate` | Restores an eligible suspended/inactive account. |
-| DELETE | `/users/:id` | Soft-deletes a user according to service rules. |
-| POST | `/users/pm-assignments` | Assigns an LCI or BA to a PM. |
-| DELETE | `/users/pm-assignments` | Removes an LCI or BA assignment from a PM. |
-| GET | `/users/:id/assigned-users` | Lists users assigned under the specified PM. |
-| GET | `/users/:id/assigned-pms` | Lists PMs assigned to the specified stakeholder. |
-| POST | `/users/:id/roles` | Replaces/assigns the user's roles. |
-| PATCH | `/users/:id/supervisor` | Admin assigns a supervisor. |
-| DELETE | `/users/:id/supervisor` | Admin removes a supervisor assignment. |
+| Method | Endpoint                    | Purpose                                                                                               |
+| ------ | --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| GET    | `/users`                    | Lists users with pagination, search, status, role, region, supervisor, and date filters.              |
+| GET    | `/users/me`                 | Returns the authenticated user's populated profile, permissions, region, supervisor, and assignments. |
+| GET    | `/users/:id`                | Returns one user with role and assignment context.                                                    |
+| POST   | `/users`                    | Creates a user. Idempotent.                                                                           |
+| POST   | `/users/onboard`            | Onboards one or more role-scoped users and sends invitations. Idempotent.                             |
+| POST   | `/users/:id/resend-invite`  | Reissues an invitation for an eligible pending user.                                                  |
+| PATCH  | `/users/:id`                | Updates editable user details.                                                                        |
+| PATCH  | `/users/:id/suspend`        | Suspends access without deleting historical data.                                                     |
+| PATCH  | `/users/:id/reactivate`     | Restores an eligible suspended/inactive account.                                                      |
+| DELETE | `/users/:id`                | Soft-deletes a user according to service rules.                                                       |
+| POST   | `/users/pm-assignments`     | Assigns an LCI or BA to a PM.                                                                         |
+| DELETE | `/users/pm-assignments`     | Removes an LCI or BA assignment from a PM.                                                            |
+| GET    | `/users/:id/assigned-users` | Lists users assigned under the specified PM.                                                          |
+| GET    | `/users/:id/assigned-pms`   | Lists PMs assigned to the specified stakeholder.                                                      |
+| POST   | `/users/:id/roles`          | Replaces/assigns the user's roles.                                                                    |
+| PATCH  | `/users/:id/supervisor`     | Admin assigns a supervisor.                                                                           |
+| DELETE | `/users/:id/supervisor`     | Admin removes a supervisor assignment.                                                                |
 
 ### List, search, sort, and group examples
 
@@ -163,30 +163,30 @@ PMs must always have a supervisor. `DELETE /users/:id/supervisor` rejects PM tar
 
 ## Roles, Permissions, Regions, and Audit
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/roles` | Lists roles. |
-| GET | `/roles/:id` | Returns a role and its permissions. |
-| POST | `/roles` | Creates a role. |
-| PATCH | `/roles/:id` | Updates a role. |
-| POST | `/roles/:id/permissions` | Adds permissions to a role. |
-| DELETE | `/roles/:id/permissions` | Removes permissions from a role. |
-| GET | `/permissions` | Lists/filter permissions. |
-| GET | `/permissions/:id` | Returns one permission. |
-| POST | `/permissions` | Creates a permission definition. |
-| GET | `/regions` | Public region list. |
-| GET | `/regions/:id` | Public region detail. |
-| POST | `/regions` | Creates a region. |
-| PATCH | `/regions/:id` | Updates a region. |
-| GET | `/audit-logs` | Lists audit events with actor, entity, action, and date filters; actor details are populated where available. |
+| Method | Endpoint                 | Purpose                                                                                                       |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| GET    | `/roles`                 | Lists roles.                                                                                                  |
+| GET    | `/roles/:id`             | Returns a role and its permissions.                                                                           |
+| POST   | `/roles`                 | Creates a role.                                                                                               |
+| PATCH  | `/roles/:id`             | Updates a role.                                                                                               |
+| POST   | `/roles/:id/permissions` | Adds permissions to a role.                                                                                   |
+| DELETE | `/roles/:id/permissions` | Removes permissions from a role.                                                                              |
+| GET    | `/permissions`           | Lists/filter permissions.                                                                                     |
+| GET    | `/permissions/:id`       | Returns one permission.                                                                                       |
+| POST   | `/permissions`           | Creates a permission definition.                                                                              |
+| GET    | `/regions`               | Public region list.                                                                                           |
+| GET    | `/regions/:id`           | Public region detail.                                                                                         |
+| POST   | `/regions`               | Creates a region.                                                                                             |
+| PATCH  | `/regions/:id`           | Updates a region.                                                                                             |
+| GET    | `/audit-logs`            | Lists audit events with actor, entity, action, and date filters; actor details are populated where available. |
 
 ## Assessment Templates
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/assessment-templates` | Lists templates with search/status/pagination. |
-| POST | `/assessment-templates` | Admin creates a template. Idempotent. |
-| GET | `/assessment-templates/:id` | Returns a complete template structure. |
+| Method | Endpoint                    | Purpose                                        |
+| ------ | --------------------------- | ---------------------------------------------- |
+| GET    | `/assessment-templates`     | Lists templates with search/status/pagination. |
+| POST   | `/assessment-templates`     | Admin creates a template. Idempotent.          |
+| GET    | `/assessment-templates/:id` | Returns a complete template structure.         |
 
 Template lists support filters `status`, `isActive`, `createdById`, and `createdAt`; sortable fields are
 `name`, `status`, `isActive`, and `createdAt`. New and cloned templates always start in `DRAFT`,
@@ -279,29 +279,29 @@ Templates support rating, boolean, single-choice, multiple-choice, and text/evid
 
 ## Assessment Cycles
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/assessment-cycles` | Lists cycles with search, status, dates, region, template, and pagination filters. |
-| GET | `/assessment-cycles/active/me` | Returns active cycles/tasks relevant to the current user. |
-| POST | `/assessment-cycles` | Admin creates a template-based or custom cycle. Idempotent. |
-| GET | `/assessment-cycles/:id` | Returns cycle configuration, copied structure, participants, and status. |
-| PATCH | `/assessment-cycles/:id` | Updates an editable cycle. |
-| POST | `/assessment-cycles/:id/publish` | Publishes a ready cycle and creates participant work. |
-| POST | `/assessment-cycles/:id/review` | Admin closes assessment taking early and moves the cycle to `UNDER_REVIEW`. |
-| POST | `/assessment-cycles/:id/complete` | Completes an eligible cycle. |
-| POST | `/assessment-cycles/:id/cancel` | Cancels a cycle with a reason. |
-| DELETE | `/assessment-cycles/:id` | Deletes an eligible cycle. |
-| POST | `/assessment-cycles/:id/share` | Creates/enables a public, read-only preview token and URL. |
-| DELETE | `/assessment-cycles/:id/share` | Revokes the public preview token. |
-| GET | `/public/assessment-cycles/:token` | Public read-only cycle preview; no assessment responses or private participant data. |
-| POST | `/assessment-cycles/:id/sections` | Adds a section to an editable custom cycle. |
-| PATCH | `/assessment-cycles/sections/:id` | Updates a cycle-owned section. |
-| DELETE | `/assessment-cycles/sections/:id` | Deletes a cycle-owned section. |
-| POST | `/assessment-cycles/sections/:id/questions` | Adds cycle-owned questions. |
-| PATCH | `/assessment-cycles/questions/:id` | Updates a cycle-owned question/options. |
-| DELETE | `/assessment-cycles/questions/:id` | Deletes a cycle-owned question. |
+| Method | Endpoint                                    | Purpose                                                                              |
+| ------ | ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| GET    | `/assessment-cycles`                        | Lists cycles with search, status, dates, template, and pagination filters.           |
+| GET    | `/assessment-cycles/active/me`              | Returns active cycles/tasks relevant to the current user.                            |
+| POST   | `/assessment-cycles`                        | Admin creates a template-based or custom cycle. Idempotent.                          |
+| GET    | `/assessment-cycles/:id`                    | Returns cycle configuration, copied structure, participants, and status.             |
+| PATCH  | `/assessment-cycles/:id`                    | Updates an editable cycle.                                                           |
+| POST   | `/assessment-cycles/:id/publish`            | Publishes a ready cycle and creates participant work.                                |
+| POST   | `/assessment-cycles/:id/review`             | Admin closes assessment taking early and moves the cycle to `UNDER_REVIEW`.          |
+| POST   | `/assessment-cycles/:id/complete`           | Completes an eligible cycle.                                                         |
+| POST   | `/assessment-cycles/:id/cancel`             | Cancels a cycle with a reason.                                                       |
+| DELETE | `/assessment-cycles/:id`                    | Deletes an eligible cycle.                                                           |
+| POST   | `/assessment-cycles/:id/share`              | Creates/enables a public, read-only preview token and URL.                           |
+| DELETE | `/assessment-cycles/:id/share`              | Revokes the public preview token.                                                    |
+| GET    | `/public/assessment-cycles/:token`          | Public read-only cycle preview; no assessment responses or private participant data. |
+| POST   | `/assessment-cycles/:id/sections`           | Adds a section to an editable custom cycle.                                          |
+| PATCH  | `/assessment-cycles/sections/:id`           | Updates a cycle-owned section.                                                       |
+| DELETE | `/assessment-cycles/sections/:id`           | Deletes a cycle-owned section.                                                       |
+| POST   | `/assessment-cycles/sections/:id/questions` | Adds cycle-owned questions.                                                          |
+| PATCH  | `/assessment-cycles/questions/:id`          | Updates a cycle-owned question/options.                                              |
+| DELETE | `/assessment-cycles/questions/:id`          | Deletes a cycle-owned question.                                                      |
 
-Cycle lists support status, frequency, creation mode, region, source template, creator, start/end
+Cycle lists support status, frequency, creation mode, source template, creator, start/end
 date filters, and search over name/description. Sortable fields are `name`, `status`, `frequency`,
 `creationMode`, `startDate`, `endDate`, and `createdAt`.
 
@@ -332,7 +332,7 @@ At 09:00 Africa/Lagos each day, the maintenance worker reminds active admins abo
 start date has arrived while they remain in `DRAFT`.
 
 ```http
-GET /api/v1/assessment-cycles?status=ACTIVE&regionId=region-uuid&startDateFrom=2026-04-01T00:00:00.000Z&sortBy=endDate&sortOrder=asc&page=1&limit=10
+GET /api/v1/assessment-cycles?status=ACTIVE&startDateFrom=2026-04-01T00:00:00.000Z&sortBy=endDate&sortOrder=asc&page=1&limit=10
 ```
 
 ```json
@@ -366,18 +366,18 @@ Cycle status normally progresses `DRAFT -> SCHEDULED/ACTIVE -> UNDER_REVIEW -> C
 
 ## Assessment Attempts and Feedback
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/assessment-attempts/start` | Starts/resumes an eligible self or stakeholder attempt. Idempotent. |
-| GET | `/assessment-attempts/me` | Lists the current user's attempts/work queue. |
-| GET | `/assessment-attempts/me/:id` | Returns the user's attempt, questions, saved responses, and next action. |
-| PATCH | `/assessment-attempts/:id/responses` | Saves draft answers and evidence. |
-| PATCH | `/assessment-attempts/:id/follow-up-responses/:followUpId` | Answers an AI-generated clarification question. |
-| POST | `/assessment-attempts/:id/submit` | Validates required answers and permanently submits an attempt. |
-| GET | `/assessment-attempts/cycle/:id/aggregation` | Admin/supervisor aggregated feedback for a cycle ID. |
-| GET | `/assessment-attempts/cycle/:id/progress` | Admin/supervisor completion and participation progress for a cycle ID. |
-| GET | `/assessment-attempts` | Admin/supervisor attempt list with role/status/cycle/user filters. |
-| GET | `/assessment-attempts/:id` | Admin/supervisor attempt detail. |
+| Method | Endpoint                                                   | Purpose                                                                  |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| POST   | `/assessment-attempts/start`                               | Starts/resumes an eligible self or stakeholder attempt. Idempotent.      |
+| GET    | `/assessment-attempts/me`                                  | Lists the current user's attempts/work queue.                            |
+| GET    | `/assessment-attempts/me/:id`                              | Returns the user's attempt, questions, saved responses, and next action. |
+| PATCH  | `/assessment-attempts/:id/responses`                       | Saves draft answers and evidence.                                        |
+| PATCH  | `/assessment-attempts/:id/follow-up-responses/:followUpId` | Answers an AI-generated clarification question.                          |
+| POST   | `/assessment-attempts/:id/submit`                          | Validates required answers and permanently submits an attempt.           |
+| GET    | `/assessment-attempts/cycle/:id/aggregation`               | Admin/supervisor aggregated feedback for a cycle ID.                     |
+| GET    | `/assessment-attempts/cycle/:id/progress`                  | Admin/supervisor completion and participation progress for a cycle ID.   |
+| GET    | `/assessment-attempts`                                     | Admin/supervisor attempt list with role/status/cycle/user filters.       |
+| GET    | `/assessment-attempts/:id`                                 | Admin/supervisor attempt detail.                                         |
 
 The `:id` in cycle aggregation/progress is an assessment cycle ID, not an attempt ID. PM self-assessment starts when the published cycle is active. Eligible LCI/BA stakeholder feedback starts when their cycle participation/request is active. Submitted attempts are immutable.
 
@@ -395,20 +395,20 @@ Scoring rules:
 
 ## Supervisor Commentary, Reports, Risks, and Resources
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/reports` | Lists reports scoped to admin, supervisor portfolio, or the current PM. |
-| POST | `/reports/generate` | Admin/supervisor generates one final PM report. Idempotent. |
-| POST | `/reports/generate/bulk` | Admin/supervisor generates reports for multiple PM IDs and returns per-PM outcomes. Idempotent. |
-| GET | `/reports/commentaries` | Lists supervisor commentary tasks. |
-| PATCH | `/reports/commentaries/:id` | Saves a draft or submits commentary using `submit: true`. |
-| PATCH | `/reports/risks/:id/acknowledge` | Records that an authorized user acknowledged a risk. |
-| GET | `/reports/cycle/:cycleId/pm/:pmId` | Returns one PM's report for a specific cycle. |
-| GET | `/reports/:id` | Returns one accessible report. |
-| GET | `/learning-resources` | Lists/searches the active learning-resource catalog. |
-| POST | `/learning-resources` | Admin creates a learning resource. Idempotent. |
-| PATCH | `/learning-resources/:id` | Admin updates a resource. |
-| DELETE | `/learning-resources/:id` | Admin deactivates/removes a resource according to repository rules. |
+| Method | Endpoint                           | Purpose                                                                                         |
+| ------ | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| GET    | `/reports`                         | Lists reports scoped to admin, supervisor portfolio, or the current PM.                         |
+| POST   | `/reports/generate`                | Admin/supervisor generates one final PM report. Idempotent.                                     |
+| POST   | `/reports/generate/bulk`           | Admin/supervisor generates reports for multiple PM IDs and returns per-PM outcomes. Idempotent. |
+| GET    | `/reports/commentaries`            | Lists supervisor commentary tasks.                                                              |
+| PATCH  | `/reports/commentaries/:id`        | Saves a draft or submits commentary using `submit: true`.                                       |
+| PATCH  | `/reports/risks/:id/acknowledge`   | Records that an authorized user acknowledged a risk.                                            |
+| GET    | `/reports/cycle/:cycleId/pm/:pmId` | Returns one PM's report for a specific cycle.                                                   |
+| GET    | `/reports/:id`                     | Returns one accessible report.                                                                  |
+| GET    | `/learning-resources`              | Lists/searches the active learning-resource catalog.                                            |
+| POST   | `/learning-resources`              | Admin creates a learning resource. Idempotent.                                                  |
+| PATCH  | `/learning-resources/:id`          | Admin updates a resource.                                                                       |
+| DELETE | `/learning-resources/:id`          | Admin deactivates/removes a resource according to repository rules.                             |
 
 Report generation requires:
 
@@ -433,38 +433,38 @@ The same durable outbox pipeline also carries user, authentication, cycle, attem
 
 ## Exports
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/report-exports` | Lists export jobs accessible to the caller. |
-| POST | `/report-exports` | Generates a `PDF`, `JSON`, `CSV`, or `XLSX` artifact from a completed report. Idempotent. |
-| GET | `/report-exports/:id` | Returns export metadata/status. |
-| GET | `/report-exports/:id/download` | Streams the generated artifact with its filename and content type. |
+| Method | Endpoint                       | Purpose                                                                                   |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------------- |
+| GET    | `/report-exports`              | Lists export jobs accessible to the caller.                                               |
+| POST   | `/report-exports`              | Generates a `PDF`, `JSON`, `CSV`, or `XLSX` artifact from a completed report. Idempotent. |
+| GET    | `/report-exports/:id`          | Returns export metadata/status.                                                           |
+| GET    | `/report-exports/:id/download` | Streams the generated artifact with its filename and content type.                        |
 
 PDF reports include an executive summary, overview cards, competency bars, self/stakeholder comparison for privileged viewers, evidence coverage bars, partnership-health bars, classification and priority charts, competency tables, insights, development actions, and risks. The generated artifact is currently stored in PostgreSQL as bytes; object storage is a recommended production evolution for larger volume and retention needs.
 
 ## Workspaces and Analytics
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/workspaces/me` | Returns the current user's role-specific work queue, participation, attempts, commentary/report tasks, and unread notification count. |
-| GET | `/analytics/pm/me` | PM's latest available report analytics. |
-| GET | `/analytics/pm/self-assessment/:cycleId` | PM-safe analytics derived from the PM's submitted self-assessment for one cycle. |
-| GET | `/analytics/supervisor/portfolio` | Supervisor portfolio completion, reports, classifications, and attention areas. |
-| GET | `/analytics/admin/overview` | Organization-level cycle, participation, result, classification, and risk overview. |
-| GET | `/analytics/admin/users` | User totals by status/role with `role`, `status`, `regionId`, `from`, and `to` filters. |
-| GET | `/analytics/admin/assessment-flows` | Attempt/participation flow totals with cycle, role, audience, status, region, and date filters. |
-| GET | `/analytics/admin/insights` | Aggregate classifications, recommendations, risks, and partnership-health insight counts with cycle/PM/region/date filters. |
+| Method | Endpoint                                 | Purpose                                                                                                                               |
+| ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/workspaces/me`                         | Returns the current user's role-specific work queue, participation, attempts, commentary/report tasks, and unread notification count. |
+| GET    | `/analytics/pm/me`                       | PM's latest available report analytics.                                                                                               |
+| GET    | `/analytics/pm/self-assessment/:cycleId` | PM-safe analytics derived from the PM's submitted self-assessment for one cycle.                                                      |
+| GET    | `/analytics/supervisor/portfolio`        | Supervisor portfolio completion, reports, classifications, and attention areas.                                                       |
+| GET    | `/analytics/admin/overview`              | Organization-level cycle, participation, result, classification, and risk overview.                                                   |
+| GET    | `/analytics/admin/users`                 | User totals by status/role with `role`, `status`, `regionId`, `from`, and `to` filters.                                               |
+| GET    | `/analytics/admin/assessment-flows`      | Global attempt/participation flow totals with cycle, role, audience, status, and date filters.                                        |
+| GET    | `/analytics/admin/insights`              | Global classifications, recommendations, risks, and partnership-health insight counts with cycle/PM/date filters.                     |
 
 An empty analytics result means the required result record has not been generated or is outside the caller's scope; a submitted attempt alone does not create the final multi-rater report.
 
 ## Notifications
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/notifications` | Lists the current user's notifications. Supports `search` or `q`, type/entity/read/date filters, sorting, and pagination. |
-| PATCH | `/notifications/read` | Marks selected notification IDs as read. |
-| PATCH | `/notifications/read-all` | Marks all current-user notifications as read. |
-| DELETE | `/notifications/:id` | Deletes one current-user notification. |
+| Method | Endpoint                  | Purpose                                                                                                                   |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/notifications`          | Lists the current user's notifications. Supports `search` or `q`, type/entity/read/date filters, sorting, and pagination. |
+| PATCH  | `/notifications/read`     | Marks selected notification IDs as read.                                                                                  |
+| PATCH  | `/notifications/read-all` | Marks all current-user notifications as read.                                                                             |
+| DELETE | `/notifications/:id`      | Deletes one current-user notification.                                                                                    |
 
 ## End-to-End Use Case
 

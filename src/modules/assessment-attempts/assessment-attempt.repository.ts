@@ -77,7 +77,6 @@ function buildWhere(params: Record<string, unknown>): AttemptWhere {
   if (typeof params.targetPmId === 'string') where.targetPmId = params.targetPmId;
   if (typeof params.status === 'string') where.status = params.status as never;
   if (typeof params.audience === 'string') where.audience = params.audience as never;
-  if (typeof params.regionId === 'string') userWhere.regionId = params.regionId;
   if (typeof params.supervisorId === 'string') userWhere.supervisorId = params.supervisorId;
   if (typeof params.role === 'string') {
     userWhere.roles = { some: { role: { name: params.role as never } } };

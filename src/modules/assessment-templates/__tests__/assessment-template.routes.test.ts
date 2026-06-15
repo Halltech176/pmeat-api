@@ -274,7 +274,7 @@ describe('AssessmentTemplate routes', () => {
 
     sequence += 1;
     const suffix = `${Date.now()}-${sequence}`;
-    const region = await prisma.region.create({
+    await prisma.region.create({
       data: { name: `Locked Builder Region ${suffix}`, code: `LBR${suffix}`, isDefault: true },
     });
     await prisma.assessmentCycle.create({
@@ -286,7 +286,6 @@ describe('AssessmentTemplate routes', () => {
         roleTemplateIds: { PM: created.body.data.id },
         targetRoles: [RoleNames.PM],
         status: 'DRAFT',
-        regionId: region.id,
         createdById: user.id,
       },
     });
@@ -408,7 +407,7 @@ describe('AssessmentTemplate routes', () => {
 
     sequence += 1;
     const suffix = `${Date.now()}-${sequence}`;
-    const region = await prisma.region.create({
+    await prisma.region.create({
       data: { name: `Template Route Region ${suffix}`, code: `TMR${suffix}`, isDefault: true },
     });
     await prisma.assessmentCycle.create({
@@ -420,7 +419,6 @@ describe('AssessmentTemplate routes', () => {
         roleTemplateIds: { PM: created.body.data.id },
         targetRoles: [RoleNames.PM],
         status: 'SCHEDULED',
-        regionId: region.id,
         createdById: user.id,
       },
     });
@@ -441,7 +439,7 @@ describe('AssessmentTemplate routes', () => {
 
     sequence += 1;
     const suffix = `${Date.now()}-${sequence}`;
-    const region = await prisma.region.create({
+    await prisma.region.create({
       data: { name: `Clone Route Region ${suffix}`, code: `CLR${suffix}`, isDefault: true },
     });
     await prisma.assessmentCycle.createMany({
@@ -454,7 +452,6 @@ describe('AssessmentTemplate routes', () => {
           roleTemplateIds: { PM: created.body.data.id },
           targetRoles: [RoleNames.PM],
           status: 'DRAFT',
-          regionId: region.id,
           createdById: user.id,
         },
         {
@@ -465,7 +462,6 @@ describe('AssessmentTemplate routes', () => {
           roleTemplateIds: { PM: created.body.data.id },
           targetRoles: [RoleNames.BA],
           status: 'DRAFT',
-          regionId: region.id,
           createdById: user.id,
         },
       ],

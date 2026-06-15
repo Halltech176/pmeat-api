@@ -11,7 +11,6 @@ function scope(req: Request) {
   return {
     actorId: req.currentUser?.id ?? '',
     actorRoles: req.currentUserRoleNames,
-    regionId: req.currentUser?.regionId,
   };
 }
 

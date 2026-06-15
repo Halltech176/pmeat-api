@@ -62,7 +62,7 @@ async function cycleContext(
 ) {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}`;
-  const region = await prisma.region.create({
+  await prisma.region.create({
     data: { name: `Template Region ${suffix}`, code: `TR${suffix}`, isDefault: true },
   });
   const createdBy = await actor();
@@ -75,7 +75,6 @@ async function cycleContext(
       roleTemplateIds: { PM: templateId },
       targetRoles: [RoleNames.PM],
       status,
-      regionId: region.id,
       createdById: createdBy.id,
     },
   });

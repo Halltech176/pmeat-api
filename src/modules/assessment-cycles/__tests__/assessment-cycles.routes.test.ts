@@ -38,10 +38,9 @@ async function authContext() {
   return { region, token: getAuthToken(user.id), user, template };
 }
 
-function payload(templateId: string, regionId: string, overrides: Record<string, unknown> = {}) {
+function payload(templateId: string, overrides: Record<string, unknown> = {}) {
   return {
     name: 'Q1 2026 Cycle',
-    regionId,
     frequency: 'QUARTERLY',
     startDate: new Date(Date.now() + 86_400_000).toISOString(),
     endDate: new Date(Date.now() + 172_800_000).toISOString(),
@@ -53,21 +52,21 @@ function payload(templateId: string, regionId: string, overrides: Record<string,
 
 describe('AssessmentCycle routes', () => {
   it('creates, lists, reads, updates, publishes, cancels, and rejects old fields', async () => {
-    const { region, token, template } = await authContext();
+    const { token, template } = await authContext();
 
     await request(app)
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
-      .send({ ...payload(template.id, region.id), submissionStartDate: '2026-01-01T00:00:00.000Z' })
+      .send({ ...payload(template.id), submissionStartDate: '2026-01-01T00:00:00.000Z' })
       .expect(400);
 
     const created = await request(app)
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
-      .send(payload(template.id, region.id))
+      .send(payload(template.id))
       .expect(201);
     const id = created.body.data.id;
-    expect(created.body.data.regionId).toBe(region.id);
+    expect(created.body.data.regionId).toBeUndefined();
     expect(created.body.data.classificationThresholds).toBeUndefined();
     expect(created.body.data.status).toBe('DRAFT');
 
@@ -110,15 +109,21 @@ describe('AssessmentCycle routes', () => {
   });
 
   it('returns active cycles assigned to the current user role', async () => {
-    const { region, token, template } = await authContext();
+    const { token, template } = await authContext();
     const pm = await createTestUser(RoleNames.PM);
-    await prisma.user.update({ where: { id: pm.id }, data: { regionId: region.id } });
+    const otherRegion = await prisma.region.create({
+      data: {
+        name: `Other Route Region ${Date.now()}`,
+        code: `OTHER-${Date.now()}`,
+      },
+    });
+    await prisma.user.update({ where: { id: pm.id }, data: { regionId: otherRegion.id } });
 
     const created = await request(app)
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
       .send(
-        payload(template.id, region.id, {
+        payload(template.id, {
           name: 'Active PM Cycle',
           startDate: new Date(Date.now() - 86_400_000).toISOString(),
           endDate: new Date(Date.now() + 86_400_000).toISOString(),
@@ -177,7 +182,7 @@ describe('AssessmentCycle routes', () => {
   });
 
   it('supports template-free custom drafts with inline or incrementally added questions', async () => {
-    const { region, token, template } = await authContext();
+    const { token, template } = await authContext();
     const dates = {
       startDate: new Date(Date.now() + 86_400_000).toISOString(),
       endDate: new Date(Date.now() + 172_800_000).toISOString(),
@@ -188,7 +193,6 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         ...dates,
-        regionId: region.id,
         name: 'Invalid Mixed Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
@@ -202,7 +206,6 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         ...dates,
-        regionId: region.id,
         name: 'Custom Inline Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
@@ -245,7 +248,6 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         ...dates,
-        regionId: region.id,
         name: 'Custom Empty Draft',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',

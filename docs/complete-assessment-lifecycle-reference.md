@@ -119,13 +119,13 @@ The following must exist:
 
 Useful setup endpoints:
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/users/onboard` | Creates pending users and sends role-aware invitations. |
-| PATCH | `/users/:id/supervisor` | Assigns or replaces a PM's supervisor. |
-| POST | `/users/pm-assignments` | Assigns a BA or LCI to a PM. |
-| GET | `/users/:id/assigned-users` | Lists stakeholders assigned to a PM. |
-| GET | `/users/:id/assigned-pms` | Lists PMs assigned to a stakeholder. |
+| Method | Endpoint                    | Purpose                                                 |
+| ------ | --------------------------- | ------------------------------------------------------- |
+| POST   | `/users/onboard`            | Creates pending users and sends role-aware invitations. |
+| PATCH  | `/users/:id/supervisor`     | Assigns or replaces a PM's supervisor.                  |
+| POST   | `/users/pm-assignments`     | Assigns a BA or LCI to a PM.                            |
+| GET    | `/users/:id/assigned-users` | Lists stakeholders assigned to a PM.                    |
+| GET    | `/users/:id/assigned-pms`   | Lists PMs assigned to a stakeholder.                    |
 
 ## 4. Assessment Template Lifecycle
 
@@ -170,13 +170,13 @@ Administrator only. The template always begins as `DRAFT`.
 
 Template properties:
 
-| Property | Required | Meaning |
-| --- | --- | --- |
-| `name` | Yes | Human-readable template name. |
-| `description` | No | Template purpose and guidance. |
-| `targetRoles` | No in draft | Any combination of `PM`, `BA`, and `LCI`. Required before activation. |
+| Property                   | Required    | Meaning                                                                      |
+| -------------------------- | ----------- | ---------------------------------------------------------------------------- |
+| `name`                     | Yes         | Human-readable template name.                                                |
+| `description`              | No          | Template purpose and guidance.                                               |
+| `targetRoles`              | No in draft | Any combination of `PM`, `BA`, and `LCI`. Required before activation.        |
 | `classificationThresholds` | No in draft | Up to four editable thresholds. Exactly four are required before activation. |
-| `sections` | No in draft | Ordered groups of questions. |
+| `sections`                 | No in draft | Ordered groups of questions.                                                 |
 
 `classification` is a stable machine key. It remains one of `EXCEPTIONAL`, `STRONG`,
 `DEVELOPING`, or `NEEDS_SUPPORT`. The editable `name` is the label shown to users.
@@ -206,21 +206,21 @@ Threshold rules at activation:
 
 All question types share:
 
-| Property | Required | Meaning |
-| --- | --- | --- |
-| `questionText` | Yes | The question displayed to the respondent. |
-| `description` | No | Additional context. |
-| `helpText` | No | Answering guidance. |
-| `narrativePrompt` | No | Prompt shown for evidence. |
-| `requiresNarrative` | No | Defaults to `true`. |
-| `questionType` | Yes | `RATING`, `TEXT`, `BOOLEAN`, `SINGLE_CHOICE`, or `MULTIPLE_CHOICE`. |
-| `isRequired` | No | Defaults to `true`. |
-| `order` | Yes | Positive display order, unique within the section. |
-| `minScore` | Rating only | Lowest permitted rating. |
-| `maxScore` | Rating only | Highest permitted rating. |
-| `trueScore` | Boolean only | Optional numeric weight for `true`. |
-| `falseScore` | Boolean only | Optional numeric weight for `false`. |
-| `options` | Choice only | Weighted choices. At least two are required. |
+| Property            | Required     | Meaning                                                             |
+| ------------------- | ------------ | ------------------------------------------------------------------- |
+| `questionText`      | Yes          | The question displayed to the respondent.                           |
+| `description`       | No           | Additional context.                                                 |
+| `helpText`          | No           | Answering guidance.                                                 |
+| `narrativePrompt`   | No           | Prompt shown for evidence.                                          |
+| `requiresNarrative` | No           | Defaults to `true`.                                                 |
+| `questionType`      | Yes          | `RATING`, `TEXT`, `BOOLEAN`, `SINGLE_CHOICE`, or `MULTIPLE_CHOICE`. |
+| `isRequired`        | No           | Defaults to `true`.                                                 |
+| `order`             | Yes          | Positive display order, unique within the section.                  |
+| `minScore`          | Rating only  | Lowest permitted rating.                                            |
+| `maxScore`          | Rating only  | Highest permitted rating.                                           |
+| `trueScore`         | Boolean only | Optional numeric weight for `true`.                                 |
+| `falseScore`        | Boolean only | Optional numeric weight for `false`.                                |
+| `options`           | Choice only  | Weighted choices. At least two are required.                        |
 
 Choice option:
 
@@ -237,21 +237,21 @@ Option values and orders must be unique within the question.
 
 ### 4.4 Template editing endpoints
 
-| Method | Endpoint | Action |
-| --- | --- | --- |
-| GET | `/assessment-templates` | List and filter templates. |
-| GET | `/assessment-templates/:id` | Get the full template structure. |
-| PATCH | `/assessment-templates/:id` | Update metadata, roles, thresholds, or complete sections. |
-| POST | `/assessment-templates/:id/sections` | Add a section. |
-| PATCH | `/assessment-templates/sections/:id` | Update a section. |
-| DELETE | `/assessment-templates/sections/:id` | Delete a section. |
-| POST | `/assessment-templates/sections/:id/questions` | Add one or more questions. |
-| PATCH | `/assessment-templates/questions/:id` | Update a question and its options. |
-| DELETE | `/assessment-templates/questions/:id` | Delete a question. |
-| POST | `/assessment-templates/:id/clone` | Create a new draft copy. |
-| POST | `/assessment-templates/:id/activate` | Validate and activate the template. |
-| POST | `/assessment-templates/:id/deactivate` | Return an eligible template to draft. |
-| DELETE | `/assessment-templates/:id` | Soft-delete an eligible template. |
+| Method | Endpoint                                       | Action                                                    |
+| ------ | ---------------------------------------------- | --------------------------------------------------------- |
+| GET    | `/assessment-templates`                        | List and filter templates.                                |
+| GET    | `/assessment-templates/:id`                    | Get the full template structure.                          |
+| PATCH  | `/assessment-templates/:id`                    | Update metadata, roles, thresholds, or complete sections. |
+| POST   | `/assessment-templates/:id/sections`           | Add a section.                                            |
+| PATCH  | `/assessment-templates/sections/:id`           | Update a section.                                         |
+| DELETE | `/assessment-templates/sections/:id`           | Delete a section.                                         |
+| POST   | `/assessment-templates/sections/:id/questions` | Add one or more questions.                                |
+| PATCH  | `/assessment-templates/questions/:id`          | Update a question and its options.                        |
+| DELETE | `/assessment-templates/questions/:id`          | Delete a question.                                        |
+| POST   | `/assessment-templates/:id/clone`              | Create a new draft copy.                                  |
+| POST   | `/assessment-templates/:id/activate`           | Validate and activate the template.                       |
+| POST   | `/assessment-templates/:id/deactivate`         | Return an eligible template to draft.                     |
+| DELETE | `/assessment-templates/:id`                    | Soft-delete an eligible template.                         |
 
 Template list filters:
 
@@ -271,7 +271,7 @@ Activation requires:
 
 ## 5. Assessment Cycle Creation
 
-A cycle is a time-bound, region-bound snapshot of the assessment configuration.
+A cycle is a time-bound, platform-wide snapshot of the assessment configuration.
 
 ### 5.1 Template-based cycle with separate role templates
 
@@ -299,20 +299,20 @@ POST /api/v1/assessment-cycles
 
 Cycle properties:
 
-| Property | Required | Meaning |
-| --- | --- | --- |
-| `name` | Yes | Cycle name. |
-| `description` | No | Cycle purpose. |
-| `frequency` | Yes | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`. |
-| `creationMode` | No | Defaults to `TEMPLATE_BASED`; may be `CUSTOM`. |
-| `startDate` | Yes | When participants may begin. |
-| `endDate` | Yes | When assessment submission closes. |
-| `reviewEndDate` | No | Supervisor review deadline. Defaults to seven days after `endDate`. |
-| `targetRoles` | Yes | One or more of `PM`, `BA`, and `LCI`. |
-| `roleTemplateIds` | Role dependent | Separate template ID for each targeted role. |
-| `classificationThresholds` | Custom only | Custom cycle thresholds. Template cycles inherit a snapshot. |
-| `sections` | Custom only | Inline custom cycle structure. |
-| `status` | No | Omit for `DRAFT`; `ACTIVE` requests immediate activation if valid and in range. |
+| Property                   | Required       | Meaning                                                                         |
+| -------------------------- | -------------- | ------------------------------------------------------------------------------- |
+| `name`                     | Yes            | Cycle name.                                                                     |
+| `description`              | No             | Cycle purpose.                                                                  |
+| `frequency`                | Yes            | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`.                              |
+| `creationMode`             | No             | Defaults to `TEMPLATE_BASED`; may be `CUSTOM`.                                  |
+| `startDate`                | Yes            | When participants may begin.                                                    |
+| `endDate`                  | Yes            | When assessment submission closes.                                              |
+| `reviewEndDate`            | No             | Supervisor review deadline. Defaults to seven days after `endDate`.             |
+| `targetRoles`              | Yes            | One or more of `PM`, `BA`, and `LCI`.                                           |
+| `roleTemplateIds`          | Role dependent | Separate template ID for each targeted role.                                    |
+| `classificationThresholds` | Custom only    | Custom cycle thresholds. Template cycles inherit a snapshot.                    |
+| `sections`                 | Custom only    | Inline custom cycle structure.                                                  |
+| `status`                   | No             | Omit for `DRAFT`; `ACTIVE` requests immediate activation if valid and in range. |
 
 For a template-based cycle:
 
@@ -351,45 +351,45 @@ Date rules:
 - `startDate` must be before `endDate`.
 - `reviewEndDate` must be after `endDate`.
 - A cycle whose end date has passed cannot be published.
-- Overlapping cycles for the same region and targeted roles are rejected according to cycle
+- Overlapping cycles for the same targeted roles are rejected globally according to cycle
   overlap rules.
 
 Statuses:
 
-| Status | Meaning |
-| --- | --- |
-| `DRAFT` | Editable setup. No participant may answer. |
-| `SCHEDULED` | Published before the start date. |
-| `ACTIVE` | Assessment taking is open. |
+| Status         | Meaning                                                                      |
+| -------------- | ---------------------------------------------------------------------------- |
+| `DRAFT`        | Editable setup. No participant may answer.                                   |
+| `SCHEDULED`    | Published before the start date.                                             |
+| `ACTIVE`       | Assessment taking is open.                                                   |
 | `UNDER_REVIEW` | Assessment taking is closed; supervisor review and report preparation begin. |
-| `COMPLETED` | Review window is complete or an admin completed it. |
-| `CANCELLED` | Cycle stopped before review. |
+| `COMPLETED`    | Review window is complete or an admin completed it.                          |
+| `CANCELLED`    | Cycle stopped before review.                                                 |
 
 ### 5.4 Cycle endpoints
 
-| Method | Endpoint | Action |
-| --- | --- | --- |
-| GET | `/assessment-cycles` | List/filter cycles. |
-| GET | `/assessment-cycles/active/me` | Current user's eligible active cycles. |
-| GET | `/assessment-cycles/:id` | Full copied cycle configuration. |
-| POST | `/assessment-cycles` | Create a draft or active cycle. |
-| PATCH | `/assessment-cycles/:id` | Update permitted cycle fields. |
-| POST | `/assessment-cycles/:id/publish` | Publish a ready draft. |
-| POST | `/assessment-cycles/:id/review` | Admin closes an active cycle early. |
-| POST | `/assessment-cycles/:id/complete` | Admin completes an under-review cycle. |
-| POST | `/assessment-cycles/:id/cancel` | Cancel a draft, scheduled, or active cycle. |
-| DELETE | `/assessment-cycles/:id` | Delete a draft cycle. |
-| POST | `/assessment-cycles/:id/share` | Generate a public preview link. |
-| DELETE | `/assessment-cycles/:id/share` | Revoke the public preview link. |
-| GET | `/public/assessment-cycles/:token` | Public read-only preview. |
-| POST | `/assessment-cycles/:id/sections` | Add a custom draft section. |
-| PATCH | `/assessment-cycles/sections/:id` | Update a custom draft section. |
-| DELETE | `/assessment-cycles/sections/:id` | Delete a custom draft section. |
-| POST | `/assessment-cycles/sections/:id/questions` | Add custom draft questions. |
-| PATCH | `/assessment-cycles/questions/:id` | Update a custom draft question. |
-| DELETE | `/assessment-cycles/questions/:id` | Delete a custom draft question. |
+| Method | Endpoint                                    | Action                                      |
+| ------ | ------------------------------------------- | ------------------------------------------- |
+| GET    | `/assessment-cycles`                        | List/filter cycles.                         |
+| GET    | `/assessment-cycles/active/me`              | Current user's eligible active cycles.      |
+| GET    | `/assessment-cycles/:id`                    | Full copied cycle configuration.            |
+| POST   | `/assessment-cycles`                        | Create a draft or active cycle.             |
+| PATCH  | `/assessment-cycles/:id`                    | Update permitted cycle fields.              |
+| POST   | `/assessment-cycles/:id/publish`            | Publish a ready draft.                      |
+| POST   | `/assessment-cycles/:id/review`             | Admin closes an active cycle early.         |
+| POST   | `/assessment-cycles/:id/complete`           | Admin completes an under-review cycle.      |
+| POST   | `/assessment-cycles/:id/cancel`             | Cancel a draft, scheduled, or active cycle. |
+| DELETE | `/assessment-cycles/:id`                    | Delete a draft cycle.                       |
+| POST   | `/assessment-cycles/:id/share`              | Generate a public preview link.             |
+| DELETE | `/assessment-cycles/:id/share`              | Revoke the public preview link.             |
+| GET    | `/public/assessment-cycles/:token`          | Public read-only preview.                   |
+| POST   | `/assessment-cycles/:id/sections`           | Add a custom draft section.                 |
+| PATCH  | `/assessment-cycles/sections/:id`           | Update a custom draft section.              |
+| DELETE | `/assessment-cycles/sections/:id`           | Delete a custom draft section.              |
+| POST   | `/assessment-cycles/sections/:id/questions` | Add custom draft questions.                 |
+| PATCH  | `/assessment-cycles/questions/:id`          | Update a custom draft question.             |
+| DELETE | `/assessment-cycles/questions/:id`          | Delete a custom draft question.             |
 
-Cycle filters include `status`, `frequency`, `creationMode`, `regionId`, `templateId`,
+Cycle filters include `status`, `frequency`, `creationMode`, `templateId`,
 `createdById`, `startDateFrom`, `startDateTo`, `endDateFrom`, and `endDateTo`.
 
 ## 6. Publication and Participant Snapshot
@@ -398,7 +398,7 @@ Publishing performs readiness validation and then:
 
 1. Sets status to `SCHEDULED` if the start date is in the future.
 2. Sets status to `ACTIVE` if the current time is inside the assessment window.
-3. Creates PM participant records for eligible PMs in the cycle region.
+3. Creates PM participant records for eligible PMs across the platform.
 4. Creates supervisor commentary tasks for PMs with supervisors.
 5. Creates feedback request records from PM-to-BA/LCI assignments.
 6. Sends personalized assignment emails and in-app notifications when the cycle becomes active.
@@ -408,12 +408,12 @@ cycle participation.
 
 Workers:
 
-| Schedule | Job |
-| --- | --- |
-| Every 5 minutes | Activates scheduled cycles, closes expired cycles, and completes expired review windows. |
-| Daily at 08:00 Africa/Lagos | Sends pending assessment reminders. |
-| Daily at 09:00 Africa/Lagos | Reminds admins about draft cycles whose start date has arrived. |
-| Every 30 seconds | Processes transactional outbox side effects. |
+| Schedule                    | Job                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| Every 5 minutes             | Activates scheduled cycles, closes expired cycles, and completes expired review windows. |
+| Daily at 08:00 Africa/Lagos | Sends pending assessment reminders.                                                      |
+| Daily at 09:00 Africa/Lagos | Reminds admins about draft cycles whose start date has arrived.                          |
+| Every 30 seconds            | Processes transactional outbox side effects.                                             |
 
 ## 7. Starting an Assessment Attempt
 
@@ -442,7 +442,7 @@ BA or LCI feedback:
 Eligibility rules:
 
 - Cycle must be `ACTIVE`.
-- User must be active, in the cycle region, and have a targeted role.
+- User must be active, have a targeted role, and have a published participation or feedback task.
 - PM starts `audience: SELF`, `respondentRole: PM`, and has no `targetPmId`.
 - BA/LCI starts `audience: STAKEHOLDER` with an assigned PM.
 - The stakeholder must have a valid feedback request/PM assignment.
@@ -483,15 +483,15 @@ The alternative `responses` property is accepted only as an array containing exa
 
 Answer fields:
 
-| Field | Used by |
-| --- | --- |
-| `cycleQuestionId` | Every response. |
-| `ratingValue` | `RATING`. |
-| `textValue` | `TEXT`. |
-| `booleanValue` | `BOOLEAN`. |
-| `selectedOptionValue` | `SINGLE_CHOICE`. |
-| `selectedOptionValues` | `MULTIPLE_CHOICE`. |
-| `narrativeEvidence` | Questions requiring evidence; 20 to 5,000 characters. |
+| Field                  | Used by                                               |
+| ---------------------- | ----------------------------------------------------- |
+| `cycleQuestionId`      | Every response.                                       |
+| `ratingValue`          | `RATING`.                                             |
+| `textValue`            | `TEXT`.                                               |
+| `booleanValue`         | `BOOLEAN`.                                            |
+| `selectedOptionValue`  | `SINGLE_CHOICE`.                                      |
+| `selectedOptionValues` | `MULTIPLE_CHOICE`.                                    |
+| `narrativeEvidence`    | Questions requiring evidence; 20 to 5,000 characters. |
 
 The service validates:
 
@@ -535,11 +535,11 @@ It controls evidence completeness and enriches later analysis.
 
 After every saved answer, compact responses include:
 
-| Property | Meaning |
-| --- | --- |
-| `nextAction` | `ANSWER_AI_FOLLOW_UP`, `ANSWER_ASSESSMENT_QUESTION`, `SUBMIT`, or `NONE`. |
-| `nextQuestion` | The next role-safe question or AI follow-up. |
-| `canSubmit` | `true` only when all required answers and evidence checks are complete. |
+| Property       | Meaning                                                                   |
+| -------------- | ------------------------------------------------------------------------- |
+| `nextAction`   | `ANSWER_AI_FOLLOW_UP`, `ANSWER_ASSESSMENT_QUESTION`, `SUBMIT`, or `NONE`. |
+| `nextQuestion` | The next role-safe question or AI follow-up.                              |
+| `canSubmit`    | `true` only when all required answers and evidence checks are complete.   |
 
 The client should follow `nextAction` instead of calculating navigation independently.
 
@@ -638,7 +638,7 @@ GET /api/v1/assessment-attempts/me
 GET /api/v1/assessment-attempts/me/:attemptId
 ```
 
-Filters include cycle, target PM, status, audience, role, region, and submission dates.
+Filters include cycle, target PM, status, audience, role, and submission dates.
 
 ### Admin/supervisor attempt list
 
@@ -859,13 +859,13 @@ supervisor commentary.
 
 Report endpoints:
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/reports` | Scoped report list. |
-| GET | `/reports/:id` | Scoped report detail. |
-| GET | `/reports/cycle/:cycleId/pm/:pmId` | Specific PM result for a cycle. |
-| POST | `/reports/generate` | Generate one result. |
-| POST | `/reports/generate/bulk` | Generate multiple results. |
+| Method | Endpoint                           | Purpose                         |
+| ------ | ---------------------------------- | ------------------------------- |
+| GET    | `/reports`                         | Scoped report list.             |
+| GET    | `/reports/:id`                     | Scoped report detail.           |
+| GET    | `/reports/cycle/:cycleId/pm/:pmId` | Specific PM result for a cycle. |
+| POST   | `/reports/generate`                | Generate one result.            |
+| POST   | `/reports/generate/bulk`           | Generate multiple results.      |
 
 Report list filters are `assessmentCycleId`, `pmId`, `status`, `page`, `limit`, `sortBy`, and
 `sortOrder`.
@@ -907,36 +907,36 @@ Formats:
 
 Endpoints:
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/exports` | Generate an export. |
-| GET | `/exports` | List accessible exports. |
-| GET | `/exports/:id` | Get export metadata. |
-| GET | `/exports/:id/download` | Stream the generated file. |
+| Method | Endpoint                | Purpose                    |
+| ------ | ----------------------- | -------------------------- |
+| POST   | `/exports`              | Generate an export.        |
+| GET    | `/exports`              | List accessible exports.   |
+| GET    | `/exports/:id`          | Get export metadata.       |
+| GET    | `/exports/:id/download` | Stream the generated file. |
 
 Exports are access-scoped to the report. The implementation stores generated export data in the
 application database and streams it; it does not currently require S3 or Cloudinary.
 
 ## 21. Learning Resource Endpoints
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/learning-resources` | List/filter resources. |
-| POST | `/learning-resources` | Admin creates a resource. |
-| PATCH | `/learning-resources/:id` | Admin updates a resource. |
+| Method | Endpoint                  | Purpose                   |
+| ------ | ------------------------- | ------------------------- |
+| GET    | `/learning-resources`     | List/filter resources.    |
+| POST   | `/learning-resources`     | Admin creates a resource. |
+| PATCH  | `/learning-resources/:id` | Admin updates a resource. |
 | DELETE | `/learning-resources/:id` | Admin deletes a resource. |
 
 Resource properties:
 
-| Property | Meaning |
-| --- | --- |
-| `title` | Resource title. |
-| `description` | Optional summary. |
-| `provider` | Publisher, platform, or ministry. |
-| `url` | Valid external URL. |
-| `resourceType` | Article, course, video, podcast, book, Bible study, or another type. |
-| `competencyTags` | Tags used to match resources to recommendations. |
-| `isActive` | Whether the resource may be attached. |
+| Property         | Meaning                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `title`          | Resource title.                                                      |
+| `description`    | Optional summary.                                                    |
+| `provider`       | Publisher, platform, or ministry.                                    |
+| `url`            | Valid external URL.                                                  |
+| `resourceType`   | Article, course, video, podcast, book, Bible study, or another type. |
+| `competencyTags` | Tags used to match resources to recommendations.                     |
+| `isActive`       | Whether the resource may be attached.                                |
 
 Filters are `isActive`, `provider`, `competency`, `search`, `page`, and `limit`.
 
@@ -985,7 +985,6 @@ User analytics filters:
 
 Assessment flow and insight filters:
 
-- `regionId`
 - `cycleId`
 - `role`
 - `cycleStatus`

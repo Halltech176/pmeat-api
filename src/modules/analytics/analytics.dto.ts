@@ -49,7 +49,6 @@ export const userAnalyticsQuerySchema = z
 
 export const assessmentFlowAnalyticsQuerySchema = z
   .object({
-    regionId: uuidSchema.optional(),
     cycleId: uuidSchema.optional(),
     role: z.preprocess(normalizeEnum(roleValues), z.enum(roleValues)).optional(),
     cycleStatus: z

@@ -3,7 +3,7 @@ import { RoleNames } from '../../common/constants/app.constants';
 import { ForbiddenError } from '../../common/errors/http.errors';
 import { prisma } from '../../database/prisma';
 
-type Scope = { actorId: string; actorRoles?: RoleName[]; regionId?: string | null };
+type Scope = { actorId: string; actorRoles?: RoleName[] };
 
 async function pmWorkspace(scope: Scope) {
   const [participation, attempts, unreadNotificationCount] = await Promise.all([
@@ -113,17 +113,12 @@ async function supervisorWorkspace(scope: Scope) {
 }
 
 async function adminWorkspace(scope: Scope) {
-  const cycleRegionFilter = scope.regionId ? { assessmentCycle: { regionId: scope.regionId } } : {};
-  const resultRegionFilter = scope.regionId
-    ? { assessmentResult: { assessmentCycle: { regionId: scope.regionId } } }
-    : {};
   const [activeCycles, pendingCommentaryCount, unacknowledgedRiskCount, unreadNotificationCount] =
     await Promise.all([
       prisma.assessmentCycle.findMany({
         where: {
           deletedAt: null,
           status: { in: ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'] },
-          ...(scope.regionId ? { regionId: scope.regionId } : {}),
         },
         select: {
           id: true,
@@ -137,10 +132,10 @@ async function adminWorkspace(scope: Scope) {
         take: 20,
       }),
       prisma.supervisorCommentary.count({
-        where: { status: 'PENDING', ...cycleRegionFilter },
+        where: { status: 'PENDING' },
       }),
       prisma.riskAlert.count({
-        where: { acknowledgedAt: null, ...resultRegionFilter },
+        where: { acknowledgedAt: null },
       }),
       prisma.notification.count({ where: { userId: scope.actorId, readAt: null } }),
     ]);

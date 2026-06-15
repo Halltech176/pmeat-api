@@ -40,7 +40,6 @@ describe('Report, workspace, analytics, and export routes', () => {
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'COMPLETED',
-        regionId: region.id,
         createdById: admin.id,
       },
     });
@@ -322,7 +321,6 @@ describe('Report, workspace, analytics, and export routes', () => {
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
         status: 'COMPLETED',
-        regionId: region.id,
         createdById: admin.id,
       },
     });

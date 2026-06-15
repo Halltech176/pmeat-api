@@ -1856,12 +1856,6 @@
                   "disabled": true
                 },
                 {
-                  "key": "regionId",
-                  "value": "",
-                  "description": "Region UUID.",
-                  "disabled": true
-                },
-                {
                   "key": "templateId",
                   "value": "",
                   "description": "Find cycles copied from a template snapshot.",
@@ -1946,7 +1940,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PMEAT Quarter 3\",\n  \"description\": \"PM self-assessment with separate BA and LCI feedback snapshots.\",\n  \"regionId\": \"{{regionId}}\",\n  \"frequency\": \"QUARTERLY\",\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\",\n    \"LCI\"\n  ],\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\",\n    \"LCI\": \"{{lciTemplateId}}\"\n  }\n}",
+              "raw": "{\n  \"name\": \"PMEAT Quarter 3\",\n  \"description\": \"PM self-assessment with separate BA and LCI feedback snapshots.\",\n  \"frequency\": \"QUARTERLY\",\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\",\n    \"LCI\"\n  ],\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\",\n    \"LCI\": \"{{lciTemplateId}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3595,12 +3589,6 @@
               ],
               "query": [
                 {
-                  "key": "regionId",
-                  "value": "",
-                  "description": "Region UUID.",
-                  "disabled": true
-                },
-                {
                   "key": "cycleId",
                   "value": "",
                   "description": "Cycle UUID.",
@@ -3663,12 +3651,6 @@
                 "insights"
               ],
               "query": [
-                {
-                  "key": "regionId",
-                  "value": "",
-                  "description": "Region UUID.",
-                  "disabled": true
-                },
                 {
                   "key": "cycleId",
                   "value": "",

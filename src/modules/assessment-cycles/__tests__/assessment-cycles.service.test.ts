@@ -6,7 +6,6 @@ import { AssessmentCycleService } from '../assessment-cycles.service';
 import { CreateAssessmentCycleDto } from '../assessment-cycles.dto';
 
 let sequence = 0;
-let currentRegionId = '';
 
 async function seedContext() {
   sequence += 1;
@@ -14,7 +13,6 @@ async function seedContext() {
   const region = await prisma.region.create({
     data: { name: `Cycle Region ${suffix}`, code: `CY${suffix}`, isDefault: true },
   });
-  currentRegionId = region.id;
   const actor = await prisma.user.create({
     data: {
       firstName: 'Cycle',
@@ -78,7 +76,6 @@ function daysFromNow(days: number): Date {
 function cycle(templateId: string, overrides: Partial<CreateAssessmentCycleDto> = {}) {
   return {
     name: 'Q1 2026 Cycle',
-    regionId: currentRegionId,
     frequency: 'QUARTERLY',
     startDate: daysFromNow(10),
     endDate: daysFromNow(20),
@@ -93,8 +90,8 @@ describe('AssessmentCycleService', () => {
     BackgroundJobService.clearRecordedEvents();
   });
 
-  it('creates a draft cycle with the requested region and emits a domain event', async () => {
-    const { region, actor, template } = await seedContext();
+  it('creates a global draft cycle and emits a domain event', async () => {
+    const { actor, template } = await seedContext();
 
     const created = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id),
@@ -102,7 +99,6 @@ describe('AssessmentCycleService', () => {
     );
 
     expect(created.status).toBe('DRAFT');
-    expect(created.regionId).toBe(region.id);
     expect(created.roleTemplateIds).toEqual({ PM: template.id });
     expect(created.targetRoles).toEqual([RoleNames.PM]);
     expect(BackgroundJobService.recordedEvents()[0]?.event).toBe(
@@ -145,12 +141,11 @@ describe('AssessmentCycleService', () => {
   });
 
   it('creates an empty custom draft without an assessment template', async () => {
-    const { region, actor } = await seedContext();
+    const { actor } = await seedContext();
 
     const created = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Custom Draft',
-        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(10),
@@ -164,7 +159,6 @@ describe('AssessmentCycleService', () => {
       status: 'DRAFT',
       creationMode: 'CUSTOM',
       roleTemplateIds: {},
-      regionId: region.id,
       sections: [],
     });
   });
@@ -174,7 +168,6 @@ describe('AssessmentCycleService', () => {
     const custom = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Incomplete Threshold Draft',
-        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(10),
@@ -216,7 +209,6 @@ describe('AssessmentCycleService', () => {
     const custom = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Custom Stakeholder Cycle',
-        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(10),
@@ -302,7 +294,6 @@ describe('AssessmentCycleService', () => {
     const customCycle = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Custom Threshold Cycle',
-        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(30),
@@ -569,7 +560,7 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow('Only draft cycles can be published.');
   });
 
-  it('allows overlapping drafts but rejects publishing overlap for the same template region and target role', async () => {
+  it('allows overlapping drafts but rejects global overlap for the same target role', async () => {
     const { actor, template } = await seedContext();
     const first = await AssessmentCycleService.createAssessmentCycle(cycle(template.id), actor.id);
     await AssessmentCycleService.publishAssessmentCycle(first.id, actor.id);

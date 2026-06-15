@@ -45,13 +45,13 @@ export const AnalyticsController = {
   assessmentFlowOverview: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment flow analytics retrieved successfully.',
-      data: await AnalyticsService.getAssessmentFlowOverview(req.query, scope(req)),
+      data: await AnalyticsService.getAssessmentFlowOverview(req.query),
     }),
   ),
   insightOverview: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Insight analytics retrieved successfully.',
-      data: await AnalyticsService.getInsightOverview(req.query, scope(req)),
+      data: await AnalyticsService.getInsightOverview(req.query),
     }),
   ),
 };

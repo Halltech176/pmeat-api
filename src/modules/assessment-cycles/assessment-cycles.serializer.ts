@@ -24,7 +24,6 @@ export function serializeAssessmentCycle(
     creationMode: cycle.creationMode,
     startDate: cycle.startDate,
     endDate: cycle.endDate,
-    regionId: cycle.regionId,
     roleTemplateIds: cycle.roleTemplateIds ?? {},
     targetRoles: cycle.targetRoles,
     status: cycle.status,

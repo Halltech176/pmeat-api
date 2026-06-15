@@ -22,7 +22,6 @@ type UserAnalyticsQuery = {
   to?: unknown;
 };
 type AnalyticsOverviewQuery = {
-  regionId?: unknown;
   cycleId?: unknown;
   role?: unknown;
   cycleStatus?: unknown;
@@ -106,7 +105,6 @@ function cycleWhere(query: AnalyticsOverviewQuery): Prisma.AssessmentCycleWhereI
   const startDate = cycleDateRange(query);
   return {
     deletedAt: null,
-    ...(typeof query.regionId === 'string' ? { regionId: query.regionId } : {}),
     ...(typeof query.cycleId === 'string' ? { id: query.cycleId } : {}),
     ...(typeof query.cycleStatus === 'string' ? { status: query.cycleStatus as never } : {}),
     ...(startDate ? { startDate } : {}),
@@ -136,7 +134,6 @@ function flowFilters(query: AnalyticsOverviewQuery) {
   const role = typeof query.role === 'string' ? query.role : undefined;
   return {
     filters: {
-      regionId: typeof query.regionId === 'string' ? query.regionId : null,
       cycleId: typeof query.cycleId === 'string' ? query.cycleId : null,
       role: role ?? null,
       cycleStatus: typeof query.cycleStatus === 'string' ? query.cycleStatus : null,
@@ -370,7 +367,7 @@ export const AnalyticsService = {
     };
   },
 
-  async getAssessmentFlowOverview(query: AnalyticsOverviewQuery, scope: Scope) {
+  async getAssessmentFlowOverview(query: AnalyticsOverviewQuery) {
     const { filters, cycleFilter, role } = flowFilters(query);
     const participantScope = { assessmentCycle: cycleFilter, ...participantRoleFilter(role) };
     const feedbackScope = { assessmentCycle: cycleFilter, ...feedbackStakeholderRoleFilter(role) };
@@ -504,11 +501,10 @@ export const AnalyticsService = {
       },
       commentaries: { total: totalCommentaries, byStatus: commentariesByStatus },
       reports: { total: totalReports, byStatus: reportsByStatus },
-      scope: { regionId: scope.regionId ?? null },
     };
   },
 
-  async getInsightOverview(query: AnalyticsOverviewQuery, scope: Scope) {
+  async getInsightOverview(query: AnalyticsOverviewQuery) {
     const { filters, cycleFilter, role } = flowFilters(query);
     const resultScope = {
       assessmentCycle: cycleFilter,
@@ -598,7 +594,6 @@ export const AnalyticsService = {
         acknowledged: totalRisks - openRiskCount,
         bySeverity: risksBySeverity,
       },
-      scope: { regionId: scope.regionId ?? null },
     };
   },
 
@@ -724,13 +719,6 @@ export const AnalyticsService = {
 
   async getAdminOverview(scope: Scope) {
     const regionFilter = scope.regionId ? { regionId: scope.regionId } : {};
-    const cycleRegionFilter = scope.regionId ? { regionId: scope.regionId } : {};
-    const relatedCycleRegionFilter = scope.regionId
-      ? { assessmentCycle: { regionId: scope.regionId } }
-      : {};
-    const resultCycleRegionFilter = scope.regionId
-      ? { assessmentResult: { assessmentCycle: { regionId: scope.regionId } } }
-      : {};
     const [
       activeUserCount,
       cyclesByStatus,
@@ -743,32 +731,28 @@ export const AnalyticsService = {
       prisma.user.count({ where: { deletedAt: null, status: 'active', ...regionFilter } }),
       prisma.assessmentCycle.groupBy({
         by: ['status'],
-        where: cycleRegionFilter,
         _count: { _all: true },
       }),
       prisma.assessmentParticipant.groupBy({
         by: ['status'],
-        where: relatedCycleRegionFilter,
         _count: { _all: true },
       }),
       prisma.feedbackRequest.groupBy({
         by: ['status'],
-        where: relatedCycleRegionFilter,
         _count: { _all: true },
       }),
       prisma.assessmentResult.groupBy({
         by: ['overallClassification'],
-        where: { status: 'COMPLETED', ...relatedCycleRegionFilter },
+        where: { status: 'COMPLETED' },
         _count: { _all: true },
       }),
       prisma.partnershipHealthResult.groupBy({
         by: ['classification'],
-        where: resultCycleRegionFilter,
         _count: { _all: true },
       }),
       prisma.riskAlert.groupBy({
         by: ['severity'],
-        where: { acknowledgedAt: null, ...resultCycleRegionFilter },
+        where: { acknowledgedAt: null },
         _count: { _all: true },
       }),
     ]);

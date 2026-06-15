@@ -10,7 +10,6 @@ export const WorkspaceController = {
       data: await WorkspaceService.getForMe({
         actorId: req.currentUser?.id ?? '',
         actorRoles: req.currentUserRoleNames,
-        regionId: req.currentUser?.regionId,
       }),
     }),
   ),

@@ -95,14 +95,8 @@ export const AssessmentCyclePolicy = {
     }
   },
 
-  assertEligible(
-    cycle: IAssessmentCycle,
-    user: { regionId?: string | null; roles: RoleName[] },
-  ): void {
+  assertEligible(cycle: IAssessmentCycle, user: { roles: RoleName[] }): void {
     if (cycle.status !== 'ACTIVE') throw ForbiddenError('Cycle is not active.');
-    if (!user.regionId || user.regionId !== cycle.regionId) {
-      throw ForbiddenError('You are not eligible for this assessment cycle.');
-    }
     if (!user.roles.some((role) => cycle.targetRoles.includes(role))) {
       throw ForbiddenError('You are not eligible for this assessment cycle.');
     }

@@ -31,7 +31,6 @@ const progressRoles = new Set<string>([RoleNames.ADMIN, RoleNames.SUPERVISOR]);
 type ActorScope = {
   actorId: string;
   actorRoles?: RoleName[];
-  regionId?: string | null;
 };
 
 type Question = {
@@ -50,7 +49,6 @@ type CycleWithStructure = {
   status: string;
   startDate: Date;
   endDate: Date;
-  regionId: string;
   targetRoles: RoleName[];
   sections?: Array<{
     audience?: 'SELF' | 'STAKEHOLDER';
@@ -76,9 +74,6 @@ function assertEligible(
   respondentRole: RoleName,
 ): void {
   assertCycleCanAcceptResponses(cycle);
-  if (!scope.regionId || scope.regionId !== cycle.regionId) {
-    throw ForbiddenError('You are not eligible to take this assessment.');
-  }
   if (!scope.actorRoles?.some((role) => cycle.targetRoles.includes(role))) {
     throw ForbiddenError('You are not eligible to take this assessment.');
   }
@@ -359,9 +354,6 @@ async function assertTargetPmEligible(
   const pm = await UserRepository.findById(dto.targetPmId);
   if (!pm) throw NotFoundError('Target PM not found.');
   UserPolicy.assertIsPm(pm, 'targetPmId must belong to a PM user');
-  if (!scope.regionId || pm.regionId !== scope.regionId) {
-    throw ForbiddenError('You can only submit feedback for PMs in your region.');
-  }
   const assignment = await UserRepository.findPmAssignment(dto.targetPmId, scope.actorId);
   if (!assignment) {
     throw ForbiddenError('You can only submit feedback for PMs assigned to you.');

@@ -35,7 +35,6 @@ export const AssessmentCycleController = {
     const result = await AssessmentCycleService.getActiveAssessmentCyclesForUser({
       actorId: actorId(req),
       actorRoles: req.currentUserRoleNames,
-      regionId: req.currentUser?.regionId,
     });
     return ApiResponse.success(res, {
       message: 'Active assessment cycles available to you retrieved successfully.',

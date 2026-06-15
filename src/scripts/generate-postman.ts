@@ -128,7 +128,6 @@ const queries: Record<string, Array<[string, string]>> = {
     ['status', 'DRAFT, SCHEDULED, ACTIVE, UNDER_REVIEW, COMPLETED, or CANCELLED.'],
     ['frequency', 'Cycle frequency.'],
     ['creationMode', 'TEMPLATE_BASED or CUSTOM.'],
-    ['regionId', 'Region UUID.'],
     ['templateId', 'Find cycles copied from a template snapshot.'],
     ['startDateGte', 'Start-date lower bound.'],
     ['endDateLte', 'End-date upper bound.'],
@@ -175,7 +174,6 @@ const queries: Record<string, Array<[string, string]>> = {
     ['to', 'ISO-8601 creation upper bound.'],
   ],
   'GET /analytics/admin/assessment-flows': [
-    ['regionId', 'Region UUID.'],
     ['cycleId', 'Cycle UUID.'],
     ['role', 'Participant role.'],
     ['cycleStatus', 'Cycle lifecycle status.'],
@@ -185,7 +183,6 @@ const queries: Record<string, Array<[string, string]>> = {
     ['to', 'ISO-8601 upper bound.'],
   ],
   'GET /analytics/admin/insights': [
-    ['regionId', 'Region UUID.'],
     ['cycleId', 'Cycle UUID.'],
     ['role', 'Participant role.'],
     ['cycleStatus', 'Cycle lifecycle status.'],
@@ -223,7 +220,6 @@ const bodies: Record<string, unknown> = {
   'POST /assessment-cycles': {
     name: 'PMEAT Quarter 3',
     description: 'PM self-assessment with separate BA and LCI feedback snapshots.',
-    regionId: '{{regionId}}',
     frequency: 'QUARTERLY',
     creationMode: 'TEMPLATE_BASED',
     startDate: '2026-07-01T00:00:00.000Z',

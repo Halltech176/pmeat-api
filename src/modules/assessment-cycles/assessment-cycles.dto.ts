@@ -56,7 +56,6 @@ export const createAssessmentCycleSchema = z
   .object({
     name: labelSchema,
     description: descriptionSchema.optional(),
-    regionId: uuidSchema,
     frequency: z.enum(CycleFrequencies),
     startDate: isoDateSchema,
     endDate: isoDateSchema,
@@ -153,10 +152,6 @@ export const createAssessmentCycleQuestionSchema = createAssessmentTemplateQuest
 export const createAssessmentCycleQuestionsSchema = createAssessmentTemplateQuestionsSchema;
 export const updateAssessmentCycleQuestionSchema = updateAssessmentTemplateQuestionSchema;
 
-export const currentCycleQuerySchema = z.object({
-  regionId: uuidSchema.optional(),
-});
-
 export const listAssessmentCyclesQuerySchema = z
   .object({
     page: z.string().regex(/^\d+$/).optional(),
@@ -169,7 +164,6 @@ export const listAssessmentCyclesQuerySchema = z
     status: z.enum(CycleStatuses).optional(),
     frequency: z.enum(CycleFrequencies).optional(),
     creationMode: z.enum(CycleCreationModes).optional(),
-    regionId: uuidSchema.optional(),
     templateId: uuidSchema.optional(),
     createdById: uuidSchema.optional(),
     startDateFrom: z.string().datetime().optional(),
@@ -206,7 +200,6 @@ export interface IAssessmentCycle {
   classificationThresholds: unknown;
   targetRoles: RoleName[];
   status: CycleStatus;
-  regionId: string;
   publishedAt?: Date | null;
   publishedById?: string | null;
   completedAt?: Date | null;
@@ -277,7 +270,6 @@ export const AssessmentCycleAllowedFilters = [
   'status',
   'frequency',
   'creationMode',
-  'regionId',
   'createdById',
   'startDate',
   'endDate',
@@ -305,7 +297,6 @@ export const AssessmentCycleSelectableFields = [
   'classificationThresholds',
   'targetRoles',
   'status',
-  'regionId',
   'publishedAt',
   'publishedById',
   'completedAt',
@@ -332,7 +323,6 @@ type AssessmentCycleSectionOutput = z.output<typeof assessmentTemplateSectionSch
 export interface CreateAssessmentCycleDto {
   name: string;
   description?: string;
-  regionId: string;
   frequency: CycleFrequency;
   creationMode?: CycleCreationMode;
   startDate: Date;

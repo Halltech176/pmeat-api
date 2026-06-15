@@ -129,7 +129,6 @@ async function context() {
   const cycle = await AssessmentCycleService.createAssessmentCycle(
     {
       name: `Active Attempt Cycle ${suffix}`,
-      regionId: region.id,
       frequency: 'QUARTERLY',
       startDate: new Date(Date.now() - 86_400_000),
       endDate: new Date(Date.now() + 86_400_000),

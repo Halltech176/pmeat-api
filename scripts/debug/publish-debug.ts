@@ -4,7 +4,7 @@ import { prisma } from '../../src/database/prisma';
 import { getAuthToken, createTestUser } from '../../tests/helpers/auth.helper';
 import { RoleNames } from '../../src/common/constants/app.constants';
 
-(async () => {
+void (async () => {
   const app = createApp();
   const suffix = `${Date.now()}-debug`;
   const region = await prisma.region.create({ data: { name: `Dbg Region ${suffix}`, code: `DBG${suffix}`, isDefault: true } });

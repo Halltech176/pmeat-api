@@ -46,8 +46,7 @@ function normalizeQuestionNarrative<T extends { requiresNarrative?: boolean }>(
 ): T & { requiresNarrative: boolean } {
   return {
     ...question,
-    requiresNarrative:
-      question.requiresNarrative ?? defaultRequiresNarrative(targetRoles),
+    requiresNarrative: question.requiresNarrative ?? defaultRequiresNarrative(targetRoles),
   };
 }
 
@@ -316,9 +315,7 @@ export const AssessmentTemplateService = {
     await assertUniqueName(dto.name);
     const normalized = {
       ...dto,
-      sections: dto.sections.map((section) =>
-        normalizeSectionNarratives(section, dto.targetRoles),
-      ),
+      sections: dto.sections.map((section) => normalizeSectionNarratives(section, dto.targetRoles)),
     };
     try {
       return await AssessmentTemplateRepository.create({

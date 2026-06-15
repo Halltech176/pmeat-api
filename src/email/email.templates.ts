@@ -103,8 +103,7 @@ function contextFrom(data: EmailJobData): TemplateContext {
     appName: appConfig.name,
     firstName: data.firstName || 'there',
     dashboardUrl: baseUrl,
-    inviteUrl:
-      data.inviteUrl ?? actionUrl('/accept-invite', data.token, data.frontendUrl, data.to),
+    inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token, data.frontendUrl, data.to),
     resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token, data.frontendUrl, data.to),
     assessmentUrl: data.assessmentUrl ?? `${baseUrl}/assessments`,
     cycleName: data.cycleName,

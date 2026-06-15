@@ -840,9 +840,10 @@ export const AssessmentCycleRepository = {
             questionText: question.questionText,
             description: question.description,
             helpText: question.helpText,
-            narrativePrompt: (question.requiresNarrative ?? defaultRequiresNarrative)
-              ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
-              : question.narrativePrompt,
+            narrativePrompt:
+              (question.requiresNarrative ?? defaultRequiresNarrative)
+                ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+                : question.narrativePrompt,
             requiresNarrative: question.requiresNarrative ?? defaultRequiresNarrative,
             questionType: question.questionType,
             isRequired: question.isRequired,

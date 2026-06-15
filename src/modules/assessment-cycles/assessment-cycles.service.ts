@@ -839,11 +839,16 @@ export const AssessmentCycleService = {
           targetRoles: [RoleNames.PM],
         });
         for (const user of users) {
-          await emitCycleEmail('assessment_reminder', cycle, {
-            ...user,
-            roleLabel: 'PM',
-            assessmentKind: 'PM self-assessment reminder',
-          }, daysRemaining);
+          await emitCycleEmail(
+            'assessment_reminder',
+            cycle,
+            {
+              ...user,
+              roleLabel: 'PM',
+              assessmentKind: 'PM self-assessment reminder',
+            },
+            daysRemaining,
+          );
           sent += 1;
         }
       }
@@ -855,13 +860,18 @@ export const AssessmentCycleService = {
         });
         for (const assignment of pendingFeedback) {
           const roleLabel = stakeholderRoleLabel(assignment, feedbackRoles);
-          await emitCycleEmail('assessment_reminder', cycle, {
-            ...assignment.assignee,
-            pmId: assignment.pm.id,
-            pmName: userFullName(assignment.pm),
-            roleLabel,
-            assessmentKind: `${roleLabel} feedback assessment reminder`,
-          }, daysRemaining);
+          await emitCycleEmail(
+            'assessment_reminder',
+            cycle,
+            {
+              ...assignment.assignee,
+              pmId: assignment.pm.id,
+              pmName: userFullName(assignment.pm),
+              roleLabel,
+              assessmentKind: `${roleLabel} feedback assessment reminder`,
+            },
+            daysRemaining,
+          );
           sent += 1;
         }
       }

@@ -242,10 +242,7 @@ describe('AssessmentTemplateService', () => {
               questionText: question.questionText,
               description: 'Updated question description',
               helpText: 'Updated help text',
-              questionType: question.questionType as Exclude<
-                typeof question.questionType,
-                'TEXT'
-              >,
+              questionType: question.questionType as Exclude<typeof question.questionType, 'TEXT'>,
               isRequired: question.isRequired,
               requiresNarrative: question.requiresNarrative,
               order: question.order,

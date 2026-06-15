@@ -46,6 +46,8 @@ scoring details, use `docs/complete-assessment-lifecycle-reference.md`.
 
 1. Seed regions, permissions, roles, an admin, assessment templates, and learning resources.
 2. Invite or onboard users with canonical roles: `ADMIN`, `SUPERVISOR`, `PM`, `BA`, and `LCI`.
+   Every create/onboard payload must explicitly supply an active `regionId`; PMEAT never assigns a
+   default region implicitly.
 3. Every PM must have a supervisor before PM onboarding completes.
 4. Assign BA/LCI users to PMs through PM assignments.
 5. Authentication issues short-lived access tokens and rotating persisted refresh tokens.
@@ -94,7 +96,8 @@ edits because cycles own snapshots.
 ## 4. Cycle Creation and Publication
 
 Cycle properties include `name`, `description`, `frequency`, `creationMode`, `startDate`, `endDate`,
-`reviewEndDate`, `targetRoles`, `roleTemplateIds`, `classificationThresholds`, status/audit fields,
+`reviewEndDate`, required `regionId`, `targetRoles`, `roleTemplateIds`,
+`classificationThresholds`, status/audit fields,
 and copied `sections`.
 
 ### Template-Based Cycle

@@ -30,17 +30,6 @@ type UserListResult = {
 };
 type UserRegionGroupResult = Awaited<ReturnType<typeof UserRepository.groupByRegion>>;
 
-async function defaultRegionId(): Promise<string | undefined> {
-  const region = await RegionService.getDefaultRegion();
-  return region?.id;
-}
-
-async function requiredDefaultRegionId(): Promise<string> {
-  const regionId = await defaultRegionId();
-  if (!regionId) throw NotFoundError('Default region not found');
-  return regionId;
-}
-
 async function assertActiveRegion(regionId: string): Promise<void> {
   const region = await RegionService.getRegionById(regionId);
   if (region.status !== 'active') throw NotFoundError('Region not found');
@@ -177,12 +166,13 @@ async function resolveOnboardRegionId(
   dto: OnboardUserDto,
   scope: OnboardingScope,
 ): Promise<string> {
-  if (dto.regionId) await assertActiveRegion(dto.regionId);
+  await assertActiveRegion(dto.regionId);
   const isAdmin =
     scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN);
-  if (isAdmin) return dto.regionId ?? (await requiredDefaultRegionId());
-  if (scope.actorRegionId) return scope.actorRegionId;
-  return dto.regionId ?? (await requiredDefaultRegionId());
+  if (!isAdmin && scope.actorRegionId && dto.regionId !== scope.actorRegionId) {
+    throw ForbiddenError('You can only onboard users in your region');
+  }
+  return dto.regionId;
 }
 
 async function resolveOnboardSupervisorId(
@@ -328,7 +318,7 @@ export const UserService = {
   async createUser(dto: CreateUserDto, actorId?: string, actorRole?: string) {
     if (await UserRepository.findByEmail(dto.email))
       throw ConflictError('Email already registered');
-    if (dto.regionId) await assertActiveRegion(dto.regionId);
+    await assertActiveRegion(dto.regionId);
     if (dto.roles?.length) {
       const existingRoles = await Promise.all(dto.roles.map((id) => RoleRepository.findById(id)));
       if (existingRoles.some((role) => !role))
@@ -337,7 +327,7 @@ export const UserService = {
     const user = await UserRepository.create({
       ...dto,
       status: dto.status ?? UserStatus.ACTIVE,
-      regionId: dto.regionId ?? (await defaultRegionId()),
+      regionId: dto.regionId,
     });
 
     await BackgroundJobService.emit(JobEvents.USER_ONBOARDED, {
@@ -419,6 +409,12 @@ export const UserService = {
     UserPolicy.assertCanReadUser(user, scope);
 
     return serializeUser(user);
+  },
+
+  async getMyProfile(userId: string) {
+    const profile = await UserRepository.findProfileById(userId);
+    if (!profile) throw NotFoundError('User not found');
+    return profile;
   },
 
   async getUsers<T extends Record<string, unknown>>(

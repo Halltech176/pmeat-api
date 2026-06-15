@@ -92,7 +92,7 @@ npm run db:migrate
 npm run seed
 ```
 
-This creates the default regions, permissions, roles, and admin user.
+This creates the configured regions, permissions, roles, and admin user.
 
 6. Start the API in development mode:
 

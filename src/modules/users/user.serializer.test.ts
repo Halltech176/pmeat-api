@@ -39,6 +39,14 @@ describe('serializeUser', () => {
     expect(serialized).toMatchObject({
       id: 'user-id',
       email: 'invited@test.com',
+      regionId: 'region-id',
+      region: { id: 'region-id', name: 'Africa' },
+      supervisorId: 'supervisor-id',
+      supervisor: {
+        id: 'supervisor-id',
+        email: 'supervisor@test.com',
+        roles: ['SUPERVISOR'],
+      },
       roles: ['ADMIN'],
     });
     expect(serialized).not.toHaveProperty('password');
@@ -50,10 +58,6 @@ describe('serializeUser', () => {
     expect(serialized).not.toHaveProperty('lastFailedLoginAt');
     expect(serialized).not.toHaveProperty('socialAuthProvider');
     expect(serialized).not.toHaveProperty('deletedAt');
-    expect(serialized).not.toHaveProperty('regionId');
-    expect(serialized).not.toHaveProperty('region');
-    expect(serialized).not.toHaveProperty('supervisorId');
-    expect(serialized).not.toHaveProperty('supervisor');
     expect(serialized).not.toHaveProperty('onboardedBy');
     expect(serialized).not.toHaveProperty('onboardedById');
     expect(serialized).not.toHaveProperty('onboardedByRole');

@@ -1,4 +1,3 @@
-import { appConfig } from '../../config';
 import { ConflictError, NotFoundError } from '../../common/errors/http.errors';
 import { RegionRepository } from './region.repository';
 import { RegionDto } from './region.dto';
@@ -23,10 +22,6 @@ export const RegionService = {
     const region = await RegionRepository.findByCode(code);
     if (!region) throw NotFoundError('Region not found');
     return region;
-  },
-  async getDefaultRegion() {
-    const region = await RegionRepository.findDefault();
-    return region ?? RegionRepository.findByCode(appConfig.defaultRegionCode);
   },
   async createRegion(dto: RegionDto) {
     const existing = await RegionRepository.findByCode(dto.code);

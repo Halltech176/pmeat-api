@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { TokenHashUtil } from '@/common/utils/app.utils';
 import { BackgroundJobService } from '@/jobs/background-job.service';
 import { JobEvents } from '@/jobs/job.types';
@@ -7,12 +9,26 @@ import { prisma } from '@/database/prisma';
 import { UserRepository } from '@/modules/users/user.repository';
 
 describe('AuthService', () => {
+  let regionId: string;
+
+  beforeEach(async () => {
+    const region = await prisma.region.create({
+      data: {
+        name: `Auth Test Region ${Date.now()}`,
+        code: `AUTH-${randomUUID()}`,
+        status: 'active',
+      },
+    });
+    regionId = region.id;
+  });
+
   it('registers a user', async () => {
     const result = await AuthService.register({
       firstName: 'Ada',
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
       frontendUrl: 'https://portal.example.com/app/',
     });
 
@@ -41,6 +57,7 @@ describe('AuthService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     await expect(
       AuthService.register({
@@ -48,6 +65,7 @@ describe('AuthService', () => {
         lastName: 'User',
         email: 'a@test.com',
         password: 'Password1!',
+        regionId,
       }),
     ).rejects.toThrow('Email already registered');
   });
@@ -58,6 +76,7 @@ describe('AuthService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     BackgroundJobService.clearRecordedEvents();
 
@@ -94,6 +113,7 @@ describe('AuthService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
       status: 'active',
       onboardedBy: admin.id.toString(),
       onboardedByRole: 'ADMIN',
@@ -112,6 +132,7 @@ describe('AuthService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     await expect(AuthService.login({ email: 'a@test.com', password: 'bad' })).rejects.toThrow(
       'Invalid email or password',
@@ -128,6 +149,7 @@ describe('AuthService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     BackgroundJobService.clearRecordedEvents();
 

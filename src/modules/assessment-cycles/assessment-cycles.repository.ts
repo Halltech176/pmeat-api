@@ -403,6 +403,14 @@ export const AssessmentCycleRepository = {
           const templateId = roleTemplateIds[role];
           const template = templateId ? templatesById.get(templateId) : undefined;
           if (!template) return [];
+   
+          if (Array.isArray(template.targetRoles) && template.targetRoles.length > 0) {
+            if (!template.targetRoles.includes(role)) {
+              throw new Error(
+                `Template ${template.id} is not valid for role ${role}. Choose a template whose targetRoles includes ${role}.`,
+              );
+            }
+          }
           return sectionCreateData(
             template.sections as never,
             role === 'PM' ? 'SELF' : 'STAKEHOLDER',

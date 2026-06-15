@@ -26,6 +26,40 @@ const adminUserListInclude = {
   onboardedBy: { include: { roles: { include: { role: true } } } },
 } satisfies Prisma.UserInclude;
 
+const userProfileInclude = {
+  region: true,
+  supervisor: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      status: true,
+    },
+  },
+  roles: {
+    include: {
+      role: {
+        include: {
+          permissions: { include: { permission: true } },
+        },
+      },
+    },
+  },
+  pmAssignments: {
+    include: {
+      assignee: { include: publicUserInclude },
+    },
+    orderBy: { createdAt: 'desc' },
+  },
+  assignedPmAssignments: {
+    include: {
+      pm: { include: publicUserInclude },
+    },
+    orderBy: { createdAt: 'desc' },
+  },
+} satisfies Prisma.UserInclude;
+
 const pmAssignmentInclude = {
   pm: { include: publicUserInclude },
   assignee: { include: publicUserInclude },
@@ -72,7 +106,7 @@ function groupedQueryParams(params: Record<string, unknown>): Record<string, unk
   return normalized;
 }
 
-type UserCreateData = CreateUserDto & {
+type UserCreateData = Omit<CreateUserDto, 'regionId'> & {
   roles?: string[];
   regionId?: string | null;
   supervisorId?: string | null;
@@ -160,6 +194,30 @@ export const UserRepository = {
       include: publicUserInclude,
     });
     return user ? mapUser(user) : null;
+  },
+
+  async findProfileById(id: string) {
+    const user = await prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      include: userProfileInclude,
+    });
+    if (!user) return null;
+
+    const permissions = [
+      ...new Map(
+        user.roles
+          .flatMap(({ role }) => role.permissions.map(({ permission }) => permission))
+          .map((permission) => [permission.action, permission]),
+      ).values(),
+    ].sort((left, right) => left.action.localeCompare(right.action));
+
+    return {
+      ...mapUser(user),
+      roles: user.roles.map(({ role }) => role.name),
+      permissions,
+      assignedUsers: user.pmAssignments.map(({ assignee }) => mapUser(assignee)),
+      assignedPms: user.assignedPmAssignments.map(({ pm }) => mapUser(pm)),
+    };
   },
 
   async findByEmails(emails: string[]) {

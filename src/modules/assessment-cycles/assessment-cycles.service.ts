@@ -44,12 +44,6 @@ async function getExisting(id: string): Promise<IAssessmentCycle> {
   return cycle;
 }
 
-async function requiredDefaultRegionId(): Promise<string> {
-  const region = await RegionService.getDefaultRegion();
-  if (!region) throw NotFoundError('Default region not found.');
-  return region.id;
-}
-
 async function assertTemplateActive(templateId: string, targetRole: RoleName) {
   const template = await AssessmentCycleRepository.findTemplateById(templateId);
   if (!template || !template.isActive || template.status !== 'ACTIVE') {
@@ -627,7 +621,9 @@ async function validateDraft(cycle: {
 
 export const AssessmentCycleService = {
   async createAssessmentCycle(dto: CreateAssessmentCycleDto, actorId: string) {
-    const regionId = await requiredDefaultRegionId();
+    const region = await RegionService.getRegionById(dto.regionId);
+    if (region.status !== 'active') throw NotFoundError('Region not found.');
+    const regionId = dto.regionId;
     const normalized = withDefaultReviewEndDate({
       ...dto,
       creationMode: dto.creationMode ?? 'TEMPLATE_BASED',

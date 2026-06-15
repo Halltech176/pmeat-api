@@ -18,6 +18,7 @@ import {
 } from './user.dto';
 export const userRoutes = Router();
 
+userRoutes.get('/me', authenticate, UserController.me);
 userRoutes.get(
   '/',
   authenticate,

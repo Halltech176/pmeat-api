@@ -48,7 +48,6 @@ const envSchema = z.object({
   AI_MODEL: z.string().default('openai/gpt-4.1-mini'),
   AI_MAX_FOLLOW_UPS: z.coerce.number().int().min(1).max(3).default(1),
 
-  DEFAULT_REGION_CODE: z.string().default('AFRICA'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   LOG_TRANSPORTS: z.string().default('file'),
   LOG_FILE_PATH: z.string().default('logs/app.log'),
@@ -135,7 +134,6 @@ export const appConfig = {
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
   isDevelopment: env.NODE_ENV === 'development',
-  defaultRegionCode: env.DEFAULT_REGION_CODE,
   rateLimit: {
     windowMs: env.RATE_LIMIT_WINDOW_MS,
     max: env.RATE_LIMIT_MAX,

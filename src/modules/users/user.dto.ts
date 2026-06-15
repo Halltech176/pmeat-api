@@ -25,7 +25,7 @@ export const createUserSchema = z.object({
   organizationName: labelSchema.optional(),
   location: labelSchema.optional(),
   roles: z.array(uuidSchema).optional(),
-  regionId: uuidSchema.optional(),
+  regionId: uuidSchema,
   supervisorId: uuidSchema.optional(),
   status: z.enum(['active', 'pending', 'inactive', 'suspended', 'deleted']).optional(),
 });
@@ -47,7 +47,6 @@ const onboardUserBaseSchema = createUserSchema.omit({
 
 export const onboardUserSchema = onboardUserBaseSchema.extend({
   roleIds: z.array(uuidSchema).min(1),
-  regionId: uuidSchema.optional(),
   supervisorId: uuidSchema.optional(),
   pmId: uuidSchema.optional(),
   lciIds: z.array(uuidSchema).optional(),

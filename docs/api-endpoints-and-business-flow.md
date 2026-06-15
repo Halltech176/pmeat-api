@@ -66,6 +66,7 @@ Base path: `/api/v1`
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | GET | `/users` | Lists users with pagination, search, status, role, region, supervisor, and date filters. |
+| GET | `/users/me` | Returns the authenticated user's populated profile, permissions, region, supervisor, and assignments. |
 | GET | `/users/:id` | Returns one user with role and assignment context. |
 | POST | `/users` | Creates a user. Idempotent. |
 | POST | `/users/onboard` | Onboards one or more role-scoped users and sends invitations. Idempotent. |

@@ -3,6 +3,7 @@ import { RoleNames } from '../../common/constants/app.constants';
 import { asyncWrapper } from '../../common/utils/app.utils';
 import { ApiResponse } from '../../common/responses/api.response';
 import { UserService } from './user.service';
+import { serializeUserProfile } from './user.serializer';
 
 type UserResponse = {
   firstName?: string;
@@ -38,6 +39,14 @@ function onboardUserMessage(user: UserResponse): string {
 }
 
 export const UserController = {
+  me: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Your profile was retrieved successfully.',
+      data: serializeUserProfile(
+        await UserService.getMyProfile(req.currentUser?.id.toString() ?? ''),
+      ),
+    }),
+  ),
   list: asyncWrapper(async (req: Request, res: Response) => {
     const result = await UserService.getUsers(req.query, {
       actorId: req.currentUser?.id.toString(),

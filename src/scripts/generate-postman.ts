@@ -69,6 +69,8 @@ const routers = [
 const purpose: Record<string, string> = {
   'GET /users':
     'List users with search, filtering, sorting, pagination, and optional region grouping.',
+  'GET /users/me':
+    'Return the authenticated user profile with region, supervisor, permissions, and assignment context.',
   'GET /assessment-templates':
     'List reusable questionnaire templates, including role-targeted filtering.',
   'GET /assessment-cycles': 'List assessment-cycle snapshots and lifecycle status.',
@@ -196,6 +198,22 @@ const queries: Record<string, Array<[string, string]>> = {
 
 const bodies: Record<string, unknown> = {
   'POST /auth/login': { email: '{{adminEmail}}', password: '{{adminPassword}}' },
+  'POST /users': {
+    firstName: 'Ada',
+    lastName: 'User',
+    email: 'ada.user@example.com',
+    regionId: '{{regionId}}',
+    roles: ['{{roleId}}'],
+  },
+  'POST /users/onboard': {
+    firstName: 'Pat',
+    lastName: 'Manager',
+    email: 'pat.manager@example.com',
+    regionId: '{{regionId}}',
+    roleIds: ['{{pmRoleId}}'],
+    supervisorId: '{{supervisorId}}',
+    lciIds: ['{{lciId}}'],
+  },
   'POST /users/pm-assignments': { pmId: '{{pmId}}', assigneeId: '{{stakeholderId}}' },
   'POST /assessment-templates': {
     name: 'PM Partnership Effectiveness Self-Assessment',
@@ -205,6 +223,7 @@ const bodies: Record<string, unknown> = {
   'POST /assessment-cycles': {
     name: 'PMEAT Quarter 3',
     description: 'PM self-assessment with separate BA and LCI feedback snapshots.',
+    regionId: '{{regionId}}',
     frequency: 'QUARTERLY',
     creationMode: 'TEMPLATE_BASED',
     startDate: '2026-07-01T00:00:00.000Z',
@@ -379,6 +398,11 @@ const environment = {
     ['adminEmail', 'admin@pmeat.org'],
     ['adminPassword', 'Admin@PMEAT2026!'],
     ['userId', ''],
+    ['regionId', ''],
+    ['roleId', ''],
+    ['pmRoleId', ''],
+    ['supervisorId', ''],
+    ['lciId', ''],
     ['pmId', ''],
     ['stakeholderId', ''],
     ['targetPmId', ''],

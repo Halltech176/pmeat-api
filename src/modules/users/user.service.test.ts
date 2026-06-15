@@ -8,8 +8,10 @@ import { UserService } from '@/modules/users/user.service';
 import { seedTestRegion } from '../../../tests/helpers/db.helper';
 
 describe('UserService', () => {
+  let regionId: string;
+
   beforeEach(async () => {
-    await seedTestRegion();
+    regionId = (await seedTestRegion()).id;
   });
   it('creates users', async () => {
     const user = await UserService.createUser({
@@ -17,10 +19,14 @@ describe('UserService', () => {
       lastName: 'User',
       email: 'test@test.com',
       password: 'Password1!',
+      regionId,
     });
 
     expect(user.email).toBe('test@test.com');
-    expect(user).not.toHaveProperty('regionId');
+    expect(user).toMatchObject({
+      regionId,
+      region: expect.objectContaining({ id: regionId, code: 'AFRICA' }),
+    });
     expect(BackgroundJobService.recordedEvents()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -46,10 +52,16 @@ describe('UserService', () => {
 
     await expect(
       UserService.onboardUser(
-        { firstName: 'Ben', lastName: 'User', email: 'b@test.com', roleIds: [role.id.toString()] },
+        {
+          firstName: 'Ben',
+          lastName: 'User',
+          email: 'b@test.com',
+          regionId,
+          roleIds: [role.id.toString()],
+        },
         { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
       ),
-    ).resolves.not.toHaveProperty('regionId');
+    ).resolves.toMatchObject({ regionId });
     expect(BackgroundJobService.recordedEvents()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -68,6 +80,7 @@ describe('UserService', () => {
         firstName: 'Dee',
         lastName: 'User',
         email: 'd@test.com',
+        regionId,
         roleIds: [role.id.toString()],
         frontendUrl: 'https://portal.example.com/app/',
       },
@@ -89,7 +102,13 @@ describe('UserService', () => {
 
     await expect(
       UserService.onboardUser(
-        { firstName: 'Cal', lastName: 'User', email: 'c@test.com', roleIds: [role.id.toString()] },
+        {
+          firstName: 'Cal',
+          lastName: 'User',
+          email: 'c@test.com',
+          regionId,
+          roleIds: [role.id.toString()],
+        },
         { actorId: actor.id.toString(), actorRole: RoleNames.BA, actorRoles: [RoleNames.BA] },
       ),
     ).rejects.toThrow('Onboarder role cannot onboard users');
@@ -121,6 +140,7 @@ describe('UserService', () => {
         firstName: 'Bea',
         lastName: 'Associate',
         email: 'pm-onboarded-ba@test.com',
+        regionId: defaultRegion.id,
         roleIds: [baRole.id],
         organizationName: 'Qeola Partners',
         location: 'Lagos',
@@ -132,6 +152,7 @@ describe('UserService', () => {
         firstName: 'Lee',
         lastName: 'Institution',
         email: 'pm-onboarded-lci@test.com',
+        regionId: defaultRegion.id,
         roleIds: [lciRole.id],
         organizationName: 'LCI Cooperative',
         location: 'Ibadan',
@@ -208,6 +229,7 @@ describe('UserService', () => {
           firstName: 'Pam',
           lastName: 'Manager',
           email: 'pm-no-supervisor@test.com',
+          regionId: defaultRegion.id,
           roleIds: [pmRole.id.toString()],
         },
         adminScope,
@@ -220,6 +242,7 @@ describe('UserService', () => {
           firstName: 'Pam',
           lastName: 'Manager',
           email: 'pm-no-lci@test.com',
+          regionId: defaultRegion.id,
           roleIds: [pmRole.id.toString()],
           supervisorId: supervisor.id,
         },
@@ -247,6 +270,7 @@ describe('UserService', () => {
         firstName: 'Pam',
         lastName: 'Manager',
         email: 'pm-with-supervisor@test.com',
+        regionId: defaultRegion.id,
         roleIds: [pmRole.id.toString()],
         supervisorId: supervisor.id,
         lciIds: [lci.id],
@@ -268,6 +292,7 @@ describe('UserService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     BackgroundJobService.clearRecordedEvents();
 
@@ -300,6 +325,7 @@ describe('UserService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
       status: 'active',
       onboardedBy: admin.id.toString(),
       onboardedByRole: RoleNames.ADMIN,
@@ -380,6 +406,7 @@ describe('UserService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     BackgroundJobService.clearRecordedEvents();
 
@@ -415,6 +442,7 @@ describe('UserService', () => {
       lastName: 'User',
       email: 'a@test.com',
       password: 'Password1!',
+      regionId,
     });
     BackgroundJobService.clearRecordedEvents();
 
@@ -473,8 +501,14 @@ describe('UserService', () => {
     });
 
     const assigned = await UserService.assignSupervisorToUser(pm.id, supervisor.id);
-    expect(assigned).not.toHaveProperty('supervisorId');
-    expect(assigned).not.toHaveProperty('supervisor');
+    expect(assigned).toMatchObject({
+      supervisorId: supervisor.id,
+      supervisor: expect.objectContaining({
+        id: supervisor.id,
+        email: 'supervisor@test.com',
+        roles: [RoleNames.SUPERVISOR],
+      }),
+    });
     await expect(UserService.unassignSupervisorFromUser(pm.id)).rejects.toThrow(
       'A PM must always have a supervisor',
     );

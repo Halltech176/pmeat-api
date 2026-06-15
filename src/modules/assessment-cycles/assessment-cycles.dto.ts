@@ -56,6 +56,7 @@ export const createAssessmentCycleSchema = z
   .object({
     name: labelSchema,
     description: descriptionSchema.optional(),
+    regionId: uuidSchema,
     frequency: z.enum(CycleFrequencies),
     startDate: isoDateSchema,
     endDate: isoDateSchema,
@@ -331,6 +332,7 @@ type AssessmentCycleSectionOutput = z.output<typeof assessmentTemplateSectionSch
 export interface CreateAssessmentCycleDto {
   name: string;
   description?: string;
+  regionId: string;
   frequency: CycleFrequency;
   creationMode?: CycleCreationMode;
   startDate: Date;

@@ -12,8 +12,18 @@ export async function seedAdmin(): Promise<void> {
   }
 
   const role = await RoleRepository.findByName('ADMIN');
+  const region = await prisma.region.findUnique({ where: { code: 'AFRICA' } });
+  if (!region || region.status !== 'active') {
+    throw new Error('The AFRICA region must be seeded before the admin user.');
+  }
   const existing = await UserRepository.findByEmail(env.SEED_ADMIN_EMAIL);
   if (existing) {
+    if (!existing.regionId) {
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: { regionId: region.id },
+      });
+    }
     if (role) {
       await prisma.userRole.createMany({
         data: [{ userId: existing.id, roleId: role.id }],
@@ -30,6 +40,7 @@ export async function seedAdmin(): Promise<void> {
     email: env.SEED_ADMIN_EMAIL,
     password: env.SEED_ADMIN_PASSWORD,
     roles: role ? [role.id] : [],
+    regionId: region.id,
     status: UserStatus.ACTIVE,
   });
   logger.info('Admin user seeded');

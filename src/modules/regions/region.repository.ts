@@ -37,9 +37,4 @@ export const RegionRepository = {
       data: { isDefault: false },
     });
   },
-
-  async findDefault(): Promise<IRegion | null> {
-    const region = await prisma.region.findFirst({ where: { isDefault: true, status: 'active' } });
-    return region;
-  },
 };

@@ -15,13 +15,11 @@ interface UserLike extends Record<string, unknown> {
 }
 
 const hiddenUserResponseFields = [
-  'regionId',
-  'region',
-  'supervisor',
-  'supervisorId',
   'onboardedBy',
   'onboardedById',
   'onboardedByRole',
+  'pmAssignments',
+  'assignedPmAssignments',
   'failedLoginAttempts',
   'lockedUntil',
   'lastFailedLoginAt',
@@ -53,8 +51,36 @@ export function serializeUser(user: unknown): SerializedUser {
     ...hiddenUserResponseFields,
   ]) as UserLike;
 
+  const supervisor = sanitized.supervisor as Record<string, unknown> | null | undefined;
   return {
     ...sanitized,
     roles: roles.map((role) => roleNameFrom(role as RoleLike)),
+    supervisor: supervisor
+      ? {
+          id: supervisor.id,
+          firstName: supervisor.firstName,
+          lastName: supervisor.lastName,
+          email: supervisor.email,
+          status: supervisor.status,
+          roles: Array.isArray(supervisor.roles)
+            ? supervisor.roles.map((role) => roleNameFrom(role as RoleLike))
+            : [],
+        }
+      : null,
+  };
+}
+
+export function serializeUserProfile(profile: unknown): SerializedUser {
+  const source = profile as UserLike & {
+    permissions?: unknown[];
+    assignedUsers?: unknown[];
+    assignedPms?: unknown[];
+  };
+  const serialized = serializeUser(source);
+  return {
+    ...serialized,
+    permissions: source.permissions ?? [],
+    assignedUsers: (source.assignedUsers ?? []).map(serializeUser),
+    assignedPms: (source.assignedPms ?? []).map(serializeUser),
   };
 }

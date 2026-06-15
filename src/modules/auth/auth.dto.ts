@@ -15,6 +15,7 @@ export const registerSchema = z.object({
   lastName: personNameSchema,
   email: z.string().trim().email().toLowerCase(),
   password: passwordSchema,
+  regionId: uuidSchema,
   frontendUrl: urlSchema.optional(),
 });
 

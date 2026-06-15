@@ -1,6 +1,6 @@
 # PMEAT Generated Endpoint Index
 
-Generated from Express routers. Total: **113**.
+Generated from Express routers. Total: **114**.
 
 - `GET /api/v1/health` - Service liveness check.
 - `GET /api/v1/` - Service discovery root.
@@ -14,6 +14,7 @@ Generated from Express routers. Total: **113**.
 - `POST /api/v1/auth/accept-invite` - Create or execute /auth/accept-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/auth/accept-invite/social` - Create or execute /auth/accept-invite/social. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/auth/me` - Retrieve /auth/me. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `GET /api/v1/users/me` - Return the authenticated user profile with region, supervisor, permissions, and assignment context.
 - `GET /api/v1/users` - List users with search, filtering, sorting, pagination, and optional region grouping.
 - `GET /api/v1/users/:id` - Retrieve /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/users` - Create or execute /users. See the PMEAT Postman API documentation for fields, permissions, and business rules.

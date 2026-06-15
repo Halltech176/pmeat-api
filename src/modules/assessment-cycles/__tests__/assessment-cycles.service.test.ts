@@ -6,6 +6,7 @@ import { AssessmentCycleService } from '../assessment-cycles.service';
 import { CreateAssessmentCycleDto } from '../assessment-cycles.dto';
 
 let sequence = 0;
+let currentRegionId = '';
 
 async function seedContext() {
   sequence += 1;
@@ -13,6 +14,7 @@ async function seedContext() {
   const region = await prisma.region.create({
     data: { name: `Cycle Region ${suffix}`, code: `CY${suffix}`, isDefault: true },
   });
+  currentRegionId = region.id;
   const actor = await prisma.user.create({
     data: {
       firstName: 'Cycle',
@@ -76,6 +78,7 @@ function daysFromNow(days: number): Date {
 function cycle(templateId: string, overrides: Partial<CreateAssessmentCycleDto> = {}) {
   return {
     name: 'Q1 2026 Cycle',
+    regionId: currentRegionId,
     frequency: 'QUARTERLY',
     startDate: daysFromNow(10),
     endDate: daysFromNow(20),
@@ -90,7 +93,7 @@ describe('AssessmentCycleService', () => {
     BackgroundJobService.clearRecordedEvents();
   });
 
-  it('creates a draft cycle with the default region and emits a domain event', async () => {
+  it('creates a draft cycle with the requested region and emits a domain event', async () => {
     const { region, actor, template } = await seedContext();
 
     const created = await AssessmentCycleService.createAssessmentCycle(
@@ -147,6 +150,7 @@ describe('AssessmentCycleService', () => {
     const created = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Custom Draft',
+        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(10),
@@ -170,6 +174,7 @@ describe('AssessmentCycleService', () => {
     const custom = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Incomplete Threshold Draft',
+        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(10),
@@ -211,6 +216,7 @@ describe('AssessmentCycleService', () => {
     const custom = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Custom Stakeholder Cycle',
+        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(10),
@@ -296,6 +302,7 @@ describe('AssessmentCycleService', () => {
     const customCycle = await AssessmentCycleService.createAssessmentCycle(
       {
         name: 'Custom Threshold Cycle',
+        regionId: currentRegionId,
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
         startDate: daysFromNow(30),

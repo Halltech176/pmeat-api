@@ -401,6 +401,25 @@
       "name": "Users",
       "item": [
         {
+          "name": "GET /users/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/me",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ],
+              "query": []
+            },
+            "description": "Return the authenticated user profile with region, supervisor, permissions, and assignment context."
+          }
+        },
+        {
           "name": "GET /users",
           "request": {
             "method": "GET",
@@ -532,6 +551,15 @@
                 "disabled": true
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ada\",\n  \"lastName\": \"User\",\n  \"email\": \"ada.user@example.com\",\n  \"regionId\": \"{{regionId}}\",\n  \"roles\": [\n    \"{{roleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/users",
               "host": [
@@ -561,6 +589,15 @@
                 "disabled": true
               }
             ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Pat\",\n  \"lastName\": \"Manager\",\n  \"email\": \"pat.manager@example.com\",\n  \"regionId\": \"{{regionId}}\",\n  \"roleIds\": [\n    \"{{pmRoleId}}\"\n  ],\n  \"supervisorId\": \"{{supervisorId}}\",\n  \"lciIds\": [\n    \"{{lciId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/users/onboard",
               "host": [
@@ -1909,7 +1946,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PMEAT Quarter 3\",\n  \"description\": \"PM self-assessment with separate BA and LCI feedback snapshots.\",\n  \"frequency\": \"QUARTERLY\",\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\",\n    \"LCI\"\n  ],\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\",\n    \"LCI\": \"{{lciTemplateId}}\"\n  }\n}",
+              "raw": "{\n  \"name\": \"PMEAT Quarter 3\",\n  \"description\": \"PM self-assessment with separate BA and LCI feedback snapshots.\",\n  \"regionId\": \"{{regionId}}\",\n  \"frequency\": \"QUARTERLY\",\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\",\n    \"LCI\"\n  ],\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\",\n    \"LCI\": \"{{lciTemplateId}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"

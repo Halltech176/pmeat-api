@@ -5,7 +5,8 @@ import { appConfig, jwtConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from '../users/user.repository';
-import { serializeUser, SerializedUser } from '../users/user.serializer';
+import { RegionService } from '../regions/region.service';
+import { serializeUser, serializeUserProfile, SerializedUser } from '../users/user.serializer';
 import {
   AuthMessages,
   LoginDto,
@@ -58,6 +59,8 @@ export const AuthService = {
   async register(dto: RegisterDto, ipAddress?: string, userAgent?: string) {
     if (await AuthRepository.findUserByEmail(dto.email))
       throw ConflictError('Email already registered');
+    const region = await RegionService.getRegionById(dto.regionId);
+    if (region.status !== 'active') throw BadRequestError('Region is not active');
 
     const user = await UserRepository.create({ ...dto, status: UserStatus.ACTIVE });
     const responseUser = await publicUser(user.id);
@@ -279,6 +282,8 @@ export const AuthService = {
   },
 
   async getCurrentUser(userId: string) {
-    return publicUser(userId);
+    const profile = await UserRepository.findProfileById(userId);
+    if (!profile) throw UnauthorizedError();
+    return serializeUserProfile(profile);
   },
 };

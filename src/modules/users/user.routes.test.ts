@@ -13,6 +13,34 @@ import { seedTestRegion } from '../../../tests/helpers/db.helper';
 const app = createApp();
 
 describe('User routes supervisor assignment', () => {
+  it('returns the authenticated user profile with region and access context', async () => {
+    const region = await seedTestRegion();
+    const user = await createTestUser(RoleNames.PM);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { regionId: region.id },
+    });
+
+    await request(app)
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          id: user.id,
+          regionId: region.id,
+          region: expect.objectContaining({ id: region.id, code: 'AFRICA' }),
+          roles: [RoleNames.PM],
+          permissions: expect.any(Array),
+          assignedUsers: [],
+          assignedPms: [],
+        });
+        expect(res.body.data).not.toHaveProperty('password');
+        expect(res.body.data).not.toHaveProperty('inviteToken');
+        expect(res.body.data).not.toHaveProperty('resetPasswordToken');
+      });
+  });
+
   it('accepts lowercase role filters and rejects unknown roles with a structured error', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
@@ -80,8 +108,13 @@ describe('User routes supervisor assignment', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.email).toBe('pm-route@test.com');
-        expect(res.body.data.supervisorId).toBeUndefined();
-        expect(res.body.data.supervisor).toBeUndefined();
+        expect(res.body.data).toMatchObject({
+          supervisorId: supervisor.id,
+          supervisor: expect.objectContaining({
+            id: supervisor.id,
+            roles: [RoleNames.SUPERVISOR],
+          }),
+        });
       });
 
     await request(app)
@@ -204,8 +237,31 @@ describe('User routes supervisor assignment', () => {
 });
 
 describe('User routes onboarding', () => {
-  it('onboards a single user object', async () => {
+  it('requires an explicit region for every onboarded user', async () => {
     await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+
+    await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send({
+        firstName: 'Missing',
+        lastName: 'Region',
+        email: 'missing-region@test.com',
+        roleIds: [baRole.id],
+      })
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+        });
+      });
+  });
+
+  it('onboards a single user object', async () => {
+    const region = await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
     const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
 
@@ -216,6 +272,7 @@ describe('User routes onboarding', () => {
         firstName: 'Single',
         lastName: 'Invitee',
         email: 'single-invitee@test.com',
+        regionId: region.id,
         roleIds: [baRole.id],
       })
       .expect(201)
@@ -223,13 +280,15 @@ describe('User routes onboarding', () => {
         expect(res.body.data).toMatchObject({
           email: 'single-invitee@test.com',
           status: 'pending',
+          regionId: region.id,
+          region: expect.objectContaining({ id: region.id, code: 'AFRICA' }),
         });
         expect(res.body.data).not.toBeInstanceOf(Array);
         expect(res.body).not.toHaveProperty('meta');
       });
   });
 
-  it('onboards multiple pending users with the default region and invite emails', async () => {
+  it('onboards multiple pending users with explicit regions and invite emails', async () => {
     const region = await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
@@ -254,6 +313,7 @@ describe('User routes onboarding', () => {
           firstName: 'Bulk',
           lastName: 'One',
           email: 'bulk-one@test.com',
+          regionId: region.id,
           phoneNumber: '+2348011111111',
           roleIds: [pmRole.id],
           supervisorId: supervisor.id,
@@ -264,6 +324,7 @@ describe('User routes onboarding', () => {
           firstName: 'Bulk',
           lastName: 'Two',
           email: 'bulk-two@test.com',
+          regionId: region.id,
           roleIds: [baRole.id],
         },
       ])
@@ -271,7 +332,10 @@ describe('User routes onboarding', () => {
       .expect((res) => {
         expect(res.body.meta.total).toBe(2);
         expect(res.body.data).toHaveLength(2);
-        expect(res.body.data[0]).not.toHaveProperty('regionId');
+        expect(res.body.data[0]).toMatchObject({
+          regionId: region.id,
+          region: expect.objectContaining({ id: region.id }),
+        });
         const users = res.body.data as Array<{ email: string }>;
         expect(users.map((user) => user.email)).toEqual(['bulk-one@test.com', 'bulk-two@test.com']);
       });

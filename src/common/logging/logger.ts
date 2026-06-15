@@ -4,8 +4,7 @@ import { Request, Response } from 'express';
 import { appConfig, loggingConfig } from '../../config';
 import type {} from '../types/express';
 
-const pinoPrettyTarget = require.resolve('pino-pretty');
-const pinoFileTarget = require.resolve('pino/file');
+const logtailTarget = require.resolve('@logtail/pino');
 
 const redact = {
   paths: [
@@ -34,6 +33,10 @@ const redact = {
   censor: '[REDACTED]',
 };
 
+function streamLevel(): pino.Level {
+  return loggingConfig.level === 'silent' ? 'info' : loggingConfig.level;
+}
+
 function requestContext(req: Request, res?: Response) {
   return {
     requestId: req.correlationId,
@@ -49,60 +52,6 @@ function requestContext(req: Request, res?: Response) {
     userAgent: req.get('user-agent'),
     contentLength: res?.getHeader('content-length'),
   };
-}
-
-function buildTransportTargets(): pino.TransportTargetOptions[] {
-  const targets: pino.TransportTargetOptions[] = [];
-
-  if (loggingConfig.transports.includes('console')) {
-    targets.push(
-      appConfig.isDevelopment
-        ? {
-            target: pinoPrettyTarget,
-            level: loggingConfig.level,
-            options: {
-              colorize: true,
-              translateTime: 'SYS:standard',
-              ignore: 'pid,hostname',
-            },
-          }
-        : {
-            target: pinoFileTarget,
-            level: loggingConfig.level,
-            options: { destination: 1 },
-          },
-    );
-  }
-
-  if (loggingConfig.transports.includes('file')) {
-    targets.push({
-      target: pinoFileTarget,
-      level: loggingConfig.level,
-      options: {
-        destination: loggingConfig.file.path,
-        mkdir: true,
-      },
-    });
-  }
-
-  if (loggingConfig.transports.includes('betterstack') && loggingConfig.betterStack.sourceToken) {
-    targets.push({
-      target: '@logtail/pino',
-      level: loggingConfig.level,
-      options: {
-        sourceToken: loggingConfig.betterStack.sourceToken,
-        options: {
-          endpoint: loggingConfig.betterStack.endpoint,
-          batchInterval: loggingConfig.betterStack.batchInterval,
-          sendLogsToConsoleOutput: false,
-          sendLogsToBetterStack: true,
-          captureStackContext: false,
-        },
-      },
-    });
-  }
-
-  return targets;
 }
 
 function createLogger(): pino.Logger {
@@ -125,9 +74,46 @@ function createLogger(): pino.Logger {
   };
 
   if (appConfig.isTest) return pino(options);
+  const streams: pino.StreamEntry[] = [];
 
-  const targets = buildTransportTargets();
-  return targets.length > 0 ? pino(options, pino.transport({ targets })) : pino(options);
+  if (loggingConfig.transports.includes('console')) {
+    streams.push({
+      level: streamLevel(),
+      stream: pino.destination(1),
+    });
+  }
+
+  if (loggingConfig.transports.includes('file')) {
+    streams.push({
+      level: streamLevel(),
+      stream: pino.destination({
+        dest: loggingConfig.file.path,
+        mkdir: true,
+        sync: false,
+      }),
+    });
+  }
+
+  if (loggingConfig.transports.includes('betterstack') && loggingConfig.betterStack.sourceToken) {
+    streams.push({
+      level: streamLevel(),
+      stream: pino.transport({
+        target: logtailTarget,
+        options: {
+          sourceToken: loggingConfig.betterStack.sourceToken,
+          options: {
+            endpoint: loggingConfig.betterStack.endpoint,
+            batchInterval: loggingConfig.betterStack.batchInterval,
+            sendLogsToConsoleOutput: false,
+            sendLogsToBetterStack: true,
+            captureStackContext: false,
+          },
+        },
+      }),
+    });
+  }
+
+  return streams.length > 0 ? pino(options, pino.multistream(streams)) : pino(options);
 }
 
 export const logger = createLogger();

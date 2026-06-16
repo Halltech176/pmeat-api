@@ -90,7 +90,11 @@ export const AssessmentAttemptController = {
     }),
   ),
   cycleRoster: asyncWrapper(async (req: Request, res: Response) => {
-    const result = await AssessmentAttemptService.getCycleRoster(req.params.id, req.query, scope(req));
+    const result = await AssessmentAttemptService.getCycleRoster(
+      req.params.id,
+      req.query,
+      scope(req),
+    );
     return ApiResponse.success(res, {
       message: 'Assessment cycle attempts retrieved successfully.',
       data: result.data,

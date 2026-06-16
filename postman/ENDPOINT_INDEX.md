@@ -1,6 +1,6 @@
 # PMEAT Generated Endpoint Index
 
-Generated from Express routers. Total: **114**.
+Generated from Express routers. Total: **115**.
 
 - `GET /api/v1/health` - Service liveness check.
 - `GET /api/v1/` - Service discovery root.
@@ -84,6 +84,7 @@ Generated from Express routers. Total: **114**.
 - `PATCH /api/v1/assessment-attempts/:id/responses` - Save one or more typed answers and return compact next-action navigation.
 - `PATCH /api/v1/assessment-attempts/:id/follow-up-responses/:followUpId` - Update /assessment-attempts/:id/follow-up-responses/:followUpId. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-attempts/:id/submit` - Validate completeness and submit an attempt.
+- `GET /api/v1/assessment-attempts/cycle/:id` - Retrieve /assessment-attempts/cycle/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-attempts/cycle/:id/aggregation` - Retrieve /assessment-attempts/cycle/:id/aggregation. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-attempts/cycle/:id/progress` - Retrieve /assessment-attempts/cycle/:id/progress. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-attempts` - Retrieve /assessment-attempts. See the PMEAT Postman API documentation for fields, permissions, and business rules.

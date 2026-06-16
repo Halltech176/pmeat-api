@@ -87,7 +87,9 @@ describe('Email templates', () => {
       )}`,
     );
     expect(invite.html).not.toContain('/accept-invite');
-    expect(reset.html).toContain('https://portal.example.com/reset?source=email&amp;token=raw-token');
+    expect(reset.html).toContain(
+      'https://portal.example.com/reset?source=email&amp;token=raw-token',
+    );
     expect(reset.html).not.toContain('&amp;email=');
     expect(welcome.html).toContain('href="https://portal.example.com/app?source=email"');
   });

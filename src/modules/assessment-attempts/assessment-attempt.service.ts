@@ -703,12 +703,20 @@ function filterRosterEntry(
   query: Record<string, unknown>,
   scope: ActorScope,
 ): boolean {
-  const targetPm = entry.targetPm as
-    | { id?: string; firstName?: string; lastName?: string; email?: string; supervisorId?: string | null }
-    | null;
-  const user = entry.user as
-    | { id?: string; firstName?: string; lastName?: string; email?: string; supervisorId?: string | null }
-    | null;
+  const targetPm = entry.targetPm as {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    supervisorId?: string | null;
+  } | null;
+  const user = entry.user as {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    supervisorId?: string | null;
+  } | null;
 
   if (
     scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
@@ -781,7 +789,8 @@ function buildCycleRosterEntries(
     audience: 'STAKEHOLDER',
     respondentRole:
       (request.attempt?.respondentRole as RoleName | null) ??
-      ((request.stakeholder.roles?.[0]?.role.name as RoleName | undefined) ?? RoleNames.BA),
+      (request.stakeholder.roles?.[0]?.role.name as RoleName | undefined) ??
+      RoleNames.BA,
     startedAt: request.startedAt,
     submittedAt: request.submittedAt,
     user: request.stakeholder,
@@ -1269,7 +1278,11 @@ export const AssessmentAttemptService = {
     return summarizeProgressRows(rows, scope);
   },
 
-  async getCycleRoster(assessmentCycleId: string, query: Record<string, unknown>, scope: ActorScope) {
+  async getCycleRoster(
+    assessmentCycleId: string,
+    query: Record<string, unknown>,
+    scope: ActorScope,
+  ) {
     if (!canReadReports(scope)) {
       throw ForbiddenError('Cannot access cycle attempt roster.');
     }

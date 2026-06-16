@@ -86,10 +86,7 @@ function frontendBase(frontendUrl?: string): string {
   return (frontendUrl ?? appConfig.frontendUrl).replace(/\/+$/, '');
 }
 
-function withQueryParams(
-  urlValue: string,
-  params: Record<string, string | undefined>,
-): string {
+function withQueryParams(urlValue: string, params: Record<string, string | undefined>): string {
   const url = new URL(urlValue);
   for (const [key, value] of Object.entries(params)) {
     if (value) url.searchParams.set(key, value);

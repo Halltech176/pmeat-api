@@ -187,22 +187,10 @@ export const emailConfig = {
   fromName: env.EMAIL_FROM_NAME,
   replyTo: env.EMAIL_REPLY_TO,
   smtp: {
-    host:
-      env.EMAIL_PROVIDER === 'gmail'
-        ? (env.GMAIL_HOST ?? 'smtp.gmail.com')
-        : env.MAILTRAP_HOST,
-    port:
-      env.EMAIL_PROVIDER === 'gmail'
-        ? (env.GMAIL_PORT ?? 465)
-        : env.MAILTRAP_PORT,
-    user:
-      env.EMAIL_PROVIDER === 'gmail'
-        ? env.GMAIL_USER
-        : env.MAILTRAP_USER,
-    pass:
-      env.EMAIL_PROVIDER === 'gmail'
-        ? env.GMAIL_PASS
-        : env.MAILTRAP_PASS,
+    host: env.EMAIL_PROVIDER === 'gmail' ? (env.GMAIL_HOST ?? 'smtp.gmail.com') : env.MAILTRAP_HOST,
+    port: env.EMAIL_PROVIDER === 'gmail' ? (env.GMAIL_PORT ?? 465) : env.MAILTRAP_PORT,
+    user: env.EMAIL_PROVIDER === 'gmail' ? env.GMAIL_USER : env.MAILTRAP_USER,
+    pass: env.EMAIL_PROVIDER === 'gmail' ? env.GMAIL_PASS : env.MAILTRAP_PASS,
   },
   zepto: {
     apiKey: env.ZEPTO_API_KEY,

@@ -2627,6 +2627,26 @@
           }
         },
         {
+          "name": "GET /assessment-attempts/cycle/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "cycle",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/cycle/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "GET /assessment-attempts/cycle/:id/aggregation",
           "request": {
             "method": "GET",

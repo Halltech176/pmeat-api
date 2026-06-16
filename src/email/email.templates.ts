@@ -86,6 +86,17 @@ function frontendBase(frontendUrl?: string): string {
   return (frontendUrl ?? appConfig.frontendUrl).replace(/\/+$/, '');
 }
 
+function withQueryParams(
+  urlValue: string,
+  params: Record<string, string | undefined>,
+): string {
+  const url = new URL(urlValue);
+  for (const [key, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key, value);
+  }
+  return url.toString();
+}
+
 function htmlToText(html: string): string {
   return html
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -111,14 +122,11 @@ function actionUrl(
   pathname: string,
   token?: string,
   frontendUrl?: string,
-  email?: string,
+  params?: Record<string, string | undefined>,
 ): string | undefined {
   if (!token) return undefined;
-  const url = new URL(frontendUrl ? frontendUrl : `${frontendBase()}${pathname}`);
-  if (!frontendUrl) url.pathname = pathname;
-  url.searchParams.set('token', token);
-  if (email) url.searchParams.set('email', email);
-  return url.toString();
+  const targetUrl = frontendUrl ? frontendBase(frontendUrl) : `${frontendBase()}${pathname}`;
+  return withQueryParams(targetUrl, { token, ...params });
 }
 
 function contextFrom(data: EmailJobData): TemplateContext {
@@ -127,8 +135,10 @@ function contextFrom(data: EmailJobData): TemplateContext {
     appName: appConfig.name,
     firstName: data.firstName || 'there',
     dashboardUrl: baseUrl,
-    inviteUrl: data.inviteUrl ?? actionUrl('/accept-invite', data.token, data.frontendUrl, data.to),
-    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token, data.frontendUrl, data.to),
+    inviteUrl:
+      data.inviteUrl ??
+      actionUrl('/accept-invite', data.token, data.frontendUrl, { email: data.to }),
+    resetUrl: data.resetUrl ?? actionUrl('/reset-password', data.token, data.frontendUrl),
     assessmentUrl: data.assessmentUrl ?? `${baseUrl}/assessments`,
     cycleName: data.cycleName,
     startDate: data.startDate,

@@ -54,6 +54,10 @@ const attemptInclude = {
   },
 } satisfies Prisma.AssessmentAttemptInclude;
 
+const cycleRosterAttemptInclude = {
+  include: attemptInclude,
+} satisfies Prisma.AssessmentAttemptDefaultArgs;
+
 type AttemptWhere = Prisma.AssessmentAttemptWhereInput;
 
 function normalizeQuery(params: Record<string, unknown>): Record<string, unknown> {
@@ -341,6 +345,38 @@ export const AssessmentAttemptRepository = {
         targetPmId: true,
         user: { select: { supervisorId: true } },
         targetPm: { select: { supervisorId: true } },
+      },
+    });
+  },
+
+  findCycleRoster(assessmentCycleId: string) {
+    return prisma.assessmentCycle.findUnique({
+      where: { id: assessmentCycleId },
+      include: {
+        sections: {
+          orderBy: { order: 'asc' },
+          include: {
+            questions: {
+              orderBy: { order: 'asc' },
+              include: { options: { orderBy: { order: 'asc' } } },
+            },
+          },
+        },
+        participants: {
+          include: {
+            user: { select: attemptUserSelect },
+            attempt: cycleRosterAttemptInclude,
+          },
+          orderBy: { includedAt: 'asc' },
+        },
+        feedbackRequests: {
+          include: {
+            stakeholder: { select: attemptUserSelect },
+            targetPm: { select: attemptUserSelect },
+            attempt: cycleRosterAttemptInclude,
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
   },

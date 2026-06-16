@@ -1,2 +1,29 @@
 <!doctype html>
-<html><body style="margin:0;background:#f4f7f5;font-family:Arial,sans-serif;color:#18332b"><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px"><table width="600" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden"><tr><td style="background:#8b3d38;padding:24px 32px;color:#fff;font-size:22px;font-weight:700">Assessment window closed</td></tr><tr><td style="padding:32px;line-height:1.65"><p>Dear {{firstName}},</p><p>The assessment period for <strong>{{cycleName}}</strong> has ended, and no completed submission was received before the deadline.</p><p><strong>Closing date:</strong> {{endDate}}</p><p>If you believe this is incorrect, please contact your supervisor or administrator.</p><p>Kind regards,<br><strong>{{appName}} Team</strong></p></td></tr></table></td></tr></table></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}}</title>
+  </head>
+  <body style="margin:0;background:#f6f4ef;color:#202823;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:36px 14px;background:#f6f4ef">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e5dfd1;border-radius:14px;overflow:hidden">
+          <tr><td style="padding:24px 34px;border-top:6px solid #a94d43">
+            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#557068">{{appName}}</div>
+            <div style="font-family:Georgia,'Times New Roman',serif;font-size:27px;color:#173f35;margin-top:9px">Assessment window closed</div>
+          </td></tr>
+          <tr><td style="padding:12px 34px 32px;font-size:15px;line-height:1.7">
+            <p style="margin:0 0 16px">Hello {{firstName}},</p>
+            <p style="margin:0 0 16px">The submission window for <strong>{{cycleName}}</strong> has ended without a completed assessment being received.</p>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;background:#fff3f0;border-left:4px solid #a94d43;border-radius:8px">
+              <tr><td style="padding:15px 18px;color:#7f3d35"><strong>Closing date:</strong> {{endDate}}</td></tr>
+            </table>
+            <p style="margin:0;color:#68776f">If you believe this is incorrect, please contact your supervisor or administrator.</p>
+          </td></tr>
+          <tr><td style="padding:18px 34px;background:#faf9f6;border-top:1px solid #ece7dc;color:#7a817c;font-size:12px">Closed assessments cannot accept new responses unless the cycle is reopened administratively.</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>

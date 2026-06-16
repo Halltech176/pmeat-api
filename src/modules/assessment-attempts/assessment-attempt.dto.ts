@@ -3,6 +3,7 @@ import { RoleName } from '../../common/constants/app.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 
 export const AttemptStatuses = ['IN_PROGRESS', 'SUBMITTED'] as const;
+export const ParticipationStatuses = ['PENDING', 'IN_PROGRESS', 'SUBMITTED'] as const;
 
 export const startAssessmentAttemptSchema = z
   .object({
@@ -62,6 +63,7 @@ export const listAssessmentAttemptsQuerySchema = z
     role: z.string().optional(),
     submittedFrom: z.string().datetime().optional(),
     submittedTo: z.string().datetime().optional(),
+    progressStatus: z.enum(ParticipationStatuses).optional(),
   })
   .passthrough();
 
@@ -158,6 +160,7 @@ export interface IAssessmentAttempt {
 }
 
 export type AttemptStatus = (typeof AttemptStatuses)[number];
+export type ParticipationStatus = (typeof ParticipationStatuses)[number];
 export type QuestionType = 'RATING' | 'TEXT' | 'BOOLEAN' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
 export type StartAssessmentAttemptDto = z.infer<typeof startAssessmentAttemptSchema>;
 export type SaveAssessmentResponsesDto = z.infer<typeof saveAssessmentResponsesSchema>;

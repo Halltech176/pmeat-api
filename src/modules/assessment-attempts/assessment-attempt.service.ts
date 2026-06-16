@@ -16,6 +16,7 @@ import {
   AssessmentResponseValueDto,
   IAssessmentAttempt,
   IAssessmentAttemptResponse,
+  ParticipationStatus,
   SaveAssessmentResponsesDto,
   StartAssessmentAttemptDto,
 } from './assessment-attempt.dto';
@@ -517,6 +518,20 @@ type SubmittedFeedbackRow = Awaited<
 type ProgressAttemptRow = Awaited<
   ReturnType<typeof AssessmentAttemptRepository.findProgressAttemptsByCycle>
 >[number];
+type CycleRoster = Awaited<ReturnType<typeof AssessmentAttemptRepository.findCycleRoster>>;
+
+type CycleRosterEntry = {
+  sourceType: 'PARTICIPANT' | 'FEEDBACK_REQUEST';
+  sourceId: string;
+  progressStatus: ParticipationStatus;
+  audience: 'SELF' | 'STAKEHOLDER';
+  respondentRole: RoleName;
+  startedAt: Date | null;
+  submittedAt: Date | null;
+  user: unknown;
+  targetPm: unknown | null;
+  attempt: IAssessmentAttempt | null;
+};
 
 function assessmentUrl(cycleId: string, attemptId?: string): string {
   const params = new URLSearchParams({ cycleId });
@@ -637,6 +652,171 @@ function summarizeProgressRows(rows: ProgressAttemptRow[], scope: ActorScope) {
     counts.set(key, current);
   }
   return { totalAttempts, breakdown: [...counts.values()] };
+}
+
+function questionCountFor(
+  cycle: CycleWithStructure,
+  audience: 'SELF' | 'STAKEHOLDER',
+  respondentRole: RoleName,
+): number {
+  return orderedQuestions(cycle, audience, respondentRole).length;
+}
+
+function serializeRosterAttemptProgress(
+  attempt: IAssessmentAttempt | null,
+  totalQuestions: number,
+): {
+  totalQuestions: number;
+  answeredQuestions: number;
+  remainingQuestions: number;
+  completionPercentage: number;
+  pendingFollowUpCount: number;
+} {
+  const answeredQuestions = attempt?.responses?.length ?? 0;
+  const pendingFollowUpCount =
+    attempt?.responses?.filter((response) =>
+      aiFollowUpsFrom(response).some((followUp) => followUp.status === 'PENDING'),
+    ).length ?? 0;
+  const completionPercentage =
+    totalQuestions > 0 ? Number(((answeredQuestions / totalQuestions) * 100).toFixed(2)) : 0;
+
+  return {
+    totalQuestions,
+    answeredQuestions,
+    remainingQuestions: Math.max(totalQuestions - answeredQuestions, 0),
+    completionPercentage,
+    pendingFollowUpCount,
+  };
+}
+
+function matchesSearch(
+  query: Record<string, unknown>,
+  values: Array<string | null | undefined>,
+): boolean {
+  if (typeof query.search !== 'string' || !query.search.trim()) return true;
+  const term = query.search.trim().toLowerCase();
+  return values.some((value) => value?.toLowerCase().includes(term));
+}
+
+function filterRosterEntry(
+  entry: CycleRosterEntry,
+  query: Record<string, unknown>,
+  scope: ActorScope,
+): boolean {
+  const targetPm = entry.targetPm as
+    | { id?: string; firstName?: string; lastName?: string; email?: string; supervisorId?: string | null }
+    | null;
+  const user = entry.user as
+    | { id?: string; firstName?: string; lastName?: string; email?: string; supervisorId?: string | null }
+    | null;
+
+  if (
+    scope.actorRoles?.includes(RoleNames.SUPERVISOR) &&
+    targetPm?.supervisorId !== scope.actorId &&
+    user?.supervisorId !== scope.actorId
+  ) {
+    return false;
+  }
+  if (typeof query.progressStatus === 'string' && entry.progressStatus !== query.progressStatus) {
+    return false;
+  }
+  if (typeof query.status === 'string' && entry.attempt?.status !== query.status) return false;
+  if (typeof query.audience === 'string' && entry.audience !== query.audience) return false;
+  if (typeof query.role === 'string' && entry.respondentRole !== query.role) return false;
+  if (typeof query.targetPmId === 'string' && targetPm?.id !== query.targetPmId) return false;
+  if (typeof query.userId === 'string' && user?.id !== query.userId) return false;
+
+  return matchesSearch(query, [
+    userFullName(user),
+    user?.email,
+    userFullName(targetPm),
+    targetPm?.email,
+  ]);
+}
+
+function paginate<T>(items: T[], query: Record<string, unknown>) {
+  const page = Number(query.page ?? 1);
+  const limit = Number(query.limit ?? 20);
+  const safePage = Number.isFinite(page) && page > 0 ? page : 1;
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? limit : 20;
+  const skip = (safePage - 1) * safeLimit;
+  const paged = items.slice(skip, skip + safeLimit);
+
+  return {
+    data: paged,
+    meta: {
+      page: safePage,
+      limit: safeLimit,
+      skip,
+      total: items.length,
+      totalPages: Math.max(Math.ceil(items.length / safeLimit), 1),
+      hasNextPage: skip + safeLimit < items.length,
+      hasPrevPage: safePage > 1,
+    },
+  };
+}
+
+function buildCycleRosterEntries(
+  cycle: NonNullable<CycleRoster>,
+  query: Record<string, unknown>,
+  scope: ActorScope,
+): Array<Record<string, unknown>> {
+  const cycleShape = cycle as unknown as CycleWithStructure;
+  const participantEntries: CycleRosterEntry[] = (cycle.participants ?? []).map((participant) => ({
+    sourceType: 'PARTICIPANT',
+    sourceId: participant.id,
+    progressStatus: participant.status as ParticipationStatus,
+    audience: 'SELF',
+    respondentRole: participant.role,
+    startedAt: participant.startedAt,
+    submittedAt: participant.submittedAt,
+    user: participant.user,
+    targetPm: participant.user,
+    attempt: (participant.attempt as IAssessmentAttempt | null) ?? null,
+  }));
+  const feedbackEntries: CycleRosterEntry[] = (cycle.feedbackRequests ?? []).map((request) => ({
+    sourceType: 'FEEDBACK_REQUEST',
+    sourceId: request.id,
+    progressStatus: request.status as ParticipationStatus,
+    audience: 'STAKEHOLDER',
+    respondentRole:
+      (request.attempt?.respondentRole as RoleName | null) ??
+      ((request.stakeholder.roles?.[0]?.role.name as RoleName | undefined) ?? RoleNames.BA),
+    startedAt: request.startedAt,
+    submittedAt: request.submittedAt,
+    user: request.stakeholder,
+    targetPm: request.targetPm,
+    attempt: (request.attempt as IAssessmentAttempt | null) ?? null,
+  }));
+
+  return [...participantEntries, ...feedbackEntries]
+    .filter((entry) => filterRosterEntry(entry, query, scope))
+    .map((entry) => {
+      const attempt = entry.attempt;
+      const totalQuestions = questionCountFor(cycleShape, entry.audience, entry.respondentRole);
+      return {
+        sourceType: entry.sourceType,
+        sourceId: entry.sourceId,
+        progressStatus: entry.progressStatus,
+        audience: entry.audience,
+        respondentRole: entry.respondentRole,
+        startedAt: entry.startedAt,
+        submittedAt: entry.submittedAt,
+        user: entry.user,
+        targetPm: entry.targetPm,
+        attemptId: attempt?.id ?? null,
+        attemptStatus: attempt?.status ?? null,
+        totalScore: attempt?.totalScore ?? null,
+        averageScore: attempt?.averageScore ?? null,
+        maxScore: attempt?.maxScore ?? null,
+        progress: serializeRosterAttemptProgress(attempt, totalQuestions),
+      };
+    })
+    .sort((left, right) => {
+      const leftDate = String(left.startedAt ?? left.submittedAt ?? '');
+      const rightDate = String(right.startedAt ?? right.submittedAt ?? '');
+      return rightDate.localeCompare(leftDate);
+    });
 }
 
 type AttemptNotificationEmail = {
@@ -1087,5 +1267,16 @@ export const AssessmentAttemptService = {
     }
     const rows = await AssessmentAttemptRepository.findProgressAttemptsByCycle(assessmentCycleId);
     return summarizeProgressRows(rows, scope);
+  },
+
+  async getCycleRoster(assessmentCycleId: string, query: Record<string, unknown>, scope: ActorScope) {
+    if (!canReadReports(scope)) {
+      throw ForbiddenError('Cannot access cycle attempt roster.');
+    }
+    const cycle = await AssessmentAttemptRepository.findCycleRoster(assessmentCycleId);
+    if (!cycle) throw NotFoundError('Assessment cycle not found.');
+
+    const entries = buildCycleRosterEntries(cycle, query, scope);
+    return paginate(entries, query);
   },
 };

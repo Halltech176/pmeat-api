@@ -156,10 +156,6 @@ async function dispatchEmail(payload: EmailPayload): Promise<void> {
       return;
 
     case 'zepto':
-      // if (emailConfig.zepto.smtpConfigured) {
-      //   await sendWithSmtp(payload);
-      //   return;
-      // }
       await sendWithZepto(payload);
       return;
 

@@ -36,10 +36,6 @@ const envSchema = z.object({
   MAILTRAP_PORT: z.coerce.number().int().positive().optional(),
   MAILTRAP_USER: z.string().optional(),
   MAILTRAP_PASS: z.string().optional(),
-  ZEPTO_SMTP_HOST: z.string().optional(),
-  ZEPTO_SMTP_PORT: z.coerce.number().int().positive().optional(),
-  ZEPTO_SMTP_USER: z.string().optional(),
-  ZEPTO_SMTP_PASS: z.string().optional(),
   GMAIL_HOST: z.string().optional(),
   GMAIL_PORT: z.coerce.number().int().positive().optional(),
   GMAIL_USER: z.string().optional(),
@@ -96,21 +92,12 @@ const missingEmailConfig = (providerRequiredEnv[env.EMAIL_PROVIDER] ?? []).filte
 );
 
 if (env.EMAIL_PROVIDER === 'zepto') {
-  const hasZeptoApiKey = Boolean(env.ZEPTO_API_KEY);
-  const hasZeptoSmtp =
-    Boolean(env.ZEPTO_SMTP_HOST) &&
-    Boolean(env.ZEPTO_SMTP_PORT) &&
-    Boolean(env.ZEPTO_SMTP_USER) &&
-    Boolean(env.ZEPTO_SMTP_PASS);
-
-  if (!hasZeptoApiKey && !hasZeptoSmtp) {
+  if (!env.ZEPTO_API_KEY) {
     console.error('Invalid environment variables:');
     console.error(
       JSON.stringify(
         {
-          EMAIL_PROVIDER: [
-            'zepto requires either ZEPTO_API_KEY or ZEPTO_SMTP_HOST, ZEPTO_SMTP_PORT, ZEPTO_SMTP_USER, ZEPTO_SMTP_PASS',
-          ],
+          EMAIL_PROVIDER: ['zepto requires ZEPTO_API_KEY'],
         },
         null,
         2,
@@ -203,33 +190,22 @@ export const emailConfig = {
     host:
       env.EMAIL_PROVIDER === 'gmail'
         ? (env.GMAIL_HOST ?? 'smtp.gmail.com')
-        : env.EMAIL_PROVIDER === 'zepto'
-          ? env.ZEPTO_SMTP_HOST
-          : env.MAILTRAP_HOST,
+        : env.MAILTRAP_HOST,
     port:
       env.EMAIL_PROVIDER === 'gmail'
         ? (env.GMAIL_PORT ?? 465)
-        : env.EMAIL_PROVIDER === 'zepto'
-          ? env.ZEPTO_SMTP_PORT
-          : env.MAILTRAP_PORT,
+        : env.MAILTRAP_PORT,
     user:
       env.EMAIL_PROVIDER === 'gmail'
         ? env.GMAIL_USER
-        : env.EMAIL_PROVIDER === 'zepto'
-          ? env.ZEPTO_SMTP_USER
-          : env.MAILTRAP_USER,
+        : env.MAILTRAP_USER,
     pass:
       env.EMAIL_PROVIDER === 'gmail'
         ? env.GMAIL_PASS
-        : env.EMAIL_PROVIDER === 'zepto'
-          ? env.ZEPTO_SMTP_PASS
-          : env.MAILTRAP_PASS,
+        : env.MAILTRAP_PASS,
   },
   zepto: {
     apiKey: env.ZEPTO_API_KEY,
-    smtpConfigured: Boolean(
-      env.ZEPTO_SMTP_HOST && env.ZEPTO_SMTP_PORT && env.ZEPTO_SMTP_USER && env.ZEPTO_SMTP_PASS,
-    ),
   },
 };
 

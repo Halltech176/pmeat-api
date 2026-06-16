@@ -655,10 +655,18 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
       .expect(200)
       .expect((res) => {
-        const attempts = res.body.data as Array<{ id: string }>;
+        const attempts = res.body.data as Array<{
+          id: string;
+          user?: { id: string };
+          targetPm?: { id: string };
+          progress?: { completionPercentage: number };
+        }>;
         expect(attempts.map((attempt) => attempt.id)).toEqual(
           expect.arrayContaining([selfAttempt.body.data.id, stakeholderAttempt.id]),
         );
+        expect(attempts[0]).toHaveProperty('progress');
+        expect(attempts.some((attempt) => attempt.user?.id === ba.id)).toBe(true);
+        expect(attempts.some((attempt) => attempt.targetPm?.id === pm.id)).toBe(true);
       });
 
     await request(app)
@@ -667,6 +675,67 @@ describe('AssessmentAttempt routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.totalAttempts).toBe(2);
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${cycle.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              sourceType: 'PARTICIPANT',
+              progressStatus: 'IN_PROGRESS',
+              audience: 'SELF',
+              attemptId: selfAttempt.body.data.id,
+              targetPm: expect.objectContaining({ id: pm.id }),
+            }),
+            expect.objectContaining({
+              sourceType: 'FEEDBACK_REQUEST',
+              progressStatus: 'IN_PROGRESS',
+              audience: 'STAKEHOLDER',
+              attemptId: stakeholderAttempt.id,
+              targetPm: expect.objectContaining({ id: pm.id }),
+              user: expect.objectContaining({ id: ba.id }),
+            }),
+          ]),
+        );
+      });
+  });
+
+  it('shows pending cycle participants who have not started yet and supports progress filters', async () => {
+    const { admin, supervisor, pm, cycle } = await context();
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${cycle.id}?progressStatus=PENDING`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              sourceType: 'PARTICIPANT',
+              progressStatus: 'PENDING',
+              audience: 'SELF',
+              attemptId: null,
+              targetPm: expect.objectContaining({ id: pm.id }),
+              progress: expect.objectContaining({
+                totalQuestions: expect.any(Number),
+                answeredQuestions: 0,
+                completionPercentage: 0,
+              }),
+            }),
+          ]),
+        );
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${cycle.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.meta.total).toBeGreaterThanOrEqual(1);
       });
   });
 });

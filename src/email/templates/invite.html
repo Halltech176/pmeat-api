@@ -81,6 +81,7 @@
           </p>
           {{#inviteUrl}}
           <a class="button" href="{{inviteUrl}}">Accept invitation</a>
+          <p class="muted">If the button does not open, use this link: <a href="{{inviteUrl}}">{{inviteUrl}}</a></p>
           {{/inviteUrl}}
           {{#expiryDate}}<p class="muted">This invitation expires on {{expiryDate}}.</p>{{/expiryDate}}
           <p class="muted">If you were not expecting this invitation, you can ignore it safely.</p>

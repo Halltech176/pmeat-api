@@ -56,6 +56,7 @@ describe('Email templates', () => {
       )}`,
     );
     expect(reset.html).toContain(`${appConfig.frontendUrl}/reset-password?token=raw-token`);
+    expect(reset.html).not.toContain('&amp;email=');
     expect(welcome.html).toContain(`href="${appConfig.frontendUrl}"`);
     expect(reactivated.html).toContain(`href="${appConfig.frontendUrl}"`);
   });
@@ -70,23 +71,25 @@ describe('Email templates', () => {
     expect(reminder.html).toContain('2026-01-31');
   });
 
-  it('supports a frontendUrl override for CTA-based templates', () => {
-    const frontendUrl = 'https://portal.example.com/app/accept-invite';
+  it('treats a provided frontendUrl as the exact destination and only adds query params', () => {
+    const frontendUrl = 'https://portal.example.com/app?source=email';
     const invite = renderEmailTemplate({ ...base, type: 'invite', frontendUrl });
     const reset = renderEmailTemplate({
       ...base,
       type: 'password_reset',
-      frontendUrl: 'https://portal.example.com/app/reset-password',
+      frontendUrl: 'https://portal.example.com/reset?source=email',
     });
     const welcome = renderEmailTemplate({ ...base, type: 'welcome', frontendUrl });
 
     expect(invite.html).toContain(
-      `https://portal.example.com/app/accept-invite?token=raw-token&amp;email=${encodeURIComponent(
+      `https://portal.example.com/app?source=email&amp;token=raw-token&amp;email=${encodeURIComponent(
         base.to,
       )}`,
     );
-    expect(reset.html).toContain('https://portal.example.com/app/reset-password?token=raw-token');
-    expect(welcome.html).toContain('href="https://portal.example.com/app/accept-invite"');
+    expect(invite.html).not.toContain('/accept-invite');
+    expect(reset.html).toContain('https://portal.example.com/reset?source=email&amp;token=raw-token');
+    expect(reset.html).not.toContain('&amp;email=');
+    expect(welcome.html).toContain('href="https://portal.example.com/app?source=email"');
   });
 
   it('renders a private report CTA in report-ready emails', () => {

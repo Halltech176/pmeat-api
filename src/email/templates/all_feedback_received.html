@@ -1,2 +1,27 @@
 <!doctype html>
-<html><body style="margin:0;background:#f4f7f5;font-family:Arial,sans-serif;color:#18332b"><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px"><table width="600" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden"><tr><td style="background:#183f35;padding:24px 32px;color:#fff;font-size:22px;font-weight:700">Feedback collection completed</td></tr><tr><td style="padding:32px;line-height:1.65"><p>Dear {{firstName}},</p><p>All required responses for <strong>{{cycleName}}</strong> have been received. The assessment will now proceed to supervisor review.</p><p>You will be notified when the results become available.</p><p>Kind regards,<br><strong>{{appName}} Team</strong></p></td></tr></table></td></tr></table></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}}</title>
+  </head>
+  <body style="margin:0;background:#f3f6f4;color:#17221d;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:36px 14px;background:#f3f6f4">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #dce5df;border-radius:14px;overflow:hidden">
+          <tr><td style="background:#173f35;padding:27px 34px;color:#ffffff">
+            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b9d5ca">{{appName}}</div>
+            <div style="font-family:Georgia,'Times New Roman',serif;font-size:27px;line-height:1.25;margin-top:9px">Feedback collection completed</div>
+          </td></tr>
+          <tr><td style="padding:31px 34px;font-size:15px;line-height:1.7">
+            <p style="margin:0 0 16px">Hello {{firstName}},</p>
+            <p style="margin:0 0 18px">All required responses for <strong>{{cycleName}}</strong> have been received.</p>
+            <p style="margin:0 0 18px;color:#52635c">The assessment can now move into supervisor review and result preparation.</p>
+            <p style="margin:0;color:#52635c">You will be notified again when results are ready.</p>
+          </td></tr>
+          <tr><td style="padding:18px 34px;background:#f8faf9;border-top:1px solid #e5ece8;color:#6b7c75;font-size:12px;line-height:1.5">This update is for cycle coordination only and does not expose individual feedback content.</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>

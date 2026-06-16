@@ -6,6 +6,7 @@ type AttemptSerializeOptions = {
   includeCycleStructure?: boolean;
   compact?: boolean;
   includeInternal?: boolean;
+  includeResponses?: boolean;
 };
 
 function serializeQuestion(question: Record<string, unknown>) {
@@ -110,6 +111,46 @@ function serializeResponse(response: unknown) {
     selectedOptionValues: source.selectedOptionValues,
     narrativeEvidence: source.narrativeEvidence,
     updatedAt: source.updatedAt,
+  };
+}
+
+function serializeDetailedResponse(response: unknown) {
+  if (!response || typeof response !== 'object') return response;
+  const source = response as Record<string, unknown>;
+  return {
+    ...(serializeResponse(source) as Record<string, unknown>),
+    aiValidationStatus: source.aiValidationStatus,
+    aiValidationSummary: source.aiValidationSummary,
+    aiFollowUps: source.aiFollowUps,
+  };
+}
+
+function totalQuestionsForAttempt(attempt: IAssessmentAttempt): number {
+  return orderedCycleQuestions(attempt).length;
+}
+
+function answeredQuestionsForAttempt(attempt: IAssessmentAttempt): number {
+  return attempt.responses?.length ?? 0;
+}
+
+function pendingFollowUpCount(attempt: IAssessmentAttempt): number {
+  return (attempt.responses ?? []).filter((response) =>
+    responseHasPendingFollowUp(response as unknown as Record<string, unknown>),
+  ).length;
+}
+
+function serializeProgress(attempt: IAssessmentAttempt) {
+  const totalQuestions = totalQuestionsForAttempt(attempt);
+  const answeredQuestions = answeredQuestionsForAttempt(attempt);
+  const completionPercentage =
+    totalQuestions > 0 ? Number(((answeredQuestions / totalQuestions) * 100).toFixed(2)) : 0;
+
+  return {
+    totalQuestions,
+    answeredQuestions,
+    remainingQuestions: Math.max(totalQuestions - answeredQuestions, 0),
+    completionPercentage,
+    pendingFollowUpCount: pendingFollowUpCount(attempt),
   };
 }
 
@@ -248,9 +289,29 @@ export function serializeAssessmentAttempt(
   if (!attempt) return null;
   if (options.compact) return serializeCompactAssessmentAttempt(attempt);
   if (options.includeInternal) {
+    const progress = serializeProgress(attempt);
     return {
-      ...attempt,
+      id: attempt.id,
+      assessmentCycleId: attempt.assessmentCycleId,
+      userId: attempt.userId,
+      targetPmId: attempt.targetPmId,
+      audience: attempt.audience,
+      respondentRole: attempt.respondentRole,
+      participantId: attempt.participantId,
+      feedbackRequestId: attempt.feedbackRequestId,
+      status: attempt.status,
+      totalScore: attempt.totalScore,
+      averageScore: attempt.averageScore,
+      maxScore: attempt.maxScore,
+      aiValidationStatus: attempt.aiValidationStatus,
+      aiValidationSummary: attempt.aiValidationSummary,
+      aiFollowUpQuestions: attempt.aiFollowUpQuestions,
+      startedAt: attempt.startedAt,
+      submittedAt: attempt.submittedAt,
+      createdAt: attempt.createdAt,
+      updatedAt: attempt.updatedAt,
       ...serializeNextStep(attempt),
+      progress,
       user: attempt.user ? (serializeUser(attempt.user) as never) : attempt.user,
       targetPm: attempt.targetPm ? (serializeUser(attempt.targetPm) as never) : attempt.targetPm,
       assessmentCycle: serializeAssessmentCycle(
@@ -260,6 +321,9 @@ export function serializeAssessmentAttempt(
         attempt.respondentRole,
         responseMapByQuestion(attempt),
       ) as never,
+      responses: options.includeResponses
+        ? attempt.responses?.map((response) => serializeDetailedResponse(response) as never)
+        : undefined,
     };
   }
   return {

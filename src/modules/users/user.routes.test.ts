@@ -368,7 +368,9 @@ describe('User routes onboarding', () => {
       inviteEvents.find((event) => event.sideEffects.email?.to === 'bulk-one@test.com'),
     ).toHaveProperty(
       'sideEffects.email.inviteUrl',
-      expect.stringMatching(/^https:\/\/bulk\.example\.com\/accept-invite\?token=.+/),
+      expect.stringMatching(
+        /^https:\/\/bulk\.example\.com\/accept-invite\?token=.+&email=bulk-one%40test\.com$/,
+      ),
     );
   });
 

@@ -56,6 +56,13 @@ assessmentAttemptRoutes.post(
   AssessmentAttemptController.submit,
 );
 assessmentAttemptRoutes.get(
+  '/cycle/:id',
+  authorize('assessmentAttempt.progress'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ params: idParamSchema, query: listAssessmentAttemptsQuerySchema }),
+  AssessmentAttemptController.cycleRoster,
+);
+assessmentAttemptRoutes.get(
   '/cycle/:id/aggregation',
   authorize('assessmentAttempt.aggregate'),
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),

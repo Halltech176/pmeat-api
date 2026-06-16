@@ -89,12 +89,28 @@ export const AssessmentAttemptController = {
       data: await AssessmentAttemptService.getCycleProgress(req.params.id, scope(req)),
     }),
   ),
+  cycleRoster: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentAttemptService.getCycleRoster(req.params.id, req.query, scope(req));
+    return ApiResponse.success(res, {
+      message: 'Assessment cycle attempts retrieved successfully.',
+      data: result.data,
+      meta: result.meta,
+    });
+  }),
 
   list: asyncWrapper(async (req: Request, res: Response) => {
     const result = await AssessmentAttemptService.getAssessmentAttempts(req.query, scope(req));
+    const includeInternal = Boolean(
+      req.currentUserRoleNames?.some(
+        (role) => role === RoleNames.ADMIN || role === RoleNames.SUPERVISOR,
+      ),
+    );
     return ApiResponse.success(res, {
       message: 'Assessment attempts retrieved successfully.',
-      data: serializeAssessmentAttempts(result.data),
+      data: serializeAssessmentAttempts(result.data, {
+        includeCycleStructure: false,
+        includeInternal,
+      }),
       meta: result.meta,
     });
   }),
@@ -106,6 +122,7 @@ export const AssessmentAttemptController = {
         await AssessmentAttemptService.getAssessmentAttemptById(req.params.id, scope(req)),
         {
           includeCycleStructure: true,
+          includeResponses: true,
           includeInternal: Boolean(
             req.currentUserRoleNames?.some(
               (role) => role === RoleNames.ADMIN || role === RoleNames.SUPERVISOR,

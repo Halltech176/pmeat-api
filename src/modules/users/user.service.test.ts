@@ -92,7 +92,7 @@ describe('UserService', () => {
           sideEffects: expect.objectContaining({
             email: expect.objectContaining({
               inviteUrl: expect.stringMatching(
-                /^https:\/\/portal\.example\.com\/app\/accept-invite\?token=.+/,
+                /^https:\/\/portal\.example\.com\/app\/accept-invite\?token=.+&email=d%40test\.com$/,
               ),
             }),
           }),

@@ -4,33 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{title}}</title>
-    <style>
-      body { margin: 0; padding: 0; background: #fafafa; color: #202124; font-family: Arial, Helvetica, sans-serif; }
-      .wrap { width: 100%; padding: 32px 12px; }
-      .card { max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 10px; overflow: hidden; }
-      .header { padding: 28px 28px 8px; color: #111827; }
-      .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
-      .content { padding: 20px 28px 32px; font-size: 15px; line-height: 1.65; }
-      h1 { margin: 0 0 16px; font-size: 22px; line-height: 1.3; }
-      .button { display: inline-block; margin: 18px 0; padding: 12px 18px; background: #111827; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 700; }
-      .muted { color: #667085; font-size: 13px; }
-      .footer { padding: 20px 28px; background: #ffffff; color: #667085; font-size: 12px; line-height: 1.5; }
-    </style>
   </head>
-  <body>
-    <div class="wrap">
-      <div class="card">
-        <div class="header"><div class="brand">{{appName}}</div></div>
-        <div class="content">
-          <h1>Feedback submitted</h1>
-          <p>Hello {{firstName}},</p>
-          <p>New feedback has been submitted for {{pmName}} in {{cycleName}}.</p>
-          <p>The assessment window runs from {{startDate}} to {{endDate}}.</p>
-          <a class="button" href="{{assessmentUrl}}">Review feedback</a>
-          <p class="muted">This feedback is ready for supervisor review.</p>
-        </div>
-        <div class="footer">This message was sent by {{appName}}.</div>
-      </div>
-    </div>
+  <body style="margin:0;background:#f3f6f4;color:#17221d;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:36px 14px;background:#f3f6f4">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #dce5df;border-radius:14px;overflow:hidden">
+          <tr><td style="background:#173f35;padding:27px 34px;color:#ffffff">
+            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b9d5ca">{{appName}}</div>
+            <div style="font-family:Georgia,'Times New Roman',serif;font-size:27px;line-height:1.25;margin-top:9px">Feedback submitted</div>
+          </td></tr>
+          <tr><td style="padding:31px 34px;font-size:15px;line-height:1.7">
+            <p style="margin:0 0 16px">Hello {{firstName}},</p>
+            <p style="margin:0 0 18px">New feedback has been submitted for <strong>{{pmName}}</strong> in <strong>{{cycleName}}</strong>.</p>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f7f5;border-radius:9px;margin:20px 0">
+              <tr><td style="padding:16px 18px;color:#5a6d65;font-size:12px;text-transform:uppercase;letter-spacing:1px">Assessment window</td><td style="padding:16px 18px;text-align:right;color:#17221d">{{startDate}} to {{endDate}}</td></tr>
+            </table>
+            <a href="{{assessmentUrl}}" style="display:inline-block;background:#c9852b;color:#ffffff;text-decoration:none;border-radius:7px;padding:13px 20px;font-weight:700">Review feedback</a>
+            <p style="margin:20px 0 0;color:#68776f;font-size:13px">This helps supervisors track who has submitted before the cycle closes.</p>
+          </td></tr>
+          <tr><td style="padding:18px 34px;background:#f8faf9;border-top:1px solid #e5ece8;color:#6b7c75;font-size:12px;line-height:1.5">Feedback visibility and final supervisor commentary still follow the normal cycle review rules.</td></tr>
+        </table>
+      </td></tr>
+    </table>
   </body>
 </html>

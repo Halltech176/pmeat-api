@@ -14,6 +14,19 @@ export const AuthRepository = {
     return prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   },
 
+  findPendingUserByEmail(email: string) {
+    return prisma.user.findFirst({
+      where: {
+        email: email.toLowerCase(),
+        deletedAt: null,
+        status: 'pending',
+      },
+      include: {
+        roles: { include: { role: true } },
+      },
+    });
+  },
+
   findUserByResetToken(tokenHash: string) {
     return prisma.user.findFirst({
       where: {
@@ -29,6 +42,18 @@ export const AuthRepository = {
         inviteToken: tokenHash,
         inviteTokenExpiresAt: { gt: new Date() },
         status: 'pending',
+      },
+    });
+  },
+
+  findPendingInviteByTokenHash(tokenHash: string) {
+    return prisma.user.findFirst({
+      where: {
+        inviteToken: tokenHash,
+        status: 'pending',
+      },
+      include: {
+        roles: { include: { role: true } },
       },
     });
   },

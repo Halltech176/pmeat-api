@@ -47,6 +47,21 @@ export const AuthController = {
       ),
     }),
   ),
+  requestInviteLink: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'If the invitation is still pending, a new invite link will be sent.',
+      data: await AuthService.requestInviteLink(
+        req.body.email as string,
+        req.body.frontendUrl as string | undefined,
+      ),
+    }),
+  ),
+  inviteStatus: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Invite status retrieved successfully.',
+      data: await AuthService.getInviteStatus(req.params.token),
+    }),
+  ),
   resetPassword: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Your password has been reset successfully.',

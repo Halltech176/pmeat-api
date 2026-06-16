@@ -1,6 +1,6 @@
 # PMEAT Generated Endpoint Index
 
-Generated from Express routers. Total: **115**.
+Generated from Express routers. Total: **117**.
 
 - `GET /api/v1/health` - Service liveness check.
 - `GET /api/v1/` - Service discovery root.
@@ -10,6 +10,8 @@ Generated from Express routers. Total: **115**.
 - `POST /api/v1/auth/logout` - Create or execute /auth/logout. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/auth/refresh-token` - Create or execute /auth/refresh-token. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/auth/forgot-password` - Create or execute /auth/forgot-password. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `POST /api/v1/auth/request-invite-link` - Create or execute /auth/request-invite-link. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `GET /api/v1/auth/invite-status/:token` - Retrieve /auth/invite-status/:token. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/auth/reset-password` - Create or execute /auth/reset-password. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/auth/accept-invite` - Create or execute /auth/accept-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/auth/accept-invite/social` - Create or execute /auth/accept-invite/social. See the PMEAT Postman API documentation for fields, permissions, and business rules.

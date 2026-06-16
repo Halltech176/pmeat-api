@@ -42,6 +42,24 @@ function isBlockedStatus(status: string): boolean {
   return [UserStatus.INACTIVE, UserStatus.SUSPENDED].includes(status as never);
 }
 
+function invitationRoleLabel(
+  roles: Array<{ role: { name: string } }> | undefined,
+): string | undefined {
+  if (!roles?.length) return undefined;
+  const assessableRoles = new Set<string>(['PM', 'BA', 'LCI']);
+  const names = roles.map(({ role }) => role.name);
+  const invitedRoles = names.filter((role) => assessableRoles.has(role));
+  return (invitedRoles.length > 0 ? invitedRoles : names).join(' / ');
+}
+
+function buildInviteUrl(frontendUrl: string | undefined, token: string, email: string) {
+  if (!frontendUrl) return undefined;
+  const url = new URL(frontendUrl);
+  url.searchParams.set('token', token);
+  url.searchParams.set('email', email);
+  return url.toString();
+}
+
 async function recordFailedLogin(user: {
   id: string;
   failedLoginAttempts?: number | null;
@@ -187,6 +205,59 @@ export const AuthService = {
     }
 
     return { message: AuthMessages.PASSWORD_RESET_SENT };
+  },
+
+  async requestInviteLink(email: string, frontendUrl?: string) {
+    const user = await AuthRepository.findPendingUserByEmail(email);
+    if (user) {
+      const token = TokenHashUtil.generate();
+      const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
+      await AuthRepository.updateUser(user.id, {
+        inviteToken: token.hashed,
+        inviteTokenExpiresAt,
+      });
+
+      await BackgroundJobService.emit(JobEvents.INVITE_SENT, {
+        userId: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        token: token.raw,
+        inviteUrl: buildInviteUrl(frontendUrl, token.raw, user.email),
+        newValue: { resent: true, selfService: true },
+        metadata: {
+          roleLabel: invitationRoleLabel(user.roles),
+          expiryDate: inviteTokenExpiresAt.toISOString(),
+        },
+      });
+    }
+
+    return { message: AuthMessages.INVITE_LINK_SENT };
+  },
+
+  async getInviteStatus(token: string) {
+    const hashed = TokenHashUtil.hash(token);
+    const user = await AuthRepository.findPendingInviteByTokenHash(hashed);
+    if (!user) {
+      return {
+        status: 'invalid' as const,
+        isValid: false,
+        isExpired: false,
+        expiresAt: null,
+      };
+    }
+
+    const expiresAt = user.inviteTokenExpiresAt;
+    const isExpired = !expiresAt || expiresAt <= new Date();
+
+    return {
+      status: isExpired ? ('expired' as const) : ('valid' as const),
+      isValid: !isExpired,
+      isExpired,
+      expiresAt: expiresAt?.toISOString() ?? null,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+    };
   },
 
   async resetPassword(token: string, newPassword: string) {

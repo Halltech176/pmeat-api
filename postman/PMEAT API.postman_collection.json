@@ -277,6 +277,62 @@
           }
         },
         {
+          "name": "POST /auth/request-invite-link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/request-invite-link",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "request-invite-link"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /auth/request-invite-link. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /auth/invite-status/:token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/auth/invite-status/:token",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "invite-status",
+                "{{token}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /auth/invite-status/:token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "POST /auth/reset-password",
           "request": {
             "method": "POST",

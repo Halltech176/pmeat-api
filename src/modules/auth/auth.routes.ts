@@ -7,8 +7,10 @@ import { AuthController } from './auth.controller';
 import {
   acceptInviteSchema,
   forgotPasswordSchema,
+  inviteStatusParamsSchema,
   loginSchema,
   refreshTokenSchema,
+  requestInviteLinkSchema,
   resetPasswordSchema,
   socialAcceptInviteSchema,
   socialLoginSchema,
@@ -49,6 +51,18 @@ authRoutes.post(
   authRateLimiter,
   validateRequest({ body: forgotPasswordSchema }),
   AuthController.forgotPassword,
+);
+authRoutes.post(
+  '/request-invite-link',
+  authRateLimiter,
+  validateRequest({ body: requestInviteLinkSchema }),
+  AuthController.requestInviteLink,
+);
+authRoutes.get(
+  '/invite-status/:token',
+  authRateLimiter,
+  validateRequest({ params: inviteStatusParamsSchema }),
+  AuthController.inviteStatus,
 );
 authRoutes.post(
   '/reset-password',

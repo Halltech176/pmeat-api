@@ -56,7 +56,9 @@ Base path: `/api/v1`
 | POST   | `/auth/logout`               | Revokes the supplied refresh token.                                   |
 | POST   | `/auth/refresh-token`        | Rotates a valid refresh token and returns a new token pair.           |
 | POST   | `/auth/forgot-password`      | Requests a password-reset email without disclosing account existence. |
+| POST   | `/auth/request-invite-link`  | Reissues an invite link for a still-pending invited user by email.    |
 | POST   | `/auth/reset-password`       | Changes a password using a valid reset token.                         |
+| GET    | `/auth/invite-status/:token` | Returns whether an invite token is valid, expired, or invalid.        |
 | POST   | `/auth/accept-invite`        | Activates an invited account and sets its password/profile.           |
 | POST   | `/auth/accept-invite/social` | Accepts an invitation with a supported social identity.               |
 | GET    | `/auth/me`                   | Returns the authenticated user, roles, and permissions.               |

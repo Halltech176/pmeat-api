@@ -200,6 +200,109 @@ describe('AuthService', () => {
     );
   });
 
+  it('requests a fresh invite link for pending users without leaking whether an account exists', async () => {
+    await expect(AuthService.requestInviteLink('missing-invite@test.com')).resolves.toHaveProperty(
+      'message',
+      'If the invitation is still pending, a new invite link will be sent',
+    );
+    expect(BackgroundJobService.recordedEvents()).toHaveLength(0);
+
+    const pendingUser = await UserRepository.create({
+      firstName: 'Pending',
+      lastName: 'Invitee',
+      email: 'pending-invite@test.com',
+      status: 'pending',
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(
+      AuthService.requestInviteLink(
+        'pending-invite@test.com',
+        'https://portal.example.com/app/accept-invite',
+      ),
+    ).resolves.toHaveProperty(
+      'message',
+      'If the invitation is still pending, a new invite link will be sent',
+    );
+
+    const updatedPendingUser = await prisma.user.findUnique({ where: { id: pendingUser.id } });
+    expect(updatedPendingUser?.inviteToken).toBeTruthy();
+    expect(updatedPendingUser?.inviteTokenExpiresAt).toBeTruthy();
+    expect(BackgroundJobService.recordedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: JobEvents.INVITE_SENT,
+          sideEffects: expect.objectContaining({
+            email: expect.objectContaining({
+              type: 'invite',
+              to: 'pending-invite@test.com',
+              inviteUrl: expect.stringMatching(
+                /^https:\/\/portal\.example\.com\/app\/accept-invite\?token=.+&email=pending-invite%40test\.com$/,
+              ),
+            }),
+          }),
+        }),
+      ]),
+    );
+
+    BackgroundJobService.clearRecordedEvents();
+    await UserRepository.create({
+      firstName: 'Active',
+      lastName: 'User',
+      email: 'active-invite@test.com',
+      status: 'active',
+    });
+
+    await expect(AuthService.requestInviteLink('active-invite@test.com')).resolves.toHaveProperty(
+      'message',
+      'If the invitation is still pending, a new invite link will be sent',
+    );
+    expect(BackgroundJobService.recordedEvents()).toHaveLength(0);
+  });
+
+  it('reports whether an invite token is valid, expired, or invalid', async () => {
+    const validToken = TokenHashUtil.generate();
+    await UserRepository.create({
+      firstName: 'Valid',
+      lastName: 'Invitee',
+      email: 'valid-invite@test.com',
+      status: 'pending',
+      inviteToken: validToken.hashed,
+      inviteTokenExpiresAt: new Date(Date.now() + 10000),
+    });
+
+    await expect(AuthService.getInviteStatus(validToken.raw)).resolves.toMatchObject({
+      status: 'valid',
+      isValid: true,
+      isExpired: false,
+      email: 'valid-invite@test.com',
+    });
+
+    const expiredToken = TokenHashUtil.generate();
+    await UserRepository.create({
+      firstName: 'Expired',
+      lastName: 'Invitee',
+      email: 'expired-invite@test.com',
+      status: 'pending',
+      inviteToken: expiredToken.hashed,
+      inviteTokenExpiresAt: new Date(Date.now() - 10000),
+    });
+
+    await expect(AuthService.getInviteStatus(expiredToken.raw)).resolves.toMatchObject({
+      status: 'expired',
+      isValid: false,
+      isExpired: true,
+      email: 'expired-invite@test.com',
+    });
+
+    await expect(AuthService.getInviteStatus(TokenHashUtil.generate().raw)).resolves.toMatchObject({
+      status: 'invalid',
+      isValid: false,
+      isExpired: false,
+      expiresAt: null,
+    });
+  });
+
   it('resets password with valid token and rejects expired token', async () => {
     const token = TokenHashUtil.generate();
     const user = await UserRepository.create({

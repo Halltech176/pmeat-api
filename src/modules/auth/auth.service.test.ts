@@ -42,7 +42,7 @@ describe('AuthService', () => {
             email: expect.objectContaining({
               type: 'welcome',
               to: 'a@test.com',
-              frontendUrl: 'https://portal.example.com/app/',
+              dashboardUrl: 'https://portal.example.com/app/',
             }),
             audit: expect.objectContaining({ action: 'user.registered' }),
           }),

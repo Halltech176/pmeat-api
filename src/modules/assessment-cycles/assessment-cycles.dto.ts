@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { RoleNames, RoleName } from '../../common/constants/app.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
-import { descriptionSchema, labelSchema } from '../../common/validation/common.schemas';
+import { descriptionSchema, labelSchema, urlSchema } from '../../common/validation/common.schemas';
 import {
   createAssessmentTemplateQuestionSchema,
   createAssessmentTemplateQuestionsSchema,
@@ -61,6 +61,7 @@ export const createAssessmentCycleSchema = z
     endDate: isoDateSchema,
     creationMode: z.enum(CycleCreationModes).optional().default('TEMPLATE_BASED'),
     roleTemplateIds: roleTemplateIdsSchema.optional(),
+    frontendUrl: urlSchema.optional(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     sections: z.array(cycleSectionSchema).optional().default([]),
     reviewEndDate: isoDateSchema.optional(),
@@ -139,6 +140,7 @@ export const updateAssessmentCycleSchema = z
     frequency: z.enum(CycleFrequencies).optional(),
     startDate: isoDateSchema.optional(),
     endDate: isoDateSchema.optional(),
+    frontendUrl: urlSchema.optional().nullable(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     reviewEndDate: isoDateSchema.optional().nullable(),
     targetRoles: targetRolesSchema.optional(),
@@ -205,6 +207,7 @@ export interface IAssessmentCycle {
   creationMode: CycleCreationMode;
   startDate: Date;
   endDate: Date;
+  frontendUrl?: string | null;
   roleTemplateIds?: unknown;
   classificationThresholds: unknown;
   targetRoles: RoleName[];
@@ -304,6 +307,7 @@ export const AssessmentCycleSelectableFields = [
   'creationMode',
   'startDate',
   'endDate',
+  'frontendUrl',
   'roleTemplateIds',
   'classificationThresholds',
   'targetRoles',
@@ -338,6 +342,7 @@ export interface CreateAssessmentCycleDto {
   creationMode?: CycleCreationMode;
   startDate: Date;
   endDate: Date;
+  frontendUrl?: string;
   roleTemplateIds?: Partial<Record<AssessableRole, string>>;
   classificationThresholds?: z.infer<typeof classificationThresholdsSchema>;
   sections?: AssessmentCycleSectionOutput[];

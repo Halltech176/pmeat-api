@@ -51,6 +51,7 @@ type CycleWithStructure = {
   status: string;
   startDate: Date;
   endDate: Date;
+  frontendUrl?: string | null;
   targetRoles: RoleName[];
   sections?: Array<{
     audience?: 'SELF' | 'STAKEHOLDER';
@@ -542,8 +543,14 @@ type CycleRosterEntry = {
   attempt: IAssessmentAttempt | null;
 };
 
-function assessmentUrl(cycleId: string, attemptId?: string): string {
-  return UrlUtil.frontend('/assessments', { cycleId, attemptId });
+function assessmentUrl(
+  cycle: Pick<CycleWithStructure, 'id' | 'frontendUrl'>,
+  attemptId?: string,
+): string {
+  return UrlUtil.mergeQuery(cycle.frontendUrl ?? UrlUtil.frontend('/assessments'), {
+    cycleId: cycle.id,
+    attemptId,
+  });
 }
 
 function userFullName(user?: { firstName?: string; lastName?: string } | null): string {
@@ -875,7 +882,13 @@ async function emitAttemptEvent(
   newValue?: unknown,
   email?: AttemptNotificationEmail,
 ): Promise<void> {
-  const url = assessmentUrl(attempt.assessmentCycleId, attempt.id);
+  const url = assessmentUrl(
+    {
+      id: attempt.assessmentCycleId,
+      frontendUrl: attempt.assessmentCycle?.frontendUrl,
+    },
+    attempt.id,
+  );
   await BackgroundJobService.emit(JobEvents[event], {
     actorId: scope.actorId,
     actorRole: scope.actorRoles?.[0],

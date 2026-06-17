@@ -419,6 +419,41 @@ describe('AssessmentCycleService', () => {
     });
   });
 
+  it('reuses a cycle frontend url for participant email actions', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const pm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'pm-custom-link',
+      firstName: 'Pat',
+    });
+
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        frontendUrl: 'https://portal.example.com/custom-assessment',
+      }),
+      actor.id,
+    );
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+
+    expect(emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'assessment_assigned',
+          to: pm.email,
+          assessmentUrl: `https://portal.example.com/custom-assessment?cycleId=${draft.id}`,
+        }),
+      ]),
+    );
+  });
+
   it('emails BA and LCI users per assigned PM when stakeholder feedback cycles activate', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);

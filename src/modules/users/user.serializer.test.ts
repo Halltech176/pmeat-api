@@ -71,7 +71,7 @@ describe('serializeUser', () => {
         roles: ['SUPERVISOR'],
       },
       affiliationCounts: {
-        total: 1,
+        total: 2,
       },
       roles: ['ADMIN'],
     });

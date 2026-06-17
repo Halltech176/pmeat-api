@@ -10,6 +10,8 @@ const { AssessmentCycleService } =
   require('../../assessment-cycles/assessment-cycles.service') as typeof import('../../assessment-cycles/assessment-cycles.service');
 const { AssessmentAttemptAiService } =
   require('../assessment-attempt.ai') as typeof import('../assessment-attempt.ai');
+const { BackgroundJobService } =
+  require('../../../jobs/background-job.service') as typeof import('../../../jobs/background-job.service');
 
 const app = createApp();
 let sequence = 0;
@@ -191,6 +193,11 @@ describe('AssessmentAttempt routes', () => {
   it('starts an attempt, returns existing in-progress attempt, saves draft responses, and submits', async () => {
     const { admin, supervisor, pm, cycle, questions } = await context();
     const pmToken = getAuthToken(pm.id, RoleNames.PM);
+    await prisma.assessmentCycle.update({
+      where: { id: cycle.id },
+      data: { frontendUrl: 'https://portal.example.com/custom-assessment' },
+    });
+    BackgroundJobService.clearRecordedEvents();
 
     const started = await request(app)
       .post('/api/v1/assessment-attempts/start')
@@ -207,6 +214,16 @@ describe('AssessmentAttempt routes', () => {
         (question) => !question.requiresNarrative || Boolean(question.narrativePrompt),
       ),
     ).toBe(true);
+    expect(
+      BackgroundJobService.recordedEvents().find(
+        (event: { event: string }) => event.event === 'ASSESSMENT_ATTEMPT_STARTED',
+      )?.sideEffects.email,
+    ).toMatchObject({
+      to: supervisor.email,
+      assessmentUrl: expect.stringMatching(
+        /^https:\/\/portal\.example\.com\/custom-assessment\?cycleId=.*&attemptId=.*$/,
+      ),
+    });
 
     await request(app)
       .post('/api/v1/assessment-attempts/start')

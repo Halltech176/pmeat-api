@@ -139,6 +139,7 @@ export interface IAssessmentAttempt {
     status: string;
     startDate: Date;
     endDate: Date;
+    frontendUrl?: string | null;
     targetRoles: RoleName[];
     sections?: Array<{
       id: string;

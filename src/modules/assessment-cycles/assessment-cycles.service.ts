@@ -176,8 +176,14 @@ async function emitCycleEvent(
   });
 }
 
-function assessmentUrl(cycleId: string, targetPmId?: string): string {
-  return UrlUtil.frontend('/assessments', { cycleId, targetPmId });
+function assessmentUrl(
+  cycle: Pick<IAssessmentCycle, 'id' | 'frontendUrl'>,
+  targetPmId?: string,
+): string {
+  return UrlUtil.mergeQuery(cycle.frontendUrl ?? UrlUtil.frontend('/assessments'), {
+    cycleId: cycle.id,
+    targetPmId,
+  });
 }
 
 function dateText(date: Date): string {
@@ -233,7 +239,7 @@ async function emitCycleEmail(
   recipient: CycleEmailRecipient,
   daysRemaining?: number,
 ): Promise<void> {
-  const url = assessmentUrl(cycle.id, recipient.pmId);
+  const url = assessmentUrl(cycle, recipient.pmId);
   logger.info(
     {
       event: 'assessment_cycle_email_emit_started',

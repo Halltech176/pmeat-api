@@ -98,6 +98,7 @@ model AssessmentCycle {
   creationMode             CycleCreationMode @default(TEMPLATE_BASED) @map("creation_mode")
   startDate                DateTime          @map("start_date")
   endDate                  DateTime          @map("end_date")
+  frontendUrl              String?           @map("frontend_url")
   classificationThresholds Json              @default("[{\"classification\":\"EXCEPTIONAL\",\"minPercent\":90},{\"classification\":\"STRONG\",\"minPercent\":75},{\"classification\":\"DEVELOPING\",\"minPercent\":60},{\"classification\":\"NEEDS_SUPPORT\",\"minPercent\":0}]") @map("classification_thresholds")
   roleTemplateIds          Json              @default("{}") @map("role_template_ids")
   targetRoles              RoleName[]        @map("target_roles")

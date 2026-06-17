@@ -89,6 +89,14 @@ export const UrlUtil = {
     }
     return url.toString().replace(/\/$/, url.search ? url.search : '');
   },
+
+  mergeQuery(urlValue: string, params?: Record<string, string | undefined>): string {
+    const url = new URL(urlValue);
+    for (const [key, value] of Object.entries(params ?? {})) {
+      if (value) url.searchParams.set(key, value);
+    }
+    return url.toString();
+  },
 };
 
 const sensitiveFieldNames = [

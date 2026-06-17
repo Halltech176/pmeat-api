@@ -83,12 +83,17 @@ describe('AssessmentCycle routes', () => {
     const created = await request(app)
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
-      .send(payload(template.id))
+      .send(
+        payload(template.id, {
+          frontendUrl: 'https://portal.example.com/custom-assessment',
+        }),
+      )
       .expect(201);
     const id = created.body.data.id;
     expect(created.body.data.regionId).toBeUndefined();
     expect(created.body.data.classificationThresholds).toBeUndefined();
     expect(created.body.data.status).toBe('DRAFT');
+    expect(created.body.data.frontendUrl).toBe('https://portal.example.com/custom-assessment');
 
     await request(app)
       .get('/api/v1/assessment-cycles')
@@ -108,7 +113,10 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ name: 'Updated Cycle' })
       .expect(200)
-      .expect((res) => expect(res.body.data.name).toBe('Updated Cycle'));
+      .expect((res) => {
+        expect(res.body.data.name).toBe('Updated Cycle');
+        expect(res.body.data.frontendUrl).toBe('https://portal.example.com/custom-assessment');
+      });
 
     await request(app)
       .post(`/api/v1/assessment-cycles/${id}/publish`)

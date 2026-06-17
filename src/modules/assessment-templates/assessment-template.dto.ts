@@ -6,19 +6,23 @@ import { RoleNames } from '../../common/constants/app.constants';
 
 export const QuestionTypes = [
   'RATING',
+  'LINEAR_SCALE',
   'TEXT',
   'BOOLEAN',
   'SINGLE_CHOICE',
   'MULTIPLE_CHOICE',
+  'DROPDOWN',
 ] as const;
 export const AcceptedQuestionTypes = [
   'RATING',
+  'LINEAR_SCALE',
   'BOOLEAN',
   'SINGLE_CHOICE',
   'MULTIPLE_CHOICE',
+  'DROPDOWN',
 ] as const;
 export { DEFAULT_NARRATIVE_PROMPT };
-const OptionQuestionTypes = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'] as const;
+const OptionQuestionTypes = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'DROPDOWN'] as const;
 export const AssessmentTemplateTargetRoles = [RoleNames.PM, RoleNames.BA, RoleNames.LCI] as const;
 
 const orderSchema = z.coerce.number().int().positive();
@@ -124,6 +128,8 @@ const questionShape = {
   order: orderSchema,
   minScore: z.coerce.number().int().positive().optional(),
   maxScore: z.coerce.number().int().positive().optional(),
+  minLabel: labelSchema.optional().nullable(),
+  maxLabel: labelSchema.optional().nullable(),
   trueScore: scoreSchema.optional(),
   falseScore: scoreSchema.optional(),
   options: z.array(optionSchema).optional().default([]),
@@ -134,6 +140,8 @@ function validateOptionRules(
     questionType?: QuestionType;
     minScore?: number | null;
     maxScore?: number | null;
+    minLabel?: string | null;
+    maxLabel?: string | null;
     trueScore?: number | null;
     falseScore?: number | null;
     options?: Array<{ value: string; order: number }>;
@@ -141,19 +149,19 @@ function validateOptionRules(
   ctx: z.RefinementCtx,
 ) {
   const options = question.options ?? [];
-  if (question.questionType === 'RATING') {
+  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
     if (question.minScore === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['minScore'],
-        message: 'Rating questions must define minScore and maxScore.',
+        message: 'Scale questions must define minScore and maxScore.',
       });
     }
     if (question.maxScore === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['maxScore'],
-        message: 'Rating questions must define minScore and maxScore.',
+        message: 'Scale questions must define minScore and maxScore.',
       });
     }
     if (
@@ -167,11 +175,31 @@ function validateOptionRules(
         message: 'minScore must be less than maxScore.',
       });
     }
+    if (question.questionType === 'LINEAR_SCALE' && question.minLabel === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['minLabel'],
+        message: 'LINEAR_SCALE questions must define minLabel and maxLabel.',
+      });
+    }
+    if (question.questionType === 'LINEAR_SCALE' && question.maxLabel === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['maxLabel'],
+        message: 'LINEAR_SCALE questions must define minLabel and maxLabel.',
+      });
+    }
+  } else if (question.minLabel !== undefined || question.maxLabel !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['minLabel'],
+      message: 'minLabel and maxLabel are only allowed for linear-scale questions.',
+    });
   } else if (question.minScore !== undefined || question.maxScore !== undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['minScore'],
-      message: 'minScore and maxScore are only allowed for rating questions.',
+      message: 'minScore and maxScore are only allowed for rating or linear-scale questions.',
     });
   }
 
@@ -280,6 +308,8 @@ export const createAssessmentTemplateQuestionSchema = z
     order: questionShape.order,
     minScore: questionShape.minScore,
     maxScore: questionShape.maxScore,
+    minLabel: questionShape.minLabel,
+    maxLabel: questionShape.maxLabel,
     trueScore: questionShape.trueScore,
     falseScore: questionShape.falseScore,
     options: questionShape.options,
@@ -304,28 +334,52 @@ export const updateAssessmentTemplateQuestionSchema = z
     order: orderSchema.optional(),
     minScore: z.coerce.number().int().positive().optional(),
     maxScore: z.coerce.number().int().positive().optional(),
+    minLabel: labelSchema.optional().nullable(),
+    maxLabel: labelSchema.optional().nullable(),
     trueScore: scoreSchema.optional(),
     falseScore: scoreSchema.optional(),
     options: z.array(optionSchema).optional(),
   })
   .strict()
   .superRefine((question, ctx) => {
-    const isRating = question.questionType === 'RATING';
+    const isRating = question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE';
     const isNonRating =
-      question.questionType === 'SINGLE_CHOICE' || question.questionType === 'MULTIPLE_CHOICE';
+      question.questionType === 'SINGLE_CHOICE' ||
+      question.questionType === 'MULTIPLE_CHOICE' ||
+      question.questionType === 'DROPDOWN';
 
     if (isRating && (question.minScore === undefined || question.maxScore === undefined)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['minScore'],
-        message: 'Rating questions must define minScore and maxScore.',
+        message: 'Scale questions must define minScore and maxScore.',
+      });
+    }
+    if (
+      question.questionType === 'LINEAR_SCALE' &&
+      (question.minLabel === undefined || question.maxLabel === undefined)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['minLabel'],
+        message: 'LINEAR_SCALE questions must define minLabel and maxLabel.',
       });
     }
     if (isNonRating && (question.minScore !== undefined || question.maxScore !== undefined)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['minScore'],
-        message: 'minScore and maxScore are only allowed for rating questions.',
+        message: 'minScore and maxScore are only allowed for rating or linear-scale questions.',
+      });
+    }
+    if (
+      question.questionType !== 'LINEAR_SCALE' &&
+      (question.minLabel !== undefined || question.maxLabel !== undefined)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['minLabel'],
+        message: 'minLabel and maxLabel are only allowed for linear-scale questions.',
       });
     }
     if (question.questionType === 'BOOLEAN') {
@@ -438,6 +492,8 @@ export interface IAssessmentTemplateQuestion {
   order: number;
   minScore?: number | null;
   maxScore?: number | null;
+  minLabel?: string | null;
+  maxLabel?: string | null;
   trueScore?: number | null;
   falseScore?: number | null;
   options: IAssessmentTemplateQuestionOption[];

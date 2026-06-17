@@ -47,6 +47,8 @@ const attemptInclude = {
           requiresNarrative: true,
           minScore: true,
           maxScore: true,
+          minLabel: true,
+          maxLabel: true,
           options: { select: { value: true, label: true, order: true } },
         },
       },

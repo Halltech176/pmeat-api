@@ -63,6 +63,8 @@ export function serializeAssessmentCycle(
         order: question.order,
         minScore: question.minScore,
         maxScore: question.maxScore,
+        minLabel: question.minLabel,
+        maxLabel: question.maxLabel,
         options: question.options.map((option) => ({
           id: option.id,
           label: option.label,

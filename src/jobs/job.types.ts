@@ -68,6 +68,7 @@ export interface EmailJobData {
   to: string;
   firstName: string;
   frontendUrl?: string;
+  dashboardUrl?: string;
   token?: string;
   resetUrl?: string;
   inviteUrl?: string;

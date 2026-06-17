@@ -15,10 +15,55 @@ import {
   UserSelectableFields,
 } from './user.dto';
 
+const relatedUserSummarySelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phoneNumber: true,
+  organizationName: true,
+  location: true,
+  status: true,
+  regionId: true,
+  roles: { include: { role: true } },
+  region: {
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      status: true,
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+const affiliationInclude = {
+  pmAssignments: {
+    include: {
+      assignee: {
+        select: relatedUserSummarySelect,
+      },
+    },
+    orderBy: {
+      createdAt: 'desc' as const,
+    },
+  },
+  assignedPmAssignments: {
+    include: {
+      pm: {
+        select: relatedUserSummarySelect,
+      },
+    },
+    orderBy: {
+      createdAt: 'desc' as const,
+    },
+  },
+} satisfies Prisma.UserInclude;
+
 const publicUserInclude = {
   roles: { include: { role: true } },
   region: true,
   supervisor: { include: { roles: { include: { role: true } } } },
+  ...affiliationInclude,
 } satisfies Prisma.UserInclude;
 
 const adminUserListInclude = {
@@ -38,6 +83,7 @@ const userProfileInclude = {
     },
   },
   roles: { include: { role: true } },
+  ...affiliationInclude,
 } satisfies Prisma.UserInclude;
 
 const pmAssignmentInclude = {

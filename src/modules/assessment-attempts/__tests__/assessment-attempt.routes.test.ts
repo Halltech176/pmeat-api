@@ -704,6 +704,237 @@ describe('AssessmentAttempt routes', () => {
       });
   });
 
+  it('shows canSubmit true for supervisors when a PM has answered all questions but not submitted', async () => {
+    const { supervisor, pm, cycle, questions } = await context();
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+
+    const started = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[0].id,
+          ratingValue: 4,
+          narrativeEvidence:
+            'The PM followed up after review meetings with documented action items.',
+        },
+      })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[1].id,
+          textValue: 'I followed up after review meetings.',
+          narrativeEvidence:
+            'The response references the review meeting follow-up and action ownership.',
+        },
+      })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[2].id,
+          selectedOptionValue: 'B',
+          narrativeEvidence:
+            'The selected maturity option is supported by the attached delivery evidence.',
+        },
+      })
+      .expect(200);
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/${started.body.data.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.status).toBe('IN_PROGRESS');
+        expect(res.body.data.nextAction).toBe('SUBMIT');
+        expect(res.body.data.canSubmit).toBe(true);
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-attempts')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const attempt = (
+          res.body.data as Array<{ id: string; nextAction: string; canSubmit: boolean }>
+        ).find((item) => item.id === started.body.data.id);
+        expect(attempt).toBeDefined();
+        expect(attempt?.nextAction).toBe('SUBMIT');
+        expect(attempt?.canSubmit).toBe(true);
+      });
+  });
+
+  it('accepts linear-scale and dropdown responses for supported option-based questions', async () => {
+    sequence += 1;
+    const suffix = `${Date.now()}-${sequence}`;
+    const region = await prisma.region.create({
+      data: { name: `Option Region ${suffix}`, code: `OPR${suffix}`, isDefault: true },
+    });
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pm = await createTestUser(RoleNames.PM);
+    await prisma.user.update({ where: { id: admin.id }, data: { regionId: region.id } });
+    await prisma.user.update({ where: { id: pm.id }, data: { regionId: region.id } });
+
+    const template = await prisma.assessmentTemplate.create({
+      data: {
+        name: `Option Attempt Template ${suffix}`,
+        isActive: true,
+        status: 'ACTIVE',
+        sections: {
+          create: {
+            title: 'Google Form Style',
+            order: 1,
+            questions: {
+              create: [
+                {
+                  questionText: 'How consistent is follow-up?',
+                  questionType: 'LINEAR_SCALE',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  minScore: 1,
+                  maxScore: 5,
+                  minLabel: 'Rarely',
+                  maxLabel: 'Always',
+                  order: 1,
+                },
+                {
+                  questionText: 'Choose the maturity band',
+                  questionType: 'DROPDOWN',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 2,
+                  options: {
+                    create: [
+                      { label: 'Basic', value: 'basic', score: 1, order: 1 },
+                      { label: 'Advanced', value: 'advanced', score: 3, order: 2 },
+                    ],
+                  },
+                },
+                {
+                  questionText: 'Does the PM close feedback loops?',
+                  questionType: 'BOOLEAN',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  trueScore: 1,
+                  falseScore: 0,
+                  order: 3,
+                },
+              ],
+            },
+          },
+        },
+      },
+      include: { sections: { include: { questions: { orderBy: { order: 'asc' } } } } },
+    });
+
+    const cycle = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: `Option Attempt Cycle ${suffix}`,
+        frequency: 'QUARTERLY',
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+        roleTemplateIds: { PM: template.id },
+        targetRoles: [RoleNames.PM],
+        status: 'ACTIVE',
+      },
+      admin.id,
+    );
+
+    const questions =
+      cycle.sections?.[0].questions.sort((left, right) => left.order - right.order) ?? [];
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+    const started = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    expect(started.body.data.assessmentCycle.sections[0].questions[0]).toMatchObject({
+      questionType: 'LINEAR_SCALE',
+      minLabel: 'Rarely',
+      maxLabel: 'Always',
+    });
+    expect(started.body.data.assessmentCycle.sections[0].questions[1]).toMatchObject({
+      questionType: 'DROPDOWN',
+      options: [
+        expect.objectContaining({ label: 'Basic', value: 'basic' }),
+        expect.objectContaining({ label: 'Advanced', value: 'advanced' }),
+      ],
+    });
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[0].id,
+          ratingValue: 4,
+          narrativeEvidence: 'Follow-up items are usually tracked and closed within the cycle.',
+        },
+      })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[1].id,
+          selectedOptionValue: 'advanced',
+          narrativeEvidence:
+            'The delivery evidence shows the PM consistently works at the advanced band.',
+        },
+      })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[2].id,
+          booleanValue: true,
+          narrativeEvidence:
+            'Feedback loops are closed with meeting notes, action owners, and completion dates.',
+        },
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextAction).toBe('SUBMIT');
+        expect(res.body.data.canSubmit).toBe(true);
+      });
+
+    await request(app)
+      .post(`/api/v1/assessment-attempts/${started.body.data.id}/submit`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.status).toBe('SUBMITTED');
+        expect(res.body.data.nextAction).toBe('NONE');
+        expect(res.body.data.canSubmit).toBe(false);
+      });
+
+    const submittedAttempt = await prisma.assessmentAttempt.findUniqueOrThrow({
+      where: { id: started.body.data.id },
+    });
+    expect(submittedAttempt.totalScore).toBeCloseTo(8, 5);
+    expect(submittedAttempt.maxScore).toBeCloseTo(9, 5);
+    expect(submittedAttempt.averageScore).toBeCloseTo(88.89, 1);
+  });
+
   it('shows pending cycle participants who have not started yet and supports progress filters', async () => {
     const { admin, supervisor, pm, cycle } = await context();
 

@@ -1,7 +1,7 @@
 import { RoleName, RoleNames } from '../../common/constants/app.constants';
 import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
-import { TokenHashUtil } from '../../common/utils/app.utils';
+import { TokenHashUtil, UrlUtil } from '../../common/utils/app.utils';
 import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
@@ -177,8 +177,7 @@ async function emitCycleEvent(
 }
 
 function assessmentUrl(cycleId: string, targetPmId?: string): string {
-  const url = `${appConfig.frontendUrl}/assessments?cycleId=${encodeURIComponent(cycleId)}`;
-  return targetPmId ? `${url}&targetPmId=${encodeURIComponent(targetPmId)}` : url;
+  return UrlUtil.frontend('/assessments', { cycleId, targetPmId });
 }
 
 function dateText(date: Date): string {
@@ -534,7 +533,9 @@ async function notifyReviewStarted(cycle: IAssessmentCycle, now = new Date()): P
   for (const commentary of recipients.commentaries.filter((item) =>
     submittedPmIds.has(item.pm.id),
   )) {
-    const actionUrl = `${appConfig.frontendUrl}/assessment-cycles/${cycle.id}/review?pmId=${commentary.pm.id}`;
+    const actionUrl = UrlUtil.frontend(`/assessment-cycles/${cycle.id}/review`, {
+      pmId: commentary.pm.id,
+    });
     await emitLifecycleMessage(
       {
         type: 'supervisor_review_pending',
@@ -895,7 +896,7 @@ export const AssessmentCycleService = {
         ) {
           continue;
         }
-        const actionUrl = `${appConfig.frontendUrl}/assessment-cycles/${cycle.id}`;
+        const actionUrl = UrlUtil.frontend(`/assessment-cycles/${cycle.id}`);
         await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
           userId: admin.id,
           email: admin.email,

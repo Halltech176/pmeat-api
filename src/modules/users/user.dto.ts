@@ -46,7 +46,7 @@ const onboardUserBaseSchema = createUserSchema.omit({
 });
 
 export const onboardUserSchema = onboardUserBaseSchema.extend({
-  roleIds: z.array(uuidSchema).min(1),
+  roleId: uuidSchema,
   supervisorId: uuidSchema.optional(),
   pmId: uuidSchema.optional(),
   lciIds: z.array(uuidSchema).optional(),

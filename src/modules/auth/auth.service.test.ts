@@ -124,6 +124,8 @@ describe('AuthService', () => {
     expect(result.user).not.toHaveProperty('onboardedBy');
     expect(result.user).not.toHaveProperty('onboardedById');
     expect(result.user).not.toHaveProperty('onboardedByRole');
+    expect(result.user).not.toHaveProperty('affiliationCounts');
+    expect(result.user).not.toHaveProperty('affiliations');
   });
 
   it('rejects bad passwords and inactive accounts', async () => {
@@ -198,6 +200,33 @@ describe('AuthService', () => {
         }),
       ]),
     );
+  });
+
+  it('does not issue forgot-password tokens for admin users', async () => {
+    const adminRole = await prisma.role.upsert({
+      where: { name: 'ADMIN' },
+      update: {},
+      create: { name: 'ADMIN' },
+    });
+    const admin = await UserRepository.create({
+      firstName: 'Seeded',
+      lastName: 'Admin',
+      email: 'seeded-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+      regionId,
+    });
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(
+      AuthService.forgotPassword('seeded-admin@test.com', 'https://portal.example.com/app/'),
+    ).resolves.toHaveProperty('message');
+
+    const unchanged = await prisma.user.findUnique({ where: { id: admin.id } });
+    expect(unchanged?.resetPasswordToken).toBeNull();
+    expect(unchanged?.resetPasswordTokenExpiresAt).toBeNull();
+    expect(BackgroundJobService.recordedEvents()).toHaveLength(0);
   });
 
   it('requests a fresh invite link for pending users without leaking whether an account exists', async () => {

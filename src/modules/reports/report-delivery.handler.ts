@@ -1,5 +1,5 @@
 import { OutboxEvent } from '@prisma/client';
-import { appConfig } from '../../config';
+import { UrlUtil } from '../../common/utils/app.utils';
 import { EmailService } from '../../email/email.service';
 import { NotificationService } from '../notifications/notification.service';
 import { renderReportPdf } from './export.service';
@@ -14,7 +14,7 @@ function reportIdFrom(event: OutboxEvent): string {
 }
 
 function reportUrl(reportId: string): string {
-  return `${appConfig.frontendUrl.replace(/\/+$/, '')}/reports/${reportId}`;
+  return UrlUtil.frontend(`/reports/${reportId}`);
 }
 
 function reportFilename(firstName: string, lastName: string): string {

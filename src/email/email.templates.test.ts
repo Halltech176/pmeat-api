@@ -71,7 +71,7 @@ describe('Email templates', () => {
     expect(reminder.html).toContain('2026-01-31');
   });
 
-  it('treats a provided frontendUrl as the exact destination and only adds query params', () => {
+  it('treats a provided frontendUrl as the exact destination for invite/reset actions only', () => {
     const frontendUrl = 'https://portal.example.com/app?source=email';
     const invite = renderEmailTemplate({ ...base, type: 'invite', frontendUrl });
     const reset = renderEmailTemplate({
@@ -91,7 +91,23 @@ describe('Email templates', () => {
       'https://portal.example.com/reset?source=email&amp;token=raw-token',
     );
     expect(reset.html).not.toContain('&amp;email=');
-    expect(welcome.html).toContain('href="https://portal.example.com/app?source=email"');
+    expect(welcome.html).toContain(`href="${appConfig.frontendUrl}"`);
+  });
+
+  it('lets dashboard-focused emails use an explicit dashboard url without affecting action links', () => {
+    const welcome = renderEmailTemplate({
+      ...base,
+      type: 'welcome',
+      dashboardUrl: 'https://portal.example.com/app',
+    });
+    const reactivated = renderEmailTemplate({
+      ...base,
+      type: 'account_reactivated',
+      dashboardUrl: 'https://portal.example.com/app',
+    });
+
+    expect(welcome.html).toContain('href="https://portal.example.com/app"');
+    expect(reactivated.html).toContain('href="https://portal.example.com/app"');
   });
 
   it('renders a private report CTA in report-ready emails', () => {

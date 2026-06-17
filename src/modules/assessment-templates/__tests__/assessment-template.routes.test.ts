@@ -387,6 +387,82 @@ describe('AssessmentTemplate routes', () => {
       .expect(400);
   });
 
+  it('creates linear-scale and dropdown questions with the expected metadata', async () => {
+    const { token } = await authContext();
+
+    await request(app)
+      .post('/api/v1/assessment-templates')
+      .set('Authorization', `Bearer ${token}`)
+      .send(
+        payload({
+          sections: [
+            {
+              title: 'Google Form Style',
+              order: 1,
+              questions: [
+                {
+                  questionText: 'How consistent is follow-up?',
+                  questionType: 'LINEAR_SCALE',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 1,
+                  minScore: 1,
+                  maxScore: 5,
+                  minLabel: 'Rarely',
+                  maxLabel: 'Always',
+                  options: [],
+                },
+                {
+                  questionText: 'Select the current maturity band',
+                  questionType: 'DROPDOWN',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 2,
+                  options: [
+                    { label: 'Basic', value: 'basic', score: 1, order: 1 },
+                    { label: 'Strong', value: 'strong', score: 3, order: 2 },
+                  ],
+                },
+                {
+                  questionText: 'Pick all evidence sources used',
+                  questionType: 'MULTIPLE_CHOICE',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 3,
+                  options: [
+                    { label: 'Tracker', value: 'tracker', score: 1, order: 1 },
+                    { label: 'Meeting Notes', value: 'notes', score: 1, order: 2 },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      )
+      .expect(201)
+      .expect((res) => {
+        const questions = res.body.data.sections[0].questions as Array<Record<string, unknown>>;
+        expect(questions).toHaveLength(3);
+        expect(questions[0]).toMatchObject({
+          questionType: 'LINEAR_SCALE',
+          minScore: 1,
+          maxScore: 5,
+          minLabel: 'Rarely',
+          maxLabel: 'Always',
+        });
+        expect(questions[1]).toMatchObject({
+          questionType: 'DROPDOWN',
+          options: [
+            expect.objectContaining({ label: 'Basic', value: 'basic' }),
+            expect.objectContaining({ label: 'Strong', value: 'strong' }),
+          ],
+        });
+        expect(questions[2]).toMatchObject({
+          questionType: 'MULTIPLE_CHOICE',
+        });
+      });
+  });
+
   it('requires admin role for write actions', async () => {
     const { token } = await authContext(RoleNames.PM);
 

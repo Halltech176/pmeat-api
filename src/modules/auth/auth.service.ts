@@ -7,6 +7,7 @@ import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from '../users/user.repository';
 import { RegionService } from '../regions/region.service';
 import { serializeUser, serializeUserProfile, SerializedUser } from '../users/user.serializer';
+import { RoleNames } from '../../common/constants/app.constants';
 import {
   AuthMessages,
   LoginDto,
@@ -20,7 +21,7 @@ import { SocialAuthService } from './social-auth.service';
 async function publicUser(userId: string): Promise<SerializedUser> {
   const user = await UserRepository.findById(userId);
   if (!user) throw UnauthorizedError();
-  return serializeUser(user);
+  return serializeUser(user, { affiliations: 'none' });
 }
 
 function primaryRole(user: SerializedUser): string {
@@ -40,6 +41,11 @@ function lockoutUntil(): Date {
 
 function isBlockedStatus(status: string): boolean {
   return [UserStatus.INACTIVE, UserStatus.SUSPENDED].includes(status as never);
+}
+
+async function isAdminUser(userId: string): Promise<boolean> {
+  const user = await UserRepository.findById(userId);
+  return Boolean(user?.roles?.some((assignment) => assignment.role.name === RoleNames.ADMIN));
 }
 
 function invitationRoleLabel(
@@ -188,7 +194,7 @@ export const AuthService = {
 
   async forgotPassword(email: string, frontendUrl?: string) {
     const user = await AuthRepository.findUserByEmail(email);
-    if (user) {
+    if (user && !(await isAdminUser(user.id))) {
       const token = TokenHashUtil.generate();
       await AuthRepository.updateUser(user.id, {
         resetPasswordToken: token.hashed,
@@ -209,7 +215,7 @@ export const AuthService = {
 
   async requestInviteLink(email: string, frontendUrl?: string) {
     const user = await AuthRepository.findPendingUserByEmail(email);
-    if (user) {
+    if (user && !user.roles.some((assignment) => assignment.role.name === RoleNames.ADMIN)) {
       const token = TokenHashUtil.generate();
       const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
       await AuthRepository.updateUser(user.id, {

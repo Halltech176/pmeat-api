@@ -25,6 +25,29 @@ describe('serializeUser', () => {
         email: 'supervisor@test.com',
         roles: [{ role: { name: 'SUPERVISOR' } }],
       },
+      pmAssignments: [
+        {
+          assignee: {
+            id: 'assignee-id',
+            firstName: 'Lee',
+            lastName: 'Contributor',
+            email: 'lee@test.com',
+            organizationName: 'Acme',
+            roles: [{ role: { name: 'LCI' } }],
+          },
+        },
+      ],
+      assignedPmAssignments: [
+        {
+          pm: {
+            id: 'pm-id',
+            firstName: 'Pat',
+            lastName: 'Manager',
+            email: 'pat@test.com',
+            roles: [{ role: { name: 'PM' } }],
+          },
+        },
+      ],
       roles: [{ role: { name: 'ADMIN' } }],
       onboardedBy: {
         id: 'admin-id',
@@ -47,6 +70,9 @@ describe('serializeUser', () => {
         email: 'supervisor@test.com',
         roles: ['SUPERVISOR'],
       },
+      affiliationCounts: {
+        total: 1,
+      },
       roles: ['ADMIN'],
     });
     expect(serialized).not.toHaveProperty('password');
@@ -61,5 +87,57 @@ describe('serializeUser', () => {
     expect(serialized).not.toHaveProperty('onboardedBy');
     expect(serialized).not.toHaveProperty('onboardedById');
     expect(serialized).not.toHaveProperty('onboardedByRole');
+  });
+
+  it('can omit affiliation data entirely for auth-focused responses', () => {
+    const serialized = serializeUser(
+      {
+        id: 'user-id',
+        email: 'auth@test.com',
+        roles: [{ role: { name: 'PM' } }],
+        pmAssignments: [{ assignee: { id: 'assignee-id', roles: [{ role: { name: 'BA' } }] } }],
+      },
+      { affiliations: 'none' },
+    );
+
+    expect(serialized).not.toHaveProperty('affiliationCounts');
+    expect(serialized).not.toHaveProperty('affiliations');
+  });
+
+  it('can include detailed affiliations for full profile responses', () => {
+    const serialized = serializeUser(
+      {
+        id: 'user-id',
+        email: 'detail@test.com',
+        roles: [{ role: { name: 'PM' } }],
+        pmAssignments: [
+          {
+            assignee: {
+              id: 'assignee-id',
+              firstName: 'Lee',
+              lastName: 'Contributor',
+              email: 'lee@test.com',
+              organizationName: 'Acme',
+              roles: [{ role: { name: 'LCI' } }],
+            },
+          },
+        ],
+      },
+      { affiliations: 'details' },
+    );
+
+    expect(serialized).toMatchObject({
+      affiliations: {
+        assignedUsers: [
+          expect.objectContaining({
+            id: 'assignee-id',
+            email: 'lee@test.com',
+            organizationName: 'Acme',
+            roles: ['LCI'],
+          }),
+        ],
+        assignedPms: [],
+      },
+    });
   });
 });

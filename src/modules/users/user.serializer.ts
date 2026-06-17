@@ -2,6 +2,14 @@ import { SanitizeUtil } from '../../common/utils/app.utils';
 
 type IdLike = string | { toString(): string };
 type RoleLike = string | { name?: string } | { role?: { name?: string } };
+type RelatedAssignmentLike = {
+  assignee?: Record<string, unknown> | null;
+  pm?: Record<string, unknown> | null;
+};
+type AffiliationMode = 'none' | 'counts' | 'details';
+type SerializeUserOptions = {
+  affiliations?: AffiliationMode;
+};
 
 export interface SerializedUser {
   id: IdLike;
@@ -12,6 +20,8 @@ export interface SerializedUser {
 interface UserLike extends Record<string, unknown> {
   id: IdLike;
   roles?: unknown;
+  pmAssignments?: unknown;
+  assignedPmAssignments?: unknown;
 }
 
 const hiddenUserResponseFields = [
@@ -43,18 +53,81 @@ function roleNameFrom(role: RoleLike): string {
   return '';
 }
 
-export function serializeUser(user: unknown): SerializedUser {
+function serializeRelatedUserSummary(user: Record<string, unknown> | null | undefined) {
+  if (!user) return null;
+
+  const roles = Array.isArray(user.roles) ? user.roles : [];
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    fullName: [user.firstName, user.lastName].filter(Boolean).join(' '),
+    email: user.email,
+    phoneNumber: user.phoneNumber ?? null,
+    organizationName: user.organizationName ?? null,
+    location: user.location ?? null,
+    status: user.status,
+    regionId: user.regionId ?? null,
+    region: user.region ?? null,
+    roles: roles.map((role) => roleNameFrom(role as RoleLike)),
+  };
+}
+
+function affiliationCounts(
+  roles: string[],
+  assignedUsers: Array<Record<string, unknown>>,
+  assignedPms: Array<Record<string, unknown>>,
+) {
+  const userRoles = new Set(roles);
+  const countByRole = (users: Array<Record<string, unknown>>, roleName: string) =>
+    users.filter((user) => Array.isArray(user.roles) && user.roles.includes(roleName)).length;
+
+  if (userRoles.has('PM')) {
+    return {
+      total: assignedUsers.length,
+      lcis: countByRole(assignedUsers, 'LCI'),
+      bas: countByRole(assignedUsers, 'BA'),
+    };
+  }
+
+  if (userRoles.has('SUPERVISOR')) {
+    return {
+      total: assignedUsers.length,
+      pms: countByRole(assignedUsers, 'PM'),
+      lcis: countByRole(assignedUsers, 'LCI'),
+      bas: countByRole(assignedUsers, 'BA'),
+    };
+  }
+
+  if (userRoles.has('LCI') || userRoles.has('BA')) {
+    return {
+      total: assignedPms.length,
+      pms: countByRole(assignedPms, 'PM'),
+    };
+  }
+
+  return {
+    total: assignedUsers.length + assignedPms.length,
+  };
+}
+
+export function serializeUser(user: unknown, options: SerializeUserOptions = {}): SerializedUser {
   const source = user as UserLike;
   const roles = Array.isArray(source.roles) ? source.roles : [];
+  const pmAssignments = Array.isArray(source.pmAssignments) ? source.pmAssignments : [];
+  const assignedPmAssignments = Array.isArray(source.assignedPmAssignments)
+    ? source.assignedPmAssignments
+    : [];
+  const serializedRoles = roles.map((role) => roleNameFrom(role as RoleLike));
   const sanitized = SanitizeUtil.removeSensitiveFieldsDeep(source, [
     ...SanitizeUtil.sensitiveFields,
     ...hiddenUserResponseFields,
   ]) as UserLike;
 
   const supervisor = sanitized.supervisor as Record<string, unknown> | null | undefined;
-  return {
+  const base = {
     ...sanitized,
-    roles: roles.map((role) => roleNameFrom(role as RoleLike)),
+    roles: serializedRoles,
     supervisor: supervisor
       ? {
           id: supervisor.id,
@@ -68,8 +141,37 @@ export function serializeUser(user: unknown): SerializedUser {
         }
       : null,
   };
+
+  const affiliationMode = options.affiliations ?? 'counts';
+  if (affiliationMode === 'none') return base;
+
+  const assignedUsers = pmAssignments
+    .map((assignment) =>
+      serializeRelatedUserSummary((assignment as RelatedAssignmentLike).assignee ?? null),
+    )
+    .filter(Boolean) as Array<Record<string, unknown>>;
+  const assignedPms = assignedPmAssignments
+    .map((assignment) =>
+      serializeRelatedUserSummary((assignment as RelatedAssignmentLike).pm ?? null),
+    )
+    .filter(Boolean) as Array<Record<string, unknown>>;
+
+  if (affiliationMode === 'details') {
+    return {
+      ...base,
+      affiliations: {
+        assignedUsers,
+        assignedPms,
+      },
+    };
+  }
+
+  return {
+    ...base,
+    affiliationCounts: affiliationCounts(serializedRoles, assignedUsers, assignedPms),
+  };
 }
 
 export function serializeUserProfile(profile: unknown): SerializedUser {
-  return serializeUser(profile);
+  return serializeUser(profile, { affiliations: 'details' });
 }

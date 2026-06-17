@@ -152,6 +152,8 @@ export interface IAssessmentAttempt {
         requiresNarrative?: boolean;
         minScore?: number | null;
         maxScore?: number | null;
+        minLabel?: string | null;
+        maxLabel?: string | null;
         options?: Array<{ value: string; score?: number | null; label?: string; order?: number }>;
         order: number;
       }>;
@@ -161,7 +163,14 @@ export interface IAssessmentAttempt {
 
 export type AttemptStatus = (typeof AttemptStatuses)[number];
 export type ParticipationStatus = (typeof ParticipationStatuses)[number];
-export type QuestionType = 'RATING' | 'TEXT' | 'BOOLEAN' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+export type QuestionType =
+  | 'RATING'
+  | 'LINEAR_SCALE'
+  | 'TEXT'
+  | 'BOOLEAN'
+  | 'SINGLE_CHOICE'
+  | 'MULTIPLE_CHOICE'
+  | 'DROPDOWN';
 export type StartAssessmentAttemptDto = z.infer<typeof startAssessmentAttemptSchema>;
 export type SaveAssessmentResponsesDto = z.infer<typeof saveAssessmentResponsesSchema>;
 export type AssessmentResponseValueDto = z.infer<typeof responseValueSchema>;

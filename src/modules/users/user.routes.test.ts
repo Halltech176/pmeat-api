@@ -234,6 +234,65 @@ describe('User routes supervisor assignment', () => {
         expect(users.map((user) => user.email)).toEqual(['assignment-route-lci@test.com']);
       });
   });
+
+  it('includes compact affiliation counts in the users list response', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const pm = await UserRepository.create({
+      firstName: 'Paula',
+      lastName: 'Manager',
+      email: 'list-affiliation-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Bola',
+      lastName: 'Analyst',
+      email: 'list-affiliation-ba@test.com',
+      status: 'active',
+      organizationName: 'Northwind Foods',
+      roles: [baRole.id],
+    });
+    const lci = await UserRepository.create({
+      firstName: 'Lina',
+      lastName: 'Contributor',
+      email: 'list-affiliation-lci@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+    await UserRepository.createPmAssignment(pm.id, ba.id, admin.id);
+    await UserRepository.createPmAssignment(pm.id, lci.id, admin.id);
+
+    await request(app)
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<Record<string, unknown>>;
+        const pmRow = users.find((user) => user.email === 'list-affiliation-pm@test.com');
+        const baRow = users.find((user) => user.email === 'list-affiliation-ba@test.com');
+
+        expect(pmRow).toMatchObject({
+          email: 'list-affiliation-pm@test.com',
+          affiliationCounts: {
+            total: 2,
+            bas: 1,
+            lcis: 1,
+          },
+        });
+        expect(baRow).toMatchObject({
+          email: 'list-affiliation-ba@test.com',
+          affiliationCounts: {
+            total: 1,
+            pms: 1,
+          },
+        });
+      });
+  });
 });
 
 describe('User routes onboarding', () => {
@@ -249,7 +308,7 @@ describe('User routes onboarding', () => {
         firstName: 'Missing',
         lastName: 'Region',
         email: 'missing-region@test.com',
-        roleIds: [baRole.id],
+        roleId: baRole.id,
       })
       .expect(400)
       .expect((res) => {
@@ -280,7 +339,7 @@ describe('User routes onboarding', () => {
         lastName: 'Invitee',
         email: 'single-invitee@test.com',
         regionId: region.id,
-        roleIds: [baRole.id],
+        roleId: baRole.id,
       })
       .expect(201)
       .expect((res) => {
@@ -322,7 +381,7 @@ describe('User routes onboarding', () => {
           email: 'bulk-one@test.com',
           regionId: region.id,
           phoneNumber: '+2348011111111',
-          roleIds: [pmRole.id],
+          roleId: pmRole.id,
           supervisorId: supervisor.id,
           lciIds: [lci.id],
           frontendUrl: 'https://bulk.example.com/accept-invite',
@@ -332,7 +391,7 @@ describe('User routes onboarding', () => {
           lastName: 'Two',
           email: 'bulk-two@test.com',
           regionId: region.id,
-          roleIds: [baRole.id],
+          roleId: baRole.id,
         },
       ])
       .expect(201)
@@ -387,13 +446,13 @@ describe('User routes onboarding', () => {
           firstName: 'Bulk',
           lastName: 'One',
           email: 'duplicate@test.com',
-          roleIds: [pmRole.id],
+          roleId: pmRole.id,
         },
         {
           firstName: 'Bulk',
           lastName: 'Two',
           email: 'DUPLICATE@test.com',
-          roleIds: [pmRole.id],
+          roleId: pmRole.id,
         },
       ])
       .expect(400);
@@ -415,7 +474,7 @@ describe('User routes onboarding', () => {
           firstName: 'Bulk',
           lastName: 'One',
           email: 'invalid-role@test.com',
-          roleIds: ['11111111-1111-4111-8111-111111111111'],
+          roleId: '11111111-1111-4111-8111-111111111111',
         },
       ])
       .expect(400);
@@ -423,6 +482,31 @@ describe('User routes onboarding', () => {
     await expect(
       prisma.user.count({ where: { email: { equals: 'invalid-role@test.com' } } }),
     ).resolves.toBe(0);
+  });
+
+  it('blocks onboarding additional admin users', async () => {
+    const region = await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const adminRole = await prisma.role.upsert({
+      where: { name: RoleNames.ADMIN },
+      update: {},
+      create: { name: RoleNames.ADMIN },
+    });
+
+    await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send({
+        firstName: 'Second',
+        lastName: 'Admin',
+        email: 'second-admin@test.com',
+        regionId: region.id,
+        roleId: adminRole.id,
+      })
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('You are not allowed to perform this action.');
+      });
   });
 
   it('validates every user before creating any user in the batch', async () => {
@@ -439,13 +523,13 @@ describe('User routes onboarding', () => {
           firstName: 'Valid',
           lastName: 'Invitee',
           email: 'preflight-valid@test.com',
-          roleIds: [baRole.id],
+          roleId: baRole.id,
         },
         {
           firstName: 'Invalid',
           lastName: 'Pm',
           email: 'preflight-invalid@test.com',
-          roleIds: [pmRole.id],
+          roleId: pmRole.id,
         },
       ])
       .expect(400);

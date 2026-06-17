@@ -57,7 +57,7 @@ describe('UserService', () => {
           lastName: 'User',
           email: 'b@test.com',
           regionId,
-          roleIds: [role.id.toString()],
+          roleId: role.id.toString(),
         },
         { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
       ),
@@ -81,7 +81,7 @@ describe('UserService', () => {
         lastName: 'User',
         email: 'd@test.com',
         regionId,
-        roleIds: [role.id.toString()],
+        roleId: role.id.toString(),
         frontendUrl: 'https://portal.example.com/app/accept-invite',
       },
       { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
@@ -107,11 +107,39 @@ describe('UserService', () => {
           lastName: 'User',
           email: 'c@test.com',
           regionId,
-          roleIds: [role.id.toString()],
+          roleId: role.id.toString(),
         },
         { actorId: actor.id.toString(), actorRole: RoleNames.BA, actorRoles: [RoleNames.BA] },
       ),
     ).rejects.toThrow('Onboarder role cannot onboard users');
+  });
+
+  it('blocks onboarding additional admin users', async () => {
+    const adminRole = await prisma.role.upsert({
+      where: { name: RoleNames.ADMIN },
+      update: {},
+      create: { name: RoleNames.ADMIN },
+    });
+    const actor = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'seeded-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+    });
+
+    await expect(
+      UserService.onboardUser(
+        {
+          firstName: 'Another',
+          lastName: 'Admin',
+          email: 'another-admin@test.com',
+          regionId,
+          roleId: adminRole.id,
+        },
+        { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
+      ),
+    ).rejects.toThrow('You are not allowed to perform this action.');
   });
 
   it('lets PMs onboard BA and LCI stakeholders with optional organization details', async () => {
@@ -141,7 +169,7 @@ describe('UserService', () => {
         lastName: 'Associate',
         email: 'pm-onboarded-ba@test.com',
         regionId: defaultRegion.id,
-        roleIds: [baRole.id],
+        roleId: baRole.id,
         organizationName: 'Qeola Partners',
         location: 'Lagos',
       },
@@ -153,7 +181,7 @@ describe('UserService', () => {
         lastName: 'Institution',
         email: 'pm-onboarded-lci@test.com',
         regionId: defaultRegion.id,
-        roleIds: [lciRole.id],
+        roleId: lciRole.id,
         organizationName: 'LCI Cooperative',
         location: 'Ibadan',
       },
@@ -230,7 +258,7 @@ describe('UserService', () => {
           lastName: 'Manager',
           email: 'pm-no-supervisor@test.com',
           regionId: defaultRegion.id,
-          roleIds: [pmRole.id.toString()],
+          roleId: pmRole.id.toString(),
         },
         adminScope,
       ),
@@ -243,7 +271,7 @@ describe('UserService', () => {
           lastName: 'Manager',
           email: 'pm-no-lci@test.com',
           regionId: defaultRegion.id,
-          roleIds: [pmRole.id.toString()],
+          roleId: pmRole.id.toString(),
           supervisorId: supervisor.id,
         },
         adminScope,
@@ -256,7 +284,7 @@ describe('UserService', () => {
           firstName: 'Pam',
           lastName: 'Manager',
           email: 'pm-inactive-region@test.com',
-          roleIds: [pmRole.id.toString()],
+          roleId: pmRole.id.toString(),
           regionId: inactiveRegion.id,
           supervisorId: supervisor.id,
           lciIds: [lci.id],
@@ -271,7 +299,7 @@ describe('UserService', () => {
         lastName: 'Manager',
         email: 'pm-with-supervisor@test.com',
         regionId: defaultRegion.id,
-        roleIds: [pmRole.id.toString()],
+        roleId: pmRole.id.toString(),
         supervisorId: supervisor.id,
         lciIds: [lci.id],
       },

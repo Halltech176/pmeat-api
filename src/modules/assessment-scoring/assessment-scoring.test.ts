@@ -8,8 +8,10 @@ import {
 describe('assessment scoring', () => {
   it.each([
     ['RATING', { ratingValue: 4 }, 75],
+    ['LINEAR_SCALE', { ratingValue: 4 }, 75],
     ['BOOLEAN', { booleanValue: true }, 100],
     ['SINGLE_CHOICE', { selectedOptionValue: 'strong' }, 100],
+    ['DROPDOWN', { selectedOptionValue: 'strong' }, 100],
     ['MULTIPLE_CHOICE', { selectedOptionValues: ['weak', 'strong'] }, 75],
   ])('normalizes %s responses', (questionType, values, expected) => {
     expect(

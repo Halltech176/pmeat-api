@@ -49,7 +49,10 @@ export function competencyKey(value: string): string {
 
 export function normalizeResponseScore(response: ScorableResponse): number | null {
   const question = response.question;
-  if (question.questionType === 'RATING' && response.ratingValue !== null) {
+  if (
+    (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') &&
+    response.ratingValue !== null
+  ) {
     const min = question.minScore ?? 0;
     const max = question.maxScore ?? 0;
     return max > min ? roundScore(((response.ratingValue - min) / (max - min)) * 100) : null;
@@ -61,7 +64,10 @@ export function normalizeResponseScore(response: ScorableResponse): number | nul
     const selectedScore = response.booleanValue ? trueScore : falseScore;
     return max > 0 ? roundScore((selectedScore / max) * 100) : null;
   }
-  if (question.questionType === 'SINGLE_CHOICE' && response.selectedOptionValue) {
+  if (
+    (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') &&
+    response.selectedOptionValue
+  ) {
     const selected = question.options.find(
       (option) => option.value === response.selectedOptionValue,
     );

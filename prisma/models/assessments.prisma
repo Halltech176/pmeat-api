@@ -55,6 +55,8 @@ model AssessmentTemplateQuestion {
   order             Int
   minScore          Int?                   @map("min_score")
   maxScore          Int?                   @map("max_score")
+  minLabel          String?                @map("min_label")
+  maxLabel          String?                @map("max_label")
   trueScore         Int?                   @map("true_score")
   falseScore        Int?                   @map("false_score")
   createdAt         DateTime               @default(now()) @map("created_at")
@@ -177,6 +179,8 @@ model AssessmentCycleQuestion {
   order             Int
   minScore          Int?                   @map("min_score")
   maxScore          Int?                   @map("max_score")
+  minLabel          String?                @map("min_label")
+  maxLabel          String?                @map("max_label")
   trueScore         Int?                   @map("true_score")
   falseScore        Int?                   @map("false_score")
   isCustom          Boolean                @default(false) @map("is_custom")

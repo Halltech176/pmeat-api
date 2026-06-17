@@ -86,6 +86,10 @@ function frontendBase(frontendUrl?: string): string {
   return (frontendUrl ?? appConfig.frontendUrl).replace(/\/+$/, '');
 }
 
+function dashboardUrl(dashboardTarget?: string): string {
+  return frontendBase(dashboardTarget);
+}
+
 function withQueryParams(urlValue: string, params: Record<string, string | undefined>): string {
   const url = new URL(urlValue);
   for (const [key, value] of Object.entries(params)) {
@@ -127,7 +131,7 @@ function actionUrl(
 }
 
 function contextFrom(data: EmailJobData): TemplateContext {
-  const baseUrl = frontendBase(data.frontendUrl);
+  const baseUrl = dashboardUrl(data.dashboardUrl);
   return {
     appName: appConfig.name,
     firstName: data.firstName || 'there',

@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import ms from 'ms';
 import { v4 as uuidv4 } from 'uuid';
-import { jwtConfig } from '../../config';
+import { appConfig, jwtConfig } from '../../config';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
 const SALT_ROUNDS = 12;
@@ -75,6 +75,19 @@ export const TokenUtil = {
 
   verifyRefreshToken(token: string): TokenPayload {
     return jwt.verify(token, jwtConfig.refreshSecret) as TokenPayload;
+  },
+};
+
+export const UrlUtil = {
+  frontend(pathname = '/', params?: Record<string, string | undefined>): string {
+    const url = new URL(
+      pathname.replace(/^\/+/, ''),
+      `${appConfig.frontendUrl.replace(/\/+$/, '')}/`,
+    );
+    for (const [key, value] of Object.entries(params ?? {})) {
+      if (value) url.searchParams.set(key, value);
+    }
+    return url.toString().replace(/\/$/, url.search ? url.search : '');
   },
 };
 

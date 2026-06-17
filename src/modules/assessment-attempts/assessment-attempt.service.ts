@@ -6,7 +6,8 @@ import {
   NotFoundError,
   UnprocessableError,
 } from '../../common/errors/http.errors';
-import { aiConfig, appConfig } from '../../config';
+import { UrlUtil } from '../../common/utils/app.utils';
+import { aiConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserPolicy } from '../users/user.policy';
@@ -133,10 +134,12 @@ function providedValues(response: AssessmentResponseValueDto): string[] {
 
 const responseFieldByQuestionType: Record<string, string> = {
   RATING: 'ratingValue',
+  LINEAR_SCALE: 'ratingValue',
   TEXT: 'textValue',
   BOOLEAN: 'booleanValue',
   SINGLE_CHOICE: 'selectedOptionValue',
   MULTIPLE_CHOICE: 'selectedOptionValues',
+  DROPDOWN: 'selectedOptionValue',
 };
 
 function assertExpectedValue(response: AssessmentResponseValueDto, question: Question): void {
@@ -168,10 +171,10 @@ function validateResponseForQuestion(
   question: Question,
 ): void {
   assertExpectedValue(response, question);
-  if (question.questionType === 'RATING') {
+  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
     const ratingValue = response.ratingValue;
     if (ratingValue === undefined) {
-      throw UnprocessableError('This RATING question requires ratingValue.');
+      throw UnprocessableError(`This ${question.questionType} question requires ratingValue.`);
     }
     const min = question.minScore ?? Number.MIN_SAFE_INTEGER;
     const max = question.maxScore ?? Number.MAX_SAFE_INTEGER;
@@ -198,9 +201,11 @@ function validateResponseForQuestion(
     }
     return;
   }
-  if (question.questionType === 'SINGLE_CHOICE') {
+  if (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') {
     if (!response.selectedOptionValue) {
-      throw UnprocessableError('selectedOptionValue cannot be empty for a SINGLE_CHOICE question.');
+      throw UnprocessableError(
+        `selectedOptionValue cannot be empty for a ${question.questionType} question.`,
+      );
     }
     assertOptionExists(question, response.selectedOptionValue);
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
@@ -362,8 +367,10 @@ async function assertTargetPmEligible(
 }
 
 function scoreForResponse(response: AssessmentResponseValueDto, question: Question): number | null {
-  if (question.questionType === 'RATING') return response.ratingValue ?? null;
-  if (question.questionType === 'SINGLE_CHOICE') {
+  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
+    return response.ratingValue ?? null;
+  }
+  if (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') {
     return (
       question.options?.find((option) => option.value === response.selectedOptionValue)?.score ??
       null
@@ -382,7 +389,9 @@ function scoreForResponse(response: AssessmentResponseValueDto, question: Questi
 }
 
 function maxScoreForQuestion(question: Question): number {
-  if (question.questionType === 'RATING') return question.maxScore ?? 0;
+  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
+    return question.maxScore ?? 0;
+  }
   if (question.options?.length) {
     return Math.max(...question.options.map((option) => option.score ?? 0));
   }
@@ -534,9 +543,7 @@ type CycleRosterEntry = {
 };
 
 function assessmentUrl(cycleId: string, attemptId?: string): string {
-  const params = new URLSearchParams({ cycleId });
-  if (attemptId) params.set('attemptId', attemptId);
-  return `${appConfig.frontendUrl}/assessments?${params.toString()}`;
+  return UrlUtil.frontend('/assessments', { cycleId, attemptId });
 }
 
 function userFullName(user?: { firstName?: string; lastName?: string } | null): string {

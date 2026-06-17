@@ -24,6 +24,8 @@ function serializeQuestion(question: Record<string, unknown>) {
     order: question.order,
     minScore: question.minScore,
     maxScore: question.maxScore,
+    minLabel: question.minLabel,
+    maxLabel: question.maxLabel,
     options: Array.isArray(question.options)
       ? question.options.map((option) => {
           const safeOption = option as Record<string, unknown>;

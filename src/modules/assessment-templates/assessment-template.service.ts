@@ -147,40 +147,62 @@ function normalizeQuestionUpdate(
 > & {
   minScore?: number | null;
   maxScore?: number | null;
+  minLabel?: string | null;
+  maxLabel?: string | null;
   trueScore?: number | null;
   falseScore?: number | null;
 } {
   const nextType = dto.questionType ?? existing.questionType;
   const nextMinScore = dto.minScore ?? existing.minScore;
   const nextMaxScore = dto.maxScore ?? existing.maxScore;
+  const nextMinLabel = dto.minLabel ?? existing.minLabel;
+  const nextMaxLabel = dto.maxLabel ?? existing.maxLabel;
   const nextTrueScore = dto.trueScore ?? existing.trueScore;
   const nextFalseScore = dto.falseScore ?? existing.falseScore;
 
-  if (nextType === 'RATING') {
+  if (nextType === 'RATING' || nextType === 'LINEAR_SCALE') {
     if (
       nextMinScore === null ||
       nextMinScore === undefined ||
       nextMaxScore === null ||
       nextMaxScore === undefined
     ) {
-      throw UnprocessableError('Rating questions must define minScore and maxScore.');
+      throw UnprocessableError('Scale questions must define minScore and maxScore.');
     }
     if (nextMinScore >= nextMaxScore)
       throw UnprocessableError('minScore must be less than maxScore.');
+    if (
+      nextType === 'LINEAR_SCALE' &&
+      (nextMinLabel === null ||
+        nextMinLabel === undefined ||
+        nextMaxLabel === null ||
+        nextMaxLabel === undefined)
+    ) {
+      throw UnprocessableError('LINEAR_SCALE questions must define minLabel and maxLabel.');
+    }
     return {
       ...dto,
       minScore: nextMinScore,
       maxScore: nextMaxScore,
+      minLabel: nextType === 'LINEAR_SCALE' ? nextMinLabel : null,
+      maxLabel: nextType === 'LINEAR_SCALE' ? nextMaxLabel : null,
       trueScore: null,
       falseScore: null,
       options: [],
     };
   }
 
-  if (dto.minScore !== undefined || dto.maxScore !== undefined) {
-    throw UnprocessableError('minScore and maxScore are only allowed for rating questions.');
+  if (
+    dto.minScore !== undefined ||
+    dto.maxScore !== undefined ||
+    dto.minLabel !== undefined ||
+    dto.maxLabel !== undefined
+  ) {
+    throw UnprocessableError(
+      'minScore, maxScore, minLabel, and maxLabel are only allowed for rating or linear-scale questions.',
+    );
   }
-  if (nextType === 'SINGLE_CHOICE' || nextType === 'MULTIPLE_CHOICE') {
+  if (nextType === 'SINGLE_CHOICE' || nextType === 'MULTIPLE_CHOICE' || nextType === 'DROPDOWN') {
     const nextOptions = dto.options ?? existing.options;
     if (nextOptions.length < 2) {
       throw UnprocessableError('Option questions must define at least two weighted options.');
@@ -189,6 +211,8 @@ function normalizeQuestionUpdate(
       ...dto,
       minScore: null,
       maxScore: null,
+      minLabel: null,
+      maxLabel: null,
       trueScore: null,
       falseScore: null,
       options: nextOptions,
@@ -211,6 +235,8 @@ function normalizeQuestionUpdate(
       ...dto,
       minScore: null,
       maxScore: null,
+      minLabel: null,
+      maxLabel: null,
       trueScore: hasTrueScore ? nextTrueScore : null,
       falseScore: hasFalseScore ? nextFalseScore : null,
       options: [],
@@ -221,6 +247,8 @@ function normalizeQuestionUpdate(
       ...dto,
       minScore: null,
       maxScore: null,
+      minLabel: null,
+      maxLabel: null,
       trueScore: null,
       falseScore: null,
       options: [],
@@ -274,6 +302,8 @@ function assertNoLockedStructuralChanges(
         question.order !== existingQuestion.order ||
         (question.minScore ?? null) !== (existingQuestion.minScore ?? null) ||
         (question.maxScore ?? null) !== (existingQuestion.maxScore ?? null) ||
+        (question.minLabel ?? null) !== (existingQuestion.minLabel ?? null) ||
+        (question.maxLabel ?? null) !== (existingQuestion.maxLabel ?? null) ||
         (question.trueScore ?? null) !== (existingQuestion.trueScore ?? null) ||
         (question.falseScore ?? null) !== (existingQuestion.falseScore ?? null)
       ) {

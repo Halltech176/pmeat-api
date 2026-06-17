@@ -206,7 +206,7 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               type: 'welcome',
               to: data.email,
               firstName: data.firstName ?? 'there',
-              frontendUrl: data.frontendUrl,
+              dashboardUrl: data.frontendUrl,
             }
           : undefined,
       };
@@ -279,7 +279,6 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               type: 'welcome',
               to: data.email,
               firstName: data.firstName ?? 'there',
-              frontendUrl: data.frontendUrl,
             }
           : undefined,
       };

@@ -68,6 +68,8 @@ function questionCreateData(
     order: number;
     minScore?: number | null;
     maxScore?: number | null;
+    minLabel?: string | null;
+    maxLabel?: string | null;
     trueScore?: number | null;
     falseScore?: number | null;
     options?: Array<{
@@ -95,6 +97,8 @@ function questionCreateData(
     order: question.order,
     minScore: question.minScore,
     maxScore: question.maxScore,
+    minLabel: question.minLabel,
+    maxLabel: question.maxLabel,
     trueScore: question.trueScore,
     falseScore: question.falseScore,
     isCustom,

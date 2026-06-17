@@ -253,6 +253,8 @@ export interface IAssessmentCycleQuestion {
   order: number;
   minScore?: number | null;
   maxScore?: number | null;
+  minLabel?: string | null;
+  maxLabel?: string | null;
   trueScore?: number | null;
   falseScore?: number | null;
   isCustom: boolean;

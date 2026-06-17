@@ -42,10 +42,12 @@ enum CycleCreationMode {
 
 enum AssessmentQuestionType {
   RATING
+  LINEAR_SCALE
   TEXT
   BOOLEAN
   SINGLE_CHOICE
   MULTIPLE_CHOICE
+  DROPDOWN
 }
 
 enum AssessmentAttemptStatus {

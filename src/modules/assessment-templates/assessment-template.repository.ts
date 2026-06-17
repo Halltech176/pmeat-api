@@ -64,6 +64,8 @@ function questionCreateData(question: CreateAssessmentTemplateQuestionDto) {
     order: question.order,
     minScore: question.minScore,
     maxScore: question.maxScore,
+    minLabel: question.minLabel,
+    maxLabel: question.maxLabel,
     trueScore: question.trueScore,
     falseScore: question.falseScore,
     options: {
@@ -308,6 +310,8 @@ export const AssessmentTemplateRepository = {
                 order: question.order,
                 minScore: question.minScore,
                 maxScore: question.maxScore,
+                minLabel: question.minLabel,
+                maxLabel: question.maxLabel,
                 trueScore: question.trueScore,
                 falseScore: question.falseScore,
                 options: {
@@ -446,12 +450,14 @@ export const AssessmentTemplateRepository = {
     questionId: string,
     data: Omit<
       UpdateAssessmentTemplateQuestionDto,
-      'minScore' | 'maxScore' | 'trueScore' | 'falseScore'
+      'minScore' | 'maxScore' | 'minLabel' | 'maxLabel' | 'trueScore' | 'falseScore'
     > & {
       updatedById?: string;
       isActive?: boolean;
       minScore?: number | null;
       maxScore?: number | null;
+      minLabel?: string | null;
+      maxLabel?: string | null;
       trueScore?: number | null;
       falseScore?: number | null;
     },
@@ -479,6 +485,8 @@ export const AssessmentTemplateRepository = {
           order: data.order,
           minScore: data.minScore,
           maxScore: data.maxScore,
+          minLabel: data.minLabel,
+          maxLabel: data.maxLabel,
           trueScore: data.trueScore,
           falseScore: data.falseScore,
           options: data.options

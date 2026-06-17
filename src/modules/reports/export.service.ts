@@ -4,7 +4,7 @@ import PDFDocument from 'pdfkit';
 import { RoleNames } from '../../common/constants/app.constants';
 import { AuditActions } from '../../common/constants/audit.actions';
 import { NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
-import { appConfig } from '../../config';
+import { UrlUtil } from '../../common/utils/app.utils';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { AuditLogService } from '../audit-logs/audit-log.service';
@@ -727,7 +727,7 @@ async function artifact(report: Report, format: ExportFormat, hideEvidence: bool
 }
 
 function reportUrl(reportId: string): string {
-  return `${appConfig.frontendUrl.replace(/\/+$/, '')}/reports/${reportId}`;
+  return UrlUtil.frontend(`/reports/${reportId}`);
 }
 
 async function sendExportEmail(

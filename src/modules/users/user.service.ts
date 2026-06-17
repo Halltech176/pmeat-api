@@ -104,7 +104,7 @@ async function assertOnboardBatchValid(users: OnboardUserDto[]): Promise<void> {
     );
   }
 
-  const roleIds = [...new Set(users.flatMap((user) => user.roleIds))];
+  const roleIds = [...new Set(users.map((user) => user.roleId))];
   const roleCount = await RoleRepository.countByIds(roleIds);
   if (roleCount !== roleIds.length) throw BadRequestError('One or more roles do not exist');
 }
@@ -130,6 +130,12 @@ function invitationRoleLabel(roles: RoleLike[]): string {
 
 function hasOnboardRole(roles: RoleLike[], roleName: RoleName): boolean {
   return roles.some((role) => role.name === roleName);
+}
+
+function assertAdminInviteAllowed(roles: RoleLike[]): void {
+  if (hasOnboardRole(roles, RoleNames.ADMIN)) {
+    throw ForbiddenError('You are not allowed to perform this action.');
+  }
 }
 
 function assertRoleSpecificOnboarding(
@@ -253,11 +259,12 @@ async function prepareOnboarding(
   dto: OnboardUserDto,
   scope: OnboardingScope,
 ): Promise<PreparedOnboarding> {
-  const existingRoles = await Promise.all(dto.roleIds.map((id) => RoleRepository.findById(id)));
-  if (existingRoles.some((role) => !role)) {
+  const role = await RoleRepository.findById(dto.roleId);
+  if (!role) {
     throw BadRequestError('One or more roles do not exist');
   }
-  const roles = existingRoles.filter(Boolean) as RoleLike[];
+  const roles = [role] as RoleLike[];
+  assertAdminInviteAllowed(roles);
   assertRoleSpecificOnboarding(dto, roles, scope);
 
   const regionId = await resolveOnboardRegionId(dto, scope);
@@ -284,7 +291,7 @@ async function createOnboardedUser(prepared: PreparedOnboarding, scope: Onboardi
   const { frontendUrl, ...userDto } = dto;
   const user = await UserRepository.create({
     ...userDto,
-    roles: dto.roleIds,
+    roles: [dto.roleId],
     status: UserStatus.PENDING,
     regionId,
     supervisorId,
@@ -378,6 +385,12 @@ export const UserService = {
     if (user.status !== UserStatus.PENDING) {
       throw BadRequestError('Invitation can only be resent to pending users');
     }
+    assertAdminInviteAllowed(
+      (user.roles ?? []).map((assignment) => ({
+        id: assignment.role.id,
+        name: assignment.role.name,
+      })),
+    );
 
     const token = TokenHashUtil.generate();
     const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
@@ -437,7 +450,7 @@ export const UserService = {
     const result = await UserRepository.findAll(scopedParams, {
       includeOnboardedBy: UserPolicy.includeOnboardedBy(scope),
     });
-    return { ...result, data: result.data.map(serializeUser) } as T extends {
+    return { ...result, data: result.data.map((user) => serializeUser(user)) } as T extends {
       groupBy: 'region';
     }
       ? UserRegionGroupResult
@@ -604,7 +617,7 @@ export const UserService = {
     UserPolicy.assertCanReadPmAssignments(pm, scope);
 
     const users = await UserRepository.findAssignedUsersForPm(pmId);
-    return users.map(serializeUser);
+    return users.map((user) => serializeUser(user));
   },
 
   async getPmsForAssignedUser(assigneeId: string, scope?: UserAccessScope) {
@@ -613,6 +626,6 @@ export const UserService = {
     UserPolicy.assertIsPmAssignee(assignee);
 
     const pms = await UserRepository.findPmsForAssignee(assigneeId);
-    return UserPolicy.filterReadablePmsForAssignee(pms, scope).map(serializeUser);
+    return UserPolicy.filterReadablePmsForAssignee(pms, scope).map((user) => serializeUser(user));
   },
 };

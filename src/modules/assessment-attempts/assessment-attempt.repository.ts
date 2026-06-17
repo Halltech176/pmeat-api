@@ -96,6 +96,14 @@ function buildWhere(params: Record<string, unknown>): AttemptWhere {
       ],
     });
   }
+  if (typeof params.regionId === 'string') {
+    andWhere.push({
+      OR: [
+        { user: { is: { regionId: params.regionId } } },
+        { targetPm: { is: { regionId: params.regionId } } },
+      ],
+    });
+  }
   const submittedAt = dateFilter(params.submittedFrom, params.submittedTo);
   if (submittedAt) where.submittedAt = submittedAt;
   if (andWhere.length > 0) where.AND = andWhere;

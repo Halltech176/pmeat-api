@@ -57,6 +57,28 @@ const affiliationInclude = {
       createdAt: 'desc' as const,
     },
   },
+  supervisees: {
+    where: {
+      deletedAt: null,
+    },
+    include: {
+      roles: { include: { role: true } },
+      region: true,
+      pmAssignments: {
+        include: {
+          assignee: {
+            select: relatedUserSummarySelect,
+          },
+        },
+        orderBy: {
+          createdAt: 'desc' as const,
+        },
+      },
+    },
+    orderBy: {
+      createdAt: 'desc' as const,
+    },
+  },
 } satisfies Prisma.UserInclude;
 
 const publicUserInclude = {

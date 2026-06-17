@@ -7,6 +7,7 @@ import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
 import { publishableClassificationThresholdsSchema } from '../assessment-templates/assessment-template.dto';
+import { RegionRepository } from '../regions/region.repository';
 import {
   CancelAssessmentCycleDto,
   CreateAssessmentCycleQuestionsDto,
@@ -151,12 +152,37 @@ async function assertNoOverlap(cycle: {
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
+  regionIds?: string[];
 }): Promise<void> {
   const overlap = await AssessmentCycleRepository.findOverlapping(cycle);
   if (overlap) {
     throw ConflictError(
       'Another assessment cycle is already scheduled or running during this period for one or more selected participant roles. Choose different dates or participant roles.',
     );
+  }
+}
+
+async function assertRegionScopeValid(regionIds: string[] | undefined): Promise<void> {
+  const uniqueIds = [...new Set(regionIds ?? [])];
+  if (uniqueIds.length === 0) return;
+  const regions = await RegionRepository.findActiveByIds(uniqueIds);
+  if (regions.length !== uniqueIds.length) {
+    throw NotFoundError('One or more selected regions were not found or are inactive.');
+  }
+}
+
+function scopedRegionIds(cycle: {
+  regionIds?: string[];
+  regions?: Array<{ region: { id: string } }>;
+}): string[] {
+  return cycle.regionIds ?? cycle.regions?.map(({ region }) => region.id) ?? [];
+}
+
+function assertEndDateNotPast(endDate: Date): void {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (endDate < today) {
+    throw UnprocessableError('Assessment cycle end date cannot be in the past.');
   }
 }
 
@@ -606,9 +632,13 @@ async function validateReadyForScheduling(cycle: {
     questions: Array<unknown>;
   }>;
   classificationThresholds?: unknown;
+  regionIds?: string[];
+  regions?: Array<{ region: { id: string } }>;
 }) {
   AssessmentCyclePolicy.validateCycle(cycle);
   AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
+  assertEndDateNotPast(cycle.endDate);
+  await assertRegionScopeValid(scopedRegionIds(cycle));
   await assertCycleTemplatesActive(cycle);
   if (cycle.creationMode === 'CUSTOM' || cycle.id) {
     assertCycleStructureComplete(cycle);
@@ -622,7 +652,7 @@ async function validateReadyForScheduling(cycle: {
       thresholds.error.flatten(),
     );
   }
-  await assertNoOverlap(cycle);
+  await assertNoOverlap({ ...cycle, regionIds: scopedRegionIds(cycle) });
 }
 
 async function validateDraft(cycle: {
@@ -631,9 +661,13 @@ async function validateDraft(cycle: {
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
+  regionIds?: string[];
+  regions?: Array<{ region: { id: string } }>;
 }) {
   AssessmentCyclePolicy.validateCycle(cycle);
   AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
+  assertEndDateNotPast(cycle.endDate);
+  await assertRegionScopeValid(scopedRegionIds(cycle));
   await assertCycleTemplatesActive(cycle);
 }
 
@@ -642,6 +676,7 @@ export const AssessmentCycleService = {
     const normalized = withDefaultReviewEndDate({
       ...dto,
       creationMode: dto.creationMode ?? 'TEMPLATE_BASED',
+      regionIds: dto.regionIds ?? [],
       sections: dto.sections ?? [],
     });
     if (normalized.status === 'ACTIVE') {
@@ -706,6 +741,7 @@ export const AssessmentCycleService = {
     }
     const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, dto));
     AssessmentCyclePolicy.validateCycle(next);
+    if (dto.endDate) assertEndDateNotPast(dto.endDate);
     if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
     if (dto.targetRoles) {
       await assertCycleTemplatesActive(next);
@@ -714,6 +750,7 @@ export const AssessmentCycleService = {
     if (
       dto.startDate ||
       dto.endDate ||
+      dto.regionIds ||
       dto.targetRoles ||
       ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'].includes(existing.status)
     ) {
@@ -723,6 +760,7 @@ export const AssessmentCycleService = {
           targetRoles: next.targetRoles,
           startDate: next.startDate,
           endDate: next.endDate,
+          regionIds: scopedRegionIds(next),
         });
       }
     }

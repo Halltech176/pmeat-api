@@ -1,4 +1,4 @@
-import { RoleName } from '../../common/constants/app.constants';
+import { RoleName, RoleNames } from '../../common/constants/app.constants';
 import { ForbiddenError, UnprocessableError } from '../../common/errors/http.errors';
 import {
   AssessableRoles,
@@ -44,7 +44,12 @@ export const AssessmentCyclePolicy = {
     }
 
     if (existing.status === 'ACTIVE') {
-      const blocked = attempted(dto, ['classificationThresholds', 'targetRoles', 'startDate']);
+      const blocked = attempted(dto, [
+        'classificationThresholds',
+        'targetRoles',
+        'startDate',
+        'regionIds',
+      ]);
       if (blocked) throw UnprocessableError(`ACTIVE cycles cannot update ${blocked}`);
     }
 
@@ -55,6 +60,7 @@ export const AssessmentCyclePolicy = {
         'classificationThresholds',
         'targetRoles',
         'reviewEndDate',
+        'regionIds',
       ]);
       if (blocked) throw UnprocessableError(`UNDER_REVIEW cycles cannot update ${blocked}`);
     }
@@ -106,6 +112,9 @@ export const AssessmentCyclePolicy = {
     const allowed = new Set<RoleName>(AssessableRoles);
     if (roles.length === 0 || roles.some((role) => !allowed.has(role))) {
       throw UnprocessableError('Target roles must contain only valid assessment-taking roles.');
+    }
+    if (!roles.includes(RoleNames.PM)) {
+      throw UnprocessableError('PM must be included in targetRoles for every assessment cycle.');
     }
   },
 };

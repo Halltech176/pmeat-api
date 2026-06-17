@@ -562,6 +562,75 @@ describe('UserService', () => {
     ).rejects.toThrow('User not found');
   });
 
+  it('includes rolled up PM, BA, and LCI totals for supervisors in the user list', async () => {
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+
+    const supervisor = await UserRepository.create({
+      firstName: 'Sue',
+      lastName: 'Supervisor',
+      email: 'rollup-supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const pmOne = await UserRepository.create({
+      firstName: 'Pam',
+      lastName: 'One',
+      email: 'rollup-pm-one@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const pmTwo = await UserRepository.create({
+      firstName: 'Pam',
+      lastName: 'Two',
+      email: 'rollup-pm-two@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Bea',
+      lastName: 'Associate',
+      email: 'rollup-ba@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [baRole.id],
+    });
+    const lci = await UserRepository.create({
+      firstName: 'Lee',
+      lastName: 'Initiative',
+      email: 'rollup-lci@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+
+    await UserRepository.createPmAssignment(pmOne.id, ba.id, supervisor.id);
+    await UserRepository.createPmAssignment(pmOne.id, lci.id, supervisor.id);
+    await UserRepository.createPmAssignment(pmTwo.id, ba.id, supervisor.id);
+
+    const users = await UserService.getUsers({}, { actorRoles: [RoleNames.ADMIN] });
+    const supervisorRow = users.data.find((user) => user.email === 'rollup-supervisor@test.com');
+
+    expect(supervisorRow).toMatchObject({
+      affiliationCounts: {
+        total: 4,
+        pms: 2,
+        bas: 1,
+        lcis: 1,
+      },
+    });
+  });
+
   it('assigns BA and LCI users to PMs with supervisor scoping', async () => {
     const supervisorRole = await RoleRepository.create({
       name: RoleNames.SUPERVISOR,

@@ -21,6 +21,17 @@ export const RegionRepository = {
     return regions;
   },
 
+  async findActiveByIds(ids: string[]): Promise<IRegion[]> {
+    if (ids.length === 0) return [];
+    return prisma.region.findMany({
+      where: {
+        id: { in: ids },
+        status: 'active',
+      },
+      orderBy: { name: 'asc' },
+    });
+  },
+
   async create(dto: RegionDto): Promise<IRegion> {
     const region = await prisma.region.create({ data: { ...dto, code: dto.code.toUpperCase() } });
     return region;

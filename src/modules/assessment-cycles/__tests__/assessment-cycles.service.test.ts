@@ -109,6 +109,20 @@ describe('AssessmentCycleService', () => {
     ).toBe(false);
   });
 
+  it('creates a region-scoped draft cycle', async () => {
+    const { region, actor, template } = await seedContext();
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        ...cycle(template.id),
+        regionIds: [region.id],
+      },
+      actor.id,
+    );
+
+    expect(created.regions?.map(({ region: item }) => item.id)).toEqual([region.id]);
+  });
+
   it('reminds admins when a cycle start date arrives while it remains in draft', async () => {
     const { actor, template } = await seedContext();
     const adminRole = await seedRole(RoleNames.ADMIN);
@@ -419,6 +433,45 @@ describe('AssessmentCycleService', () => {
     });
   });
 
+  it('limits regional cycle notifications to users inside the selected regions', async () => {
+    const { region, actor, template } = await seedContext();
+    const otherRegion = await prisma.region.create({
+      data: { name: `Other Cycle Region ${Date.now()}`, code: `OCY${Date.now()}` },
+    });
+    const pmRole = await seedRole(RoleNames.PM);
+    const inRegionPm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'regional-pm-in',
+      firstName: 'Ingrid',
+    });
+    await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: otherRegion.id,
+      suffix: 'regional-pm-out',
+      firstName: 'Oscar',
+    });
+
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      {
+        ...cycle(template.id),
+        name: 'Regional PM Cycle',
+        regionIds: [region.id],
+      },
+      actor.id,
+    );
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({ to: inRegionPm.email });
+  });
+
   it('reuses a cycle frontend url for participant email actions', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
@@ -486,8 +539,8 @@ describe('AssessmentCycleService', () => {
 
     const draft = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
-        targetRoles: [RoleNames.BA, RoleNames.LCI],
-        roleTemplateIds: { BA: template.id, LCI: template.id },
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        roleTemplateIds: { PM: template.id, BA: template.id, LCI: template.id },
       }),
       actor.id,
     );
@@ -499,9 +552,15 @@ describe('AssessmentCycleService', () => {
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
       .map((event) => event.sideEffects.email);
 
-    expect(emails).toHaveLength(2);
+    expect(emails).toHaveLength(3);
     expect(emails).toEqual(
       expect.arrayContaining([
+        expect.objectContaining({
+          type: 'assessment_assigned',
+          to: pm.email,
+          assessmentKind: 'PM self-assessment available',
+          roleLabel: 'PM',
+        }),
         expect.objectContaining({
           type: 'assessment_assigned',
           to: ba.email,
@@ -553,6 +612,13 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow('Start date must be before end date.');
 
     await expect(
+      AssessmentCycleService.createAssessmentCycle(
+        cycle(template.id, { startDate: daysFromNow(-10), endDate: daysFromNow(-1) }),
+        actor.id,
+      ),
+    ).rejects.toThrow('Assessment cycle end date cannot be in the past.');
+
+    await expect(
       AssessmentCycleService.createAssessmentCycle(cycle(inactive.id), actor.id),
     ).rejects.toThrow('Assessment template not found or inactive.');
 
@@ -562,24 +628,40 @@ describe('AssessmentCycleService', () => {
         actor.id,
       ),
     ).rejects.toThrow('Target roles must contain only valid assessment-taking roles.');
+
+    await expect(
+      AssessmentCycleService.createAssessmentCycle(
+        {
+          ...cycle(template.id),
+          targetRoles: [RoleNames.BA, RoleNames.LCI] as never,
+          roleTemplateIds: { BA: template.id, LCI: template.id },
+        },
+        actor.id,
+      ),
+    ).rejects.toThrow('PM must be included in targetRoles for every assessment cycle.');
   });
 
   it('publishes draft cycles to scheduled or active based on dates', async () => {
-    const { actor, template } = await seedContext();
+    const { region, actor, template } = await seedContext();
+    const otherRegion = await prisma.region.create({
+      data: { name: `Status Region ${Date.now()}`, code: `SR${Date.now()}` },
+    });
     const future = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
         startDate: new Date(Date.now() + 86_400_000),
         endDate: new Date(Date.now() + 172_800_000),
+        regionIds: [region.id],
       }),
       actor.id,
     );
     const current = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
         name: 'Current Cycle',
-        targetRoles: [RoleNames.LCI],
-        roleTemplateIds: { BA: template.id, LCI: template.id },
+        targetRoles: [RoleNames.PM, RoleNames.LCI],
+        roleTemplateIds: { PM: template.id, LCI: template.id },
         startDate: new Date(Date.now() - 86_400_000),
         endDate: new Date(Date.now() + 86_400_000),
+        regionIds: [otherRegion.id],
       }),
       actor.id,
     );
@@ -614,6 +696,34 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow(
       'Another assessment cycle is already scheduled or running during this period for one or more selected participant roles.',
     );
+  });
+
+  it('allows overlapping published cycles for different region scopes', async () => {
+    const { region, actor, template } = await seedContext();
+    const otherRegion = await prisma.region.create({
+      data: { name: `Overlap Region ${Date.now()}`, code: `OR${Date.now()}` },
+    });
+    const first = await AssessmentCycleService.createAssessmentCycle(
+      { ...cycle(template.id), regionIds: [region.id] },
+      actor.id,
+    );
+    await AssessmentCycleService.publishAssessmentCycle(first.id, actor.id);
+
+    const second = await AssessmentCycleService.createAssessmentCycle(
+      {
+        ...cycle(template.id, {
+          name: 'Different Region Overlap',
+          startDate: daysFromNow(15),
+          endDate: daysFromNow(25),
+        }),
+        regionIds: [otherRegion.id],
+      },
+      actor.id,
+    );
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(second.id, actor.id),
+    ).resolves.toHaveProperty('status', 'SCHEDULED');
   });
 
   it('restricts active updates and completes only under-review cycles', async () => {
@@ -652,15 +762,20 @@ describe('AssessmentCycleService', () => {
     const { actor, template } = await seedContext();
     const created = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
-        startDate: daysFromNow(-5),
-        endDate: daysFromNow(-1),
-        reviewEndDate: daysFromNow(-0.5),
+        startDate: daysFromNow(1),
+        endDate: daysFromNow(2),
+        reviewEndDate: daysFromNow(3),
       }),
       actor.id,
     );
     await prisma.assessmentCycle.update({
       where: { id: created.id },
-      data: { status: 'UNDER_REVIEW' },
+      data: {
+        status: 'UNDER_REVIEW',
+        startDate: daysFromNow(-5),
+        endDate: daysFromNow(-1),
+        reviewEndDate: daysFromNow(-0.5),
+      },
     });
 
     await AssessmentCycleService.synchronizeAssessmentCycleStatuses();

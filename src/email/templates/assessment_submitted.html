@@ -5,23 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{title}}</title>
   </head>
-  <body style="margin:0;background:#f3f6f4;color:#17221d;font-family:Arial,Helvetica,sans-serif">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:36px 14px;background:#f3f6f4">
-      <tr><td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #dce5df;border-radius:14px;overflow:hidden">
-          <tr><td style="background:#173f35;padding:27px 34px;color:#ffffff">
-            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b9d5ca">{{appName}}</div>
-            <div style="font-family:Georgia,'Times New Roman',serif;font-size:27px;line-height:1.25;margin-top:9px">Assessment submitted</div>
-          </td></tr>
-          <tr><td style="padding:31px 34px;font-size:15px;line-height:1.7">
-            <p style="margin:0 0 16px">Hello {{firstName}},</p>
-            <p style="margin:0 0 18px">Thank you for completing your assessment for <strong>{{cycleName}}</strong>. Your responses have been securely received and recorded.</p>
-            {{#submissionDate}}<p style="margin:0 0 18px;color:#52635c"><strong>Submission date:</strong> {{submissionDate}}</p>{{/submissionDate}}
-            <p style="margin:0;color:#52635c">No further action is required at this time.</p>
-          </td></tr>
-          <tr><td style="padding:18px 34px;background:#f8faf9;border-top:1px solid #e5ece8;color:#6b7c75;font-size:12px;line-height:1.5">Your submitted responses remain part of the active cycle record for this assessment.</td></tr>
-        </table>
-      </td></tr>
+  <body style="margin:0;background:#f6f3ea;color:#1f2a24;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;padding:32px 12px;background:#f6f3ea">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e2ddd2;border-radius:16px;overflow:hidden">
+            <tr><td style="height:6px;background:#173f35"></td></tr>
+            <tr>
+              <td style="padding:24px 32px 0">
+                <div style="font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#c9852b;font-weight:700">{{appName}}</div>
+                <div style="margin-top:10px;font-family:Georgia,'Times New Roman',serif;font-size:29px;line-height:1.2;color:#173f35">Assessment submitted</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 32px 32px;font-size:15px;line-height:1.7">
+                <p style="margin:0 0 14px">Hello {{firstName}},</p>
+                <p style="margin:0 0 18px">Your assessment for <strong>{{cycleName}}</strong> has been received successfully.</p>
+                {{#submissionDate}}<p style="margin:0 0 18px;color:#58635d"><strong>Submitted:</strong> {{submissionDate}}</p>{{/submissionDate}}
+                <p style="margin:0;color:#58635d">No further action is required right now.</p>
+              </td>
+            </tr>
+            <tr><td style="padding:18px 32px;background:#fcfaf5;border-top:1px solid #ece5db;color:#6f776f;font-size:12px;line-height:1.5">Your responses remain part of the official cycle record for this assessment.</td></tr>
+          </table>
+        </td>
+      </tr>
     </table>
   </body>
 </html>

@@ -199,17 +199,19 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     document.on('end', () => resolve(Buffer.concat(chunks)));
 
     const palette = {
-      ink: '#172A3A',
-      navy: '#183B56',
+      ink: '#1F2A24',
+      navy: '#173F35',
       green: '#2E6B57',
       gold: '#C58A35',
       red: '#A64B45',
-      blue: '#4C78A8',
-      sky: '#8BB8D8',
-      paper: '#F5F7F4',
-      line: '#D9E1DC',
-      muted: '#65766F',
+      blue: '#3E6E8C',
+      sky: '#8FB8AC',
+      paper: '#FCFAF6',
+      line: '#E2DDD2',
+      muted: '#66736C',
       white: '#FFFFFF',
+      sand: '#F6F3EA',
+      softGreen: '#EEF4F0',
     };
     const contentWidth = 499;
     const pageBottom = 770;
@@ -283,7 +285,9 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       ensureSpace(height);
       const x = 48;
       const y = document.y;
-      document.roundedRect(x, y, contentWidth, height, 9).fillAndStroke('#FBFCFB', palette.line);
+      document
+        .roundedRect(x, y, contentWidth, height, 9)
+        .fillAndStroke(palette.white, palette.line);
       document
         .font('Helvetica-Bold')
         .fontSize(11)
@@ -344,31 +348,31 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       });
     };
 
-    document.rect(0, 0, 595, 842).fill(palette.paper);
-    document.rect(0, 0, 595, 190).fill(palette.navy);
-    document.rect(48, 50, 4, 86).fill(palette.gold);
+    document.rect(0, 0, 595, 842).fill(palette.sand);
+    document.rect(0, 0, 595, 56).fill(palette.navy);
+    document.rect(48, 78, 4, 72).fill(palette.gold);
     document
       .font('Helvetica-Bold')
       .fontSize(9)
-      .fillColor('#C9D9D2')
-      .text('PARTNERSHIP MANAGER EVALUATION', 68, 52, { characterSpacing: 1.6 });
+      .fillColor(palette.gold)
+      .text('PARTNERSHIP MANAGER EVALUATION', 68, 80, { characterSpacing: 1.6 });
     document
       .font('Times-Bold')
       .fontSize(31)
-      .fillColor(palette.white)
-      .text('Assessment Report', 68, 76, { width: 450 });
+      .fillColor(palette.navy)
+      .text('Assessment Report', 68, 102, { width: 450 });
     document
       .font('Helvetica')
       .fontSize(11)
-      .fillColor('#DCE7E2')
-      .text(report.assessmentCycle.name, 68, 119, { width: 450 });
-    document.roundedRect(48, 160, 499, 112, 10).fillAndStroke(palette.white, palette.line);
+      .fillColor(palette.muted)
+      .text(report.assessmentCycle.name, 68, 144, { width: 450 });
+    document.roundedRect(48, 184, 499, 112, 10).fillAndStroke(palette.white, palette.line);
     document
       .font('Helvetica-Bold')
       .fontSize(9)
       .fillColor(palette.muted)
-      .text('PARTNERSHIP MANAGER', 66, 181);
-    document.font('Times-Bold').fontSize(23).fillColor(palette.ink).text(fullName, 66, 199);
+      .text('PARTNERSHIP MANAGER', 66, 205);
+    document.font('Times-Bold').fontSize(23).fillColor(palette.ink).text(fullName, 66, 223);
     document
       .font('Helvetica')
       .fontSize(9)
@@ -376,22 +380,22 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       .text(
         `Generated ${report.generatedAt?.toISOString().slice(0, 10) ?? 'Pending'}  |  ${report.responseCount} responses  |  ${report.stakeholderCount} stakeholder submissions`,
         66,
-        237,
+        261,
       );
     const heroColor = classificationColor[report.overallClassification] ?? palette.muted;
-    document.roundedRect(375, 184, 148, 58, 8).fill(heroColor);
+    document.roundedRect(375, 208, 148, 58, 8).fill(heroColor);
     document
       .font('Helvetica-Bold')
       .fontSize(8)
-      .fillColor('#EAF2EE')
-      .text('OVERALL CLASSIFICATION', 389, 196);
+      .fillColor('#F4F7F3')
+      .text('OVERALL CLASSIFICATION', 389, 220);
     document
       .font('Times-Bold')
       .fontSize(17)
       .fillColor(palette.white)
-      .text(resultLabel(report.overallClassification), 389, 214, { width: 120 });
+      .text(resultLabel(report.overallClassification), 389, 238, { width: 120 });
 
-    document.y = 305;
+    document.y = 329;
     sectionHeading('At a glance', 'Report overview');
     const cardY = document.y;
     metricCard(48, cardY, 157, 'Overall', resultLabel(report.overallClassification));
@@ -494,7 +498,9 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
 
     ensureSpace(190);
     const chartY = document.y;
-    document.roundedRect(48, chartY, contentWidth, 174, 9).fillAndStroke('#FBFCFB', palette.line);
+    document
+      .roundedRect(48, chartY, contentWidth, 174, 9)
+      .fillAndStroke(palette.white, palette.line);
     const classificationCounts = Object.entries(
       report.competencies.reduce<Record<string, number>>((counts, item) => {
         counts[item.classification] = (counts[item.classification] ?? 0) + 1;
@@ -542,7 +548,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       }
       document
         .rect(tableX, tableY, contentWidth, 36)
-        .fill(index % 2 === 0 ? '#F8FAF8' : palette.white);
+        .fill(index % 2 === 0 ? palette.paper : palette.white);
       const cells = [
         item.competencyName,
         resultLabel(item.classification),
@@ -572,7 +578,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       const y = document.y;
       document
         .roundedRect(48, y, contentWidth, 60, 7)
-        .fillAndStroke(index % 2 ? '#F8FAF8' : '#F1F6F3', palette.line);
+        .fillAndStroke(index % 2 ? palette.paper : palette.softGreen, palette.line);
       document
         .font('Helvetica-Bold')
         .fontSize(10)
@@ -649,7 +655,9 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
 
     sectionHeading('Risks and attention areas', 'Watch list', 62);
     if (!report.risks.length) {
-      document.roundedRect(48, document.y, contentWidth, 52, 8).fillAndStroke('#EEF6F1', '#CDE0D5');
+      document
+        .roundedRect(48, document.y, contentWidth, 52, 8)
+        .fillAndStroke(palette.softGreen, '#D3E2DA');
       document
         .font('Helvetica-Bold')
         .fontSize(10)

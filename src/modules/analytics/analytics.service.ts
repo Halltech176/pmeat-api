@@ -23,6 +23,7 @@ type UserAnalyticsQuery = {
 };
 type AnalyticsOverviewQuery = {
   cycleId?: unknown;
+  regionId?: unknown;
   role?: unknown;
   cycleStatus?: unknown;
   participantStatus?: unknown;
@@ -106,6 +107,11 @@ function cycleWhere(query: AnalyticsOverviewQuery): Prisma.AssessmentCycleWhereI
   return {
     deletedAt: null,
     ...(typeof query.cycleId === 'string' ? { id: query.cycleId } : {}),
+    ...(typeof query.regionId === 'string'
+      ? {
+          OR: [{ regions: { none: {} } }, { regions: { some: { regionId: query.regionId } } }],
+        }
+      : {}),
     ...(typeof query.cycleStatus === 'string' ? { status: query.cycleStatus as never } : {}),
     ...(startDate ? { startDate } : {}),
   };
@@ -135,6 +141,7 @@ function flowFilters(query: AnalyticsOverviewQuery) {
   return {
     filters: {
       cycleId: typeof query.cycleId === 'string' ? query.cycleId : null,
+      regionId: typeof query.regionId === 'string' ? query.regionId : null,
       role: role ?? null,
       cycleStatus: typeof query.cycleStatus === 'string' ? query.cycleStatus : null,
       participantStatus:
@@ -390,6 +397,42 @@ export const AnalyticsService = {
       ...(role === RoleNames.PM ? {} : role ? { id: '__no-match__' } : {}),
       ...(typeof query.reportStatus === 'string' ? { status: query.reportStatus as never } : {}),
     };
+    const regionScopedParticipantScope =
+      typeof query.regionId === 'string'
+        ? { ...participantScope, user: { regionId: query.regionId } }
+        : participantScope;
+    const regionScopedFeedbackScope =
+      typeof query.regionId === 'string'
+        ? {
+            ...feedbackScope,
+            stakeholder: { regionId: query.regionId },
+            targetPm: { regionId: query.regionId },
+          }
+        : feedbackScope;
+    const regionScopedSelfAttemptScope =
+      typeof query.regionId === 'string'
+        ? { ...selfAttemptScope, user: { regionId: query.regionId } }
+        : selfAttemptScope;
+    const regionScopedStakeholderAttemptScope =
+      typeof query.regionId === 'string'
+        ? {
+            ...stakeholderAttemptScope,
+            user: { regionId: query.regionId },
+            targetPm: { regionId: query.regionId },
+          }
+        : stakeholderAttemptScope;
+    const regionScopedCommentaryScope =
+      typeof query.regionId === 'string'
+        ? {
+            ...commentaryScope,
+            pm: { regionId: query.regionId },
+            supervisor: { regionId: query.regionId },
+          }
+        : commentaryScope;
+    const regionScopedReportScope =
+      typeof query.regionId === 'string'
+        ? { ...reportScope, pm: { regionId: query.regionId } }
+        : reportScope;
 
     const [
       totalCycles,
@@ -415,7 +458,7 @@ export const AnalyticsService = {
       }),
       prisma.assessmentParticipant.count({
         where: {
-          ...participantScope,
+          ...regionScopedParticipantScope,
           ...(typeof query.participantStatus === 'string'
             ? { status: query.participantStatus as never }
             : {}),
@@ -423,12 +466,12 @@ export const AnalyticsService = {
       }),
       prisma.assessmentParticipant.groupBy({
         by: ['status'],
-        where: participantScope,
+        where: regionScopedParticipantScope,
         _count: { _all: true },
       }),
       prisma.feedbackRequest.count({
         where: {
-          ...feedbackScope,
+          ...regionScopedFeedbackScope,
           ...(typeof query.participantStatus === 'string'
             ? { status: query.participantStatus as never }
             : {}),
@@ -436,12 +479,12 @@ export const AnalyticsService = {
       }),
       prisma.feedbackRequest.groupBy({
         by: ['status'],
-        where: feedbackScope,
+        where: regionScopedFeedbackScope,
         _count: { _all: true },
       }),
       prisma.assessmentAttempt.count({
         where: {
-          ...selfAttemptScope,
+          ...regionScopedSelfAttemptScope,
           ...(typeof query.participantStatus === 'string'
             ? { status: query.participantStatus as never }
             : {}),
@@ -449,12 +492,12 @@ export const AnalyticsService = {
       }),
       prisma.assessmentAttempt.groupBy({
         by: ['status'],
-        where: selfAttemptScope,
+        where: regionScopedSelfAttemptScope,
         _count: { _all: true },
       }),
       prisma.assessmentAttempt.count({
         where: {
-          ...stakeholderAttemptScope,
+          ...regionScopedStakeholderAttemptScope,
           ...(typeof query.participantStatus === 'string'
             ? { status: query.participantStatus as never }
             : {}),
@@ -462,12 +505,12 @@ export const AnalyticsService = {
       }),
       prisma.assessmentAttempt.groupBy({
         by: ['status'],
-        where: stakeholderAttemptScope,
+        where: regionScopedStakeholderAttemptScope,
         _count: { _all: true },
       }),
       prisma.supervisorCommentary.count({
         where: {
-          ...commentaryScope,
+          ...regionScopedCommentaryScope,
           ...(typeof query.participantStatus === 'string'
             ? { status: query.participantStatus === 'SUBMITTED' ? 'SUBMITTED' : 'PENDING' }
             : {}),
@@ -475,15 +518,14 @@ export const AnalyticsService = {
       }),
       prisma.supervisorCommentary.groupBy({
         by: ['status'],
-        where: commentaryScope,
+        where: regionScopedCommentaryScope,
         _count: { _all: true },
       }),
-      prisma.assessmentResult.count({ where: reportScope }),
+      prisma.assessmentResult.count({ where: regionScopedReportScope }),
       prisma.assessmentResult.groupBy({
         by: ['status'],
         where: {
-          assessmentCycle: cycleFilter,
-          ...(role === RoleNames.PM ? {} : role ? { id: '__no-match__' } : {}),
+          ...regionScopedReportScope,
         },
         _count: { _all: true },
       }),
@@ -510,6 +552,7 @@ export const AnalyticsService = {
       assessmentCycle: cycleFilter,
       ...(role === RoleNames.PM ? {} : role ? { id: '__no-match__' } : {}),
       ...(typeof query.reportStatus === 'string' ? { status: query.reportStatus as never } : {}),
+      ...(typeof query.regionId === 'string' ? { pm: { regionId: query.regionId } } : {}),
     };
     const completedResultScope = { ...resultScope, status: 'COMPLETED' as const };
 
@@ -719,6 +762,9 @@ export const AnalyticsService = {
 
   async getAdminOverview(scope: Scope) {
     const regionFilter = scope.regionId ? { regionId: scope.regionId } : {};
+    const cycleRegionFilter = scope.regionId
+      ? { OR: [{ regions: { none: {} } }, { regions: { some: { regionId: scope.regionId } } }] }
+      : {};
     const [
       activeUserCount,
       cyclesByStatus,
@@ -731,28 +777,42 @@ export const AnalyticsService = {
       prisma.user.count({ where: { deletedAt: null, status: 'active', ...regionFilter } }),
       prisma.assessmentCycle.groupBy({
         by: ['status'],
+        where: cycleRegionFilter,
         _count: { _all: true },
       }),
       prisma.assessmentParticipant.groupBy({
         by: ['status'],
+        where: scope.regionId ? { user: { regionId: scope.regionId } } : undefined,
         _count: { _all: true },
       }),
       prisma.feedbackRequest.groupBy({
         by: ['status'],
+        where: scope.regionId
+          ? { stakeholder: { regionId: scope.regionId }, targetPm: { regionId: scope.regionId } }
+          : undefined,
         _count: { _all: true },
       }),
       prisma.assessmentResult.groupBy({
         by: ['overallClassification'],
-        where: { status: 'COMPLETED' },
+        where: {
+          status: 'COMPLETED',
+          ...(scope.regionId ? { pm: { regionId: scope.regionId } } : {}),
+        },
         _count: { _all: true },
       }),
       prisma.partnershipHealthResult.groupBy({
         by: ['classification'],
+        where: scope.regionId
+          ? { assessmentResult: { pm: { regionId: scope.regionId } } }
+          : undefined,
         _count: { _all: true },
       }),
       prisma.riskAlert.groupBy({
         by: ['severity'],
-        where: { acknowledgedAt: null },
+        where: {
+          acknowledgedAt: null,
+          ...(scope.regionId ? { assessmentResult: { pm: { regionId: scope.regionId } } } : {}),
+        },
         _count: { _all: true },
       }),
     ]);

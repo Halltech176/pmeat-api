@@ -6,6 +6,9 @@ type RelatedAssignmentLike = {
   assignee?: Record<string, unknown> | null;
   pm?: Record<string, unknown> | null;
 };
+type SuperviseeLike = Record<string, unknown> & {
+  pmAssignments?: unknown;
+};
 type AffiliationMode = 'none' | 'counts' | 'details';
 type SerializeUserOptions = {
   affiliations?: AffiliationMode;
@@ -22,6 +25,7 @@ interface UserLike extends Record<string, unknown> {
   roles?: unknown;
   pmAssignments?: unknown;
   assignedPmAssignments?: unknown;
+  supervisees?: unknown;
 }
 
 const hiddenUserResponseFields = [
@@ -30,6 +34,7 @@ const hiddenUserResponseFields = [
   'onboardedByRole',
   'pmAssignments',
   'assignedPmAssignments',
+  'supervisees',
   'failedLoginAttempts',
   'lockedUntil',
   'lastFailedLoginAt',
@@ -73,10 +78,20 @@ function serializeRelatedUserSummary(user: Record<string, unknown> | null | unde
   };
 }
 
+function dedupeUsers(users: Array<Record<string, unknown>>) {
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const user of users) {
+    const id = user.id;
+    if (typeof id === 'string' && !byId.has(id)) byId.set(id, user);
+  }
+  return [...byId.values()];
+}
+
 function affiliationCounts(
   roles: string[],
   assignedUsers: Array<Record<string, unknown>>,
   assignedPms: Array<Record<string, unknown>>,
+  supervisedPms: Array<Record<string, unknown>>,
 ) {
   const userRoles = new Set(roles);
   const countByRole = (users: Array<Record<string, unknown>>, roleName: string) =>
@@ -91,11 +106,17 @@ function affiliationCounts(
   }
 
   if (userRoles.has('SUPERVISOR')) {
+    const supervisedStakeholders = dedupeUsers(
+      supervisedPms.flatMap((pm) =>
+        Array.isArray(pm.assignedUsers) ? (pm.assignedUsers as Array<Record<string, unknown>>) : [],
+      ),
+    );
+
     return {
-      total: assignedUsers.length,
-      pms: countByRole(assignedUsers, 'PM'),
-      lcis: countByRole(assignedUsers, 'LCI'),
-      bas: countByRole(assignedUsers, 'BA'),
+      total: supervisedPms.length + supervisedStakeholders.length,
+      pms: countByRole(supervisedPms, 'PM'),
+      lcis: countByRole(supervisedStakeholders, 'LCI'),
+      bas: countByRole(supervisedStakeholders, 'BA'),
     };
   }
 
@@ -118,6 +139,7 @@ export function serializeUser(user: unknown, options: SerializeUserOptions = {})
   const assignedPmAssignments = Array.isArray(source.assignedPmAssignments)
     ? source.assignedPmAssignments
     : [];
+  const supervisees = Array.isArray(source.supervisees) ? source.supervisees : [];
   const serializedRoles = roles.map((role) => roleNameFrom(role as RoleLike));
   const sanitized = SanitizeUtil.removeSensitiveFieldsDeep(source, [
     ...SanitizeUtil.sensitiveFields,
@@ -155,6 +177,23 @@ export function serializeUser(user: unknown, options: SerializeUserOptions = {})
       serializeRelatedUserSummary((assignment as RelatedAssignmentLike).pm ?? null),
     )
     .filter(Boolean) as Array<Record<string, unknown>>;
+  const supervisedPms = supervisees
+    .map((supervisee) => {
+      const serialized = serializeRelatedUserSummary(supervisee as Record<string, unknown>);
+      if (!serialized) return null;
+
+      const assignedUsersForPm = Array.isArray((supervisee as SuperviseeLike).pmAssignments)
+        ? ((supervisee as SuperviseeLike).pmAssignments as Array<RelatedAssignmentLike>)
+            .map((assignment) => serializeRelatedUserSummary(assignment.assignee ?? null))
+            .filter(Boolean)
+        : [];
+
+      return {
+        ...serialized,
+        assignedUsers: dedupeUsers(assignedUsersForPm as Array<Record<string, unknown>>),
+      };
+    })
+    .filter(Boolean) as Array<Record<string, unknown>>;
 
   if (affiliationMode === 'details') {
     return {
@@ -162,13 +201,19 @@ export function serializeUser(user: unknown, options: SerializeUserOptions = {})
       affiliations: {
         assignedUsers,
         assignedPms,
+        supervisedPms,
       },
     };
   }
 
   return {
     ...base,
-    affiliationCounts: affiliationCounts(serializedRoles, assignedUsers, assignedPms),
+    affiliationCounts: affiliationCounts(
+      serializedRoles,
+      assignedUsers,
+      assignedPms,
+      supervisedPms,
+    ),
   };
 }
 

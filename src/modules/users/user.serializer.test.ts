@@ -137,6 +137,71 @@ describe('serializeUser', () => {
           }),
         ],
         assignedPms: [],
+        supervisedPms: [],
+      },
+    });
+  });
+
+  it('rolls up supervisor affiliations across supervised PMs and their assignees', () => {
+    const serialized = serializeUser({
+      id: 'supervisor-id',
+      email: 'supervisor@test.com',
+      roles: [{ role: { name: 'SUPERVISOR' } }],
+      supervisees: [
+        {
+          id: 'pm-1',
+          firstName: 'Pat',
+          lastName: 'One',
+          email: 'pm1@test.com',
+          roles: [{ role: { name: 'PM' } }],
+          pmAssignments: [
+            {
+              assignee: {
+                id: 'ba-1',
+                firstName: 'Bea',
+                lastName: 'One',
+                email: 'ba1@test.com',
+                roles: [{ role: { name: 'BA' } }],
+              },
+            },
+            {
+              assignee: {
+                id: 'lci-1',
+                firstName: 'Lee',
+                lastName: 'One',
+                email: 'lci1@test.com',
+                roles: [{ role: { name: 'LCI' } }],
+              },
+            },
+          ],
+        },
+        {
+          id: 'pm-2',
+          firstName: 'Pat',
+          lastName: 'Two',
+          email: 'pm2@test.com',
+          roles: [{ role: { name: 'PM' } }],
+          pmAssignments: [
+            {
+              assignee: {
+                id: 'ba-1',
+                firstName: 'Bea',
+                lastName: 'One',
+                email: 'ba1@test.com',
+                roles: [{ role: { name: 'BA' } }],
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(serialized).toMatchObject({
+      affiliationCounts: {
+        total: 4,
+        pms: 2,
+        bas: 1,
+        lcis: 1,
       },
     });
   });

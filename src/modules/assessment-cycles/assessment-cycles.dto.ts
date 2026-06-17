@@ -31,7 +31,17 @@ const isoDateSchema = z.preprocess((value) => {
   return Number.isNaN(date.valueOf()) ? value : date;
 }, z.date());
 
-const targetRolesSchema = z.array(z.enum(AssessableRoles)).min(1);
+const targetRolesSchema = z
+  .array(z.enum(AssessableRoles))
+  .min(1)
+  .refine((roles) => roles.includes(RoleNames.PM), {
+    message: 'PM must be included in targetRoles for every assessment cycle.',
+  });
+const regionIdsSchema = z
+  .array(uuidSchema)
+  .max(100)
+  .default([])
+  .refine((value) => new Set(value).size === value.length, 'Region IDs must be unique.');
 const roleTemplateIdsSchema = z
   .object({
     PM: uuidSchema.optional(),
@@ -65,6 +75,7 @@ export const createAssessmentCycleSchema = z
     classificationThresholds: classificationThresholdsSchema.optional(),
     sections: z.array(cycleSectionSchema).optional().default([]),
     reviewEndDate: isoDateSchema.optional(),
+    regionIds: regionIdsSchema.optional().default([]),
     targetRoles: targetRolesSchema,
     status: z.enum(['DRAFT', 'ACTIVE']).optional(),
   })
@@ -72,11 +83,11 @@ export const createAssessmentCycleSchema = z
   .superRefine((cycle, ctx) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    if (cycle.startDate < today) {
+    if (cycle.endDate < today) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['startDate'],
-        message: 'Assessment cycle start date cannot be in the past.',
+        path: ['endDate'],
+        message: 'Assessment cycle end date cannot be in the past.',
       });
     }
     if (cycle.creationMode === 'TEMPLATE_BASED') {
@@ -143,9 +154,22 @@ export const updateAssessmentCycleSchema = z
     frontendUrl: urlSchema.optional().nullable(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     reviewEndDate: isoDateSchema.optional().nullable(),
+    regionIds: regionIdsSchema.optional(),
     targetRoles: targetRolesSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((cycle, ctx) => {
+    if (!cycle.endDate) return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (cycle.endDate < today) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endDate'],
+        message: 'Assessment cycle end date cannot be in the past.',
+      });
+    }
+  });
 
 export const cancelAssessmentCycleSchema = z
   .object({
@@ -177,6 +201,7 @@ export const listAssessmentCyclesQuerySchema = z
     creationMode: z.enum(CycleCreationModes).optional(),
     templateId: uuidSchema.optional(),
     createdById: uuidSchema.optional(),
+    regionId: uuidSchema.optional(),
     startDateFrom: z.string().datetime().optional(),
     startDateTo: z.string().datetime().optional(),
     endDateFrom: z.string().datetime().optional(),
@@ -211,6 +236,14 @@ export interface IAssessmentCycle {
   roleTemplateIds?: unknown;
   classificationThresholds: unknown;
   targetRoles: RoleName[];
+  regions?: Array<{
+    region: {
+      id: string;
+      name: string;
+      code: string;
+      status: string;
+    };
+  }>;
   status: CycleStatus;
   publishedAt?: Date | null;
   publishedById?: string | null;
@@ -285,6 +318,7 @@ export const AssessmentCycleAllowedFilters = [
   'frequency',
   'creationMode',
   'createdById',
+  'regionId',
   'startDate',
   'endDate',
   'createdAt',
@@ -311,6 +345,7 @@ export const AssessmentCycleSelectableFields = [
   'roleTemplateIds',
   'classificationThresholds',
   'targetRoles',
+  'regionIds',
   'status',
   'publishedAt',
   'publishedById',
@@ -347,6 +382,7 @@ export interface CreateAssessmentCycleDto {
   classificationThresholds?: z.infer<typeof classificationThresholdsSchema>;
   sections?: AssessmentCycleSectionOutput[];
   reviewEndDate?: Date;
+  regionIds?: string[];
   targetRoles: AssessableRole[];
   status?: 'DRAFT' | 'ACTIVE';
 }

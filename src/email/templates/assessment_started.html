@@ -5,26 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{title}}</title>
   </head>
-  <body style="margin:0;background:#f3f6f4;color:#17221d;font-family:Arial,Helvetica,sans-serif">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:36px 14px;background:#f3f6f4">
-      <tr><td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #dce5df;border-radius:14px;overflow:hidden">
-          <tr><td style="background:#173f35;padding:27px 34px;color:#ffffff">
-            <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b9d5ca">{{appName}}</div>
-            <div style="font-family:Georgia,'Times New Roman',serif;font-size:27px;line-height:1.25;margin-top:9px">Assessment started</div>
-          </td></tr>
-          <tr><td style="padding:31px 34px;font-size:15px;line-height:1.7">
-            <p style="margin:0 0 16px">Hello {{firstName}},</p>
-            <p style="margin:0 0 18px">{{pmName}} has started <strong>{{cycleName}}</strong>.</p>
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f7f5;border-radius:9px;margin:20px 0">
-              <tr><td style="padding:16px 18px;color:#5a6d65;font-size:12px;text-transform:uppercase;letter-spacing:1px">Assessment window</td><td style="padding:16px 18px;text-align:right;color:#17221d">{{startDate}} to {{endDate}}</td></tr>
-            </table>
-            <a href="{{assessmentUrl}}" style="display:inline-block;background:#c9852b;color:#ffffff;text-decoration:none;border-radius:7px;padding:13px 20px;font-weight:700">Open assessment</a>
-            <p style="margin:20px 0 0;color:#68776f;font-size:13px">You will be notified again when the assessment is submitted and ready for review.</p>
-          </td></tr>
-          <tr><td style="padding:18px 34px;background:#f8faf9;border-top:1px solid #e5ece8;color:#6b7c75;font-size:12px;line-height:1.5">This message is intended to help supervisors track live cycle participation.</td></tr>
-        </table>
-      </td></tr>
+  <body style="margin:0;background:#f6f3ea;color:#1f2a24;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;padding:32px 12px;background:#f6f3ea">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e2ddd2;border-radius:16px;overflow:hidden">
+            <tr><td style="height:6px;background:#173f35"></td></tr>
+            <tr>
+              <td style="padding:24px 32px 0">
+                <div style="font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#c9852b;font-weight:700">{{appName}}</div>
+                <div style="margin-top:10px;font-family:Georgia,'Times New Roman',serif;font-size:29px;line-height:1.2;color:#173f35">Assessment started</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 32px 32px;font-size:15px;line-height:1.7">
+                <p style="margin:0 0 14px">Hello {{firstName}},</p>
+                <p style="margin:0 0 18px">{{pmName}} has started <strong>{{cycleName}}</strong>.</p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #e8e1d6;border-radius:12px;background:#fcfaf6">
+                  <tr><td style="padding:14px 18px;color:#6b746d;font-size:12px;text-transform:uppercase;letter-spacing:1px">Assessment window</td><td style="padding:14px 18px;text-align:right;color:#1f2a24">{{startDate}} to {{endDate}}</td></tr>
+                </table>
+                <a href="{{assessmentUrl}}" style="display:inline-block;padding:13px 22px;border-radius:8px;background:#173f35;color:#ffffff;text-decoration:none;font-weight:700">Open assessment</a>
+              </td>
+            </tr>
+            <tr><td style="padding:18px 32px;background:#fcfaf5;border-top:1px solid #ece5db;color:#6f776f;font-size:12px;line-height:1.5">A follow-up notification is sent after submission or when review begins.</td></tr>
+          </table>
+        </td>
+      </tr>
     </table>
   </body>
 </html>

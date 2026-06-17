@@ -43,7 +43,52 @@ function normalizeQuery(params: Record<string, unknown>): Record<string, unknown
   };
 }
 
+function uniqueRegionIds(regionIds: string[] | undefined): string[] {
+  return [...new Set(regionIds ?? [])];
+}
+
+function regionIdsFromScope(scope: {
+  regionIds?: string[];
+  regions?: Array<{ regionId?: string; region?: { id: string } }>;
+}): string[] {
+  if (scope.regionIds) return uniqueRegionIds(scope.regionIds);
+  return uniqueRegionIds(
+    scope.regions?.map((entry) => entry.regionId ?? entry.region?.id).filter(Boolean) as string[],
+  );
+}
+
+function cycleRegionRows(regionIds: string[] | undefined) {
+  return uniqueRegionIds(regionIds).map((regionId) => ({ regionId }));
+}
+
+function regionScopeForUsers(scope: {
+  regionIds?: string[];
+  regions?: Array<{ regionId?: string; region?: { id: string } }>;
+}): Prisma.UserWhereInput {
+  const scopedRegionIds = regionIdsFromScope(scope);
+  return scopedRegionIds.length > 0 ? { regionId: { in: scopedRegionIds } } : {};
+}
+
+function cycleRegionOverlapWhere(scope: {
+  regionIds?: string[];
+  regions?: Array<{ regionId?: string; region?: { id: string } }>;
+}): Prisma.AssessmentCycleWhereInput {
+  const scopedRegionIds = regionIdsFromScope(scope);
+  if (scopedRegionIds.length === 0) return {};
+  return {
+    OR: [{ regions: { none: {} } }, { regions: { some: { regionId: { in: scopedRegionIds } } } }],
+  };
+}
+
 const cycleStructureInclude = {
+  regions: {
+    include: {
+      region: {
+        select: { id: true, name: true, code: true, status: true },
+      },
+    },
+    orderBy: { region: { name: 'asc' } },
+  },
   sections: {
     orderBy: { order: 'asc' },
     include: {
@@ -53,6 +98,10 @@ const cycleStructureInclude = {
       },
     },
   },
+} satisfies Prisma.AssessmentCycleInclude;
+
+const cycleRegionInclude = {
+  regions: cycleStructureInclude.regions,
 } satisfies Prisma.AssessmentCycleInclude;
 
 function questionCreateData(
@@ -189,9 +238,16 @@ async function createParticipationSnapshot(
 ): Promise<void> {
   const cycle = await tx.assessmentCycle.findUnique({
     where: { id: cycleId },
-    select: { id: true, targetRoles: true, endDate: true },
+    select: {
+      id: true,
+      targetRoles: true,
+      endDate: true,
+      regions: { select: { regionId: true } },
+    },
   });
   if (!cycle) return;
+  const regionIds = cycle.regions.map((region) => region.regionId);
+  const userRegionScope = regionScopeForUsers({ regionIds });
 
   const pms = cycle.targetRoles.includes('PM')
     ? await tx.user.findMany({
@@ -199,8 +255,13 @@ async function createParticipationSnapshot(
           deletedAt: null,
           status: 'active',
           roles: { some: { role: { name: 'PM' } } },
+          ...userRegionScope,
         },
-        select: { id: true, supervisorId: true },
+        select: {
+          id: true,
+          supervisorId: true,
+          supervisor: { select: { regionId: true } },
+        },
       })
     : [];
   const stakeholderRoles = cycle.targetRoles.filter(
@@ -210,11 +271,12 @@ async function createParticipationSnapshot(
     stakeholderRoles.length > 0
       ? await tx.pmAssignment.findMany({
           where: {
-            pm: { deletedAt: null, status: 'active' },
+            pm: { deletedAt: null, status: 'active', ...userRegionScope },
             assignee: {
               deletedAt: null,
               status: 'active',
               roles: { some: { role: { name: { in: stakeholderRoles } } } },
+              ...userRegionScope,
             },
           },
           select: { pmId: true, assigneeId: true },
@@ -232,7 +294,17 @@ async function createParticipationSnapshot(
     });
     await tx.supervisorCommentary.createMany({
       data: pms
-        .filter((pm): pm is typeof pm & { supervisorId: string } => Boolean(pm.supervisorId))
+        .filter(
+          (
+            pm,
+          ): pm is typeof pm & {
+            supervisorId: string;
+            supervisor: { regionId: string | null } | null;
+          } =>
+            Boolean(pm.supervisorId) &&
+            (regionIds.length === 0 ||
+              Boolean(pm.supervisor?.regionId && regionIds.includes(pm.supervisor.regionId))),
+        )
         .map((pm) => ({
           assessmentCycleId: cycle.id,
           pmId: pm.id,
@@ -344,7 +416,7 @@ export const AssessmentCycleRepository = {
   },
 
   async findAll(params: Record<string, unknown>) {
-    const { templateId, ...queryParams } = params;
+    const { templateId, regionId, ...queryParams } = params;
     const query = QueryBuilder.build(normalizeQuery(queryParams), {
       allowedFilterFields: [...AssessmentCycleAllowedFilters],
       allowedSortFields: [...AssessmentCycleAllowedSortFields],
@@ -358,6 +430,13 @@ export const AssessmentCycleRepository = {
         ? {
             sections: {
               some: { sourceSection: { templateId } },
+            },
+          }
+        : {}),
+      ...(typeof regionId === 'string'
+        ? {
+            regions: {
+              some: { regionId },
             },
           }
         : {}),
@@ -380,10 +459,12 @@ export const AssessmentCycleRepository = {
     const {
       status = 'DRAFT',
       sections,
+      regionIds,
       classificationThresholds,
       roleTemplateIds: requestedRoleTemplateIds,
       ...cycleData
     } = data;
+    const regions = cycleRegionRows(regionIds);
     return prisma.$transaction(async (tx) => {
       let cycle: IAssessmentCycle;
       if (data.creationMode === 'CUSTOM') {
@@ -393,6 +474,7 @@ export const AssessmentCycleRepository = {
             roleTemplateIds: {},
             classificationThresholds: classificationThresholds as Prisma.InputJsonValue | undefined,
             status,
+            regions: regions.length ? { create: regions } : undefined,
             sections: sections?.length ? { create: customSectionCreateData(sections) } : undefined,
           },
           include: cycleStructureInclude,
@@ -449,6 +531,7 @@ export const AssessmentCycleRepository = {
                 classificationThresholds:
                   thresholdTemplate.classificationThresholds as Prisma.InputJsonValue,
                 status,
+                regions: regions.length ? { create: regions } : undefined,
                 sections: { create: copiedSections },
               }
             : {
@@ -458,6 +541,7 @@ export const AssessmentCycleRepository = {
                   | Prisma.InputJsonValue
                   | undefined,
                 status,
+                regions: regions.length ? { create: regions } : undefined,
               },
           include: cycleStructureInclude,
         })) as IAssessmentCycle;
@@ -473,11 +557,20 @@ export const AssessmentCycleRepository = {
       select: { id: true },
     });
     if (!existing) return null;
-    return prisma.assessmentCycle.update({
-      where: { id },
-      data,
-      include: cycleStructureInclude,
-    }) as Promise<IAssessmentCycle>;
+    const { regionIds, ...cycleData } = data;
+    return prisma.$transaction(async (tx) => {
+      if (regionIds) {
+        await tx.assessmentCycleRegion.deleteMany({ where: { assessmentCycleId: id } });
+      }
+      return (await tx.assessmentCycle.update({
+        where: { id },
+        data: {
+          ...cycleData,
+          regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
+        },
+        include: cycleStructureInclude,
+      })) as IAssessmentCycle;
+    });
   },
 
   softDelete(id: string) {
@@ -565,7 +658,13 @@ export const AssessmentCycleRepository = {
     }) as Promise<IAssessmentCycle | null>;
   },
 
-  findOverlapping(cycle: { id?: string; targetRoles: RoleName[]; startDate: Date; endDate: Date }) {
+  findOverlapping(cycle: {
+    id?: string;
+    targetRoles: RoleName[];
+    startDate: Date;
+    endDate: Date;
+    regionIds?: string[];
+  }) {
     return prisma.assessmentCycle.findFirst({
       where: {
         deletedAt: null,
@@ -574,6 +673,7 @@ export const AssessmentCycleRepository = {
         ...(cycle.id ? { id: { not: cycle.id } } : {}),
         startDate: { lte: cycle.endDate },
         endDate: { gte: cycle.startDate },
+        ...cycleRegionOverlapWhere(cycle),
       },
     });
   },
@@ -590,6 +690,7 @@ export const AssessmentCycleRepository = {
         startDate: { lte: new Date() },
         endDate: { gte: new Date() },
       },
+      include: cycleRegionInclude,
       orderBy: { startDate: 'desc' },
     });
   },
@@ -598,35 +699,42 @@ export const AssessmentCycleRepository = {
     await prisma.$transaction((tx) => createParticipationSnapshot(tx, cycleId));
   },
 
-  findTargetUsers(cycle: Pick<IAssessmentCycle, 'targetRoles'>) {
+  findTargetUsers(cycle: Pick<IAssessmentCycle, 'targetRoles'> & { regionIds?: string[] }) {
     return prisma.user.findMany({
       where: {
         deletedAt: null,
         status: 'active',
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+        ...regionScopeForUsers(cycle),
       },
       select: { id: true, firstName: true, email: true },
       orderBy: { firstName: 'asc' },
     });
   },
 
-  findTargetUserDiagnostics(cycle: Pick<IAssessmentCycle, 'targetRoles'>) {
+  findTargetUserDiagnostics(
+    cycle: Pick<IAssessmentCycle, 'targetRoles'> & { regionIds?: string[] },
+  ) {
     return prisma.user.groupBy({
       by: ['status'],
       where: {
         deletedAt: null,
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+        ...regionScopeForUsers(cycle),
       },
       _count: { _all: true },
     });
   },
 
-  findUsersWithoutAttempt(cycle: Pick<IAssessmentCycle, 'id' | 'targetRoles'>) {
+  findUsersWithoutAttempt(
+    cycle: Pick<IAssessmentCycle, 'id' | 'targetRoles'> & { regionIds?: string[] },
+  ) {
     return prisma.user.findMany({
       where: {
         deletedAt: null,
         status: 'active',
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+        ...regionScopeForUsers(cycle),
         assessmentAttempts: {
           none: {
             assessmentCycleId: cycle.id,
@@ -641,14 +749,18 @@ export const AssessmentCycleRepository = {
     });
   },
 
-  async findPendingFeedbackAssignments(cycle: Pick<IAssessmentCycle, 'id' | 'targetRoles'>) {
+  async findPendingFeedbackAssignments(
+    cycle: Pick<IAssessmentCycle, 'id' | 'targetRoles'> & { regionIds?: string[] },
+  ) {
+    const userRegionScope = regionScopeForUsers(cycle);
     const assignments = await prisma.pmAssignment.findMany({
       where: {
-        pm: { deletedAt: null, status: 'active' },
+        pm: { deletedAt: null, status: 'active', ...userRegionScope },
         assignee: {
           deletedAt: null,
           status: 'active',
           roles: { some: { role: { name: { in: cycle.targetRoles } } } },
+          ...userRegionScope,
         },
       },
       include: {
@@ -689,6 +801,7 @@ export const AssessmentCycleRepository = {
         startDate: { lte: now },
         endDate: { gt: now },
       },
+      include: cycleRegionInclude,
       orderBy: { endDate: 'asc' },
     });
   },

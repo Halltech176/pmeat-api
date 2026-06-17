@@ -52,7 +52,7 @@ function payload(templateId: string, overrides: Record<string, unknown> = {}) {
 
 describe('AssessmentCycle routes', () => {
   it('creates, lists, reads, updates, publishes, cancels, and rejects old fields', async () => {
-    const { token, template } = await authContext();
+    const { token, template, region } = await authContext();
 
     await request(app)
       .post('/api/v1/assessment-cycles')
@@ -65,16 +65,26 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         ...payload(template.id),
-        startDate: '2026-04-15',
-        endDate: '2026-04-16',
+        startDate: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+        endDate: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      })
+      .expect(201);
+
+    await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...payload(template.id),
+        startDate: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+        endDate: new Date(Date.now() - 86_400_000).toISOString(),
       })
       .expect(400)
       .expect((res) => {
         expect(res.body.error.details).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              field: 'startDate',
-              message: 'Assessment cycle start date cannot be in the past.',
+              field: 'endDate',
+              message: 'Assessment cycle end date cannot be in the past.',
             }),
           ]),
         );
@@ -86,11 +96,15 @@ describe('AssessmentCycle routes', () => {
       .send(
         payload(template.id, {
           frontendUrl: 'https://portal.example.com/custom-assessment',
+          regionIds: [region.id],
         }),
       )
       .expect(201);
     const id = created.body.data.id;
-    expect(created.body.data.regionId).toBeUndefined();
+    expect(created.body.data.regionIds).toEqual([region.id]);
+    expect(created.body.data.regions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: region.id })]),
+    );
     expect(created.body.data.classificationThresholds).toBeUndefined();
     expect(created.body.data.status).toBe('DRAFT');
     expect(created.body.data.frontendUrl).toBe('https://portal.example.com/custom-assessment');
@@ -210,6 +224,44 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect((res) => expect(res.body.data.status).toBe('UNDER_REVIEW'));
+  });
+
+  it('hides region-scoped active cycles from users outside the selected region', async () => {
+    const { token, template, region } = await authContext();
+    const pm = await createTestUser(RoleNames.PM);
+    const otherRegion = await prisma.region.create({
+      data: { name: `Hidden Route Region ${Date.now()}`, code: `HIDDEN-${Date.now()}` },
+    });
+    await prisma.user.update({ where: { id: pm.id }, data: { regionId: otherRegion.id } });
+
+    const created = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send(payload(template.id, { name: 'Regional Only Cycle', regionIds: [region.id] }))
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${created.body.data.id}/publish`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    await prisma.assessmentCycle.update({
+      where: { id: created.body.data.id as string },
+      data: {
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+        status: 'ACTIVE',
+      },
+    });
+
+    await request(app)
+      .get('/api/v1/assessment-cycles/active/me')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        const cycles = res.body.data as Array<{ id: string }>;
+        expect(cycles.map((item) => item.id)).not.toContain(created.body.data.id as string);
+      });
   });
 
   it('supports template-free custom drafts with inline or incrementally added questions', async () => {

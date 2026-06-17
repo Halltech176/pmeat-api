@@ -146,6 +146,76 @@ describe('Analytics routes', () => {
       });
   });
 
+  it('filters assessment flow analytics by region', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const [regionA, regionB] = await Promise.all([
+      prisma.region.create({ data: { name: 'Analytics Region A', code: 'ANA' } }),
+      prisma.region.create({ data: { name: 'Analytics Region B', code: 'ANB' } }),
+    ]);
+    const [pmA, pmB] = await Promise.all([
+      UserRepository.create({
+        firstName: 'Region',
+        lastName: 'Alpha',
+        email: 'flow-region-a@test.com',
+        status: 'active',
+        roles: [pmRole.id],
+        regionId: regionA.id,
+      }),
+      UserRepository.create({
+        firstName: 'Region',
+        lastName: 'Beta',
+        email: 'flow-region-b@test.com',
+        status: 'active',
+        roles: [pmRole.id],
+        regionId: regionB.id,
+      }),
+    ]);
+    const template = await prisma.assessmentTemplate.create({
+      data: { name: 'Analytics Regional Flow Template', isActive: true, status: 'ACTIVE' },
+    });
+    const cycle = await prisma.assessmentCycle.create({
+      data: {
+        name: 'Analytics Regional Flow Cycle',
+        frequency: 'QUARTERLY',
+        startDate: new Date('2026-06-01T00:00:00.000Z'),
+        endDate: new Date('2026-06-30T23:59:59.999Z'),
+        reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
+        roleTemplateIds: { PM: template.id },
+        targetRoles: [RoleNames.PM],
+        status: 'ACTIVE',
+        createdById: admin.id,
+        regions: { create: [{ regionId: regionA.id }] },
+      },
+    });
+    await prisma.assessmentParticipant.createMany({
+      data: [
+        {
+          assessmentCycleId: cycle.id,
+          userId: pmA.id,
+          role: RoleNames.PM,
+          status: 'IN_PROGRESS',
+        },
+        {
+          assessmentCycleId: cycle.id,
+          userId: pmB.id,
+          role: RoleNames.PM,
+          status: 'IN_PROGRESS',
+        },
+      ],
+    });
+
+    await request(app)
+      .get(`/api/v1/analytics/admin/assessment-flows?regionId=${regionA.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.filters.regionId).toBe(regionA.id);
+        expect(res.body.data.cycles.total).toBe(1);
+        expect(res.body.data.participants.total).toBe(1);
+      });
+  });
+
   it('returns insight analytics for completed PM reports', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });

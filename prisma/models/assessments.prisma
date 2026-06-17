@@ -132,6 +132,7 @@ model AssessmentCycle {
   supervisorCommentaries SupervisorCommentary[]
   results                AssessmentResult[]
   exports                ReportExport[]
+  regions                AssessmentCycleRegion[]
 
   @@index([status])
   @@index([frequency])
@@ -141,6 +142,20 @@ model AssessmentCycle {
   @@index([status, startDate, endDate])
   @@index([deletedAt])
   @@map("assessment_cycles")
+}
+
+model AssessmentCycleRegion {
+  assessmentCycleId String   @map("assessment_cycle_id") @db.Uuid
+  regionId          String   @map("region_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  assessmentCycle AssessmentCycle @relation(fields: [assessmentCycleId], references: [id], onDelete: Cascade)
+  region          Region          @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([assessmentCycleId, regionId])
+  @@index([regionId])
+  @@index([assessmentCycleId])
+  @@map("assessment_cycle_regions")
 }
 
 model AssessmentCycleSection {

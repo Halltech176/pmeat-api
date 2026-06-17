@@ -26,6 +26,14 @@ export function serializeAssessmentCycle(
     endDate: cycle.endDate,
     frontendUrl: cycle.frontendUrl ?? null,
     roleTemplateIds: cycle.roleTemplateIds ?? {},
+    regionIds: cycle.regions?.map(({ region }) => region.id) ?? [],
+    regions:
+      cycle.regions?.map(({ region }) => ({
+        id: region.id,
+        name: region.name,
+        code: region.code,
+        status: region.status,
+      })) ?? [],
     targetRoles: cycle.targetRoles,
     status: cycle.status,
     publishedAt: cycle.publishedAt,

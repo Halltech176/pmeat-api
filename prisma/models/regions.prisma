@@ -8,6 +8,7 @@ model Region {
   updatedAt DateTime     @updatedAt @map("updated_at")
 
   users User[]
+  cycleRegions AssessmentCycleRegion[]
 
   @@unique([code])
   @@index([status, name])

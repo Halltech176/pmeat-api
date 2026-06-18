@@ -61,7 +61,7 @@ assessmentTemplateRoutes.post(
   AssessmentTemplateController.activate,
 );
 assessmentTemplateRoutes.post(
-  '/:id/deactivate',
+  '/:id/draft',
   authorize('assessmentTemplate.deactivate'),
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),

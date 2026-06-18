@@ -500,7 +500,7 @@ describe('AssessmentTemplate routes', () => {
     });
 
     await request(app)
-      .post(`/api/v1/assessment-templates/${created.body.data.id}/deactivate`)
+      .post(`/api/v1/assessment-templates/${created.body.data.id}/draft`)
       .set('Authorization', `Bearer ${token}`)
       .expect(422);
   });

@@ -72,11 +72,7 @@ export const onboardUserSchema = onboardUserInputSchema
       });
     }
 
-    if (
-      value.roleId &&
-      value.roleIds?.length &&
-      !value.roleIds.includes(value.roleId)
-    ) {
+    if (value.roleId && value.roleIds?.length && !value.roleIds.includes(value.roleId)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['roleIds'],

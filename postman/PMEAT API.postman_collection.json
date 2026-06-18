@@ -5,6 +5,16 @@
     "description": "Generated from the Express router inventory. Field semantics, response formats, access rules, and end-to-end workflows are documented in .codex-docs/POSTMAN_API_DOCUMENTATION.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
   "event": [
     {
       "listen": "test",
@@ -35,7 +45,9 @@
           "request": {
             "method": "GET",
             "header": [],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/health",
               "host": [
@@ -131,7 +143,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/login. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/login. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -150,7 +162,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/login/social",
               "host": [
@@ -163,7 +177,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/login/social. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/login/social. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -212,7 +226,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/refresh-token",
               "host": [
@@ -224,7 +240,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/refresh-token. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/refresh-token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -243,7 +259,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/forgot-password",
               "host": [
@@ -255,7 +273,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/forgot-password. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/forgot-password. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -274,7 +292,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/request-invite-link",
               "host": [
@@ -286,7 +306,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/request-invite-link. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/request-invite-link. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -294,7 +314,9 @@
           "request": {
             "method": "GET",
             "header": [],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/invite-status/:token",
               "host": [
@@ -307,7 +329,7 @@
               ],
               "query": []
             },
-            "description": "Retrieve /auth/invite-status/:token. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Retrieve /auth/invite-status/:token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -326,7 +348,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/reset-password",
               "host": [
@@ -338,7 +362,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/reset-password. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/reset-password. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -357,7 +381,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/accept-invite",
               "host": [
@@ -369,7 +395,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/accept-invite. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/accept-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -388,7 +414,9 @@
                 "disabled": true
               }
             ],
-            
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/accept-invite/social",
               "host": [
@@ -401,7 +429,7 @@
               ],
               "query": []
             },
-            "description": "Create or execute /auth/accept-invite/social. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Create or execute /auth/accept-invite/social. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -420,7 +448,7 @@
               ],
               "query": []
             },
-            "description": "Retrieve /auth/me. See the PMEAT Postman API documentation for fields and business rules."
+            "description": "Retrieve /auth/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         }
       ]

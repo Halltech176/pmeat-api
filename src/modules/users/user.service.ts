@@ -557,11 +557,7 @@ export const UserService = {
     return serializeUser(user);
   },
 
-  async assignSupervisorToUser(
-    userId: string,
-    supervisorId: string,
-    scope?: UserMutationScope,
-  ) {
+  async assignSupervisorToUser(userId: string, supervisorId: string, scope?: UserMutationScope) {
     await assertAdminSelfMutationAllowed(userId, scope, 'change the supervisor for');
     if (userId === supervisorId) throw BadRequestError('A user cannot supervise themselves');
 

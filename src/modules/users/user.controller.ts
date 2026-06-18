@@ -152,15 +152,11 @@ export const UserController = {
   assignRoles: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User roles updated successfully.',
-      data: await UserService.assignRolesToUser(
-        req.params.id,
-        req.body.roleIds as string[],
-        {
-          actorId: req.currentUser?.id.toString(),
-          actorRole: req.currentUserRole,
-          actorRoles: req.currentUserRoleNames,
-        },
-      ),
+      data: await UserService.assignRolesToUser(req.params.id, req.body.roleIds as string[], {
+        actorId: req.currentUser?.id.toString(),
+        actorRole: req.currentUserRole,
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
   assignSupervisor: asyncWrapper(async (req: Request, res: Response) =>
@@ -216,14 +212,11 @@ export const UserController = {
   unassignSupervisor: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Supervisor assignment removed successfully.',
-      data: await UserService.unassignSupervisorFromUser(
-        req.params.id,
-        {
-          actorId: req.currentUser?.id.toString(),
-          actorRole: req.currentUserRole,
-          actorRoles: req.currentUserRoleNames,
-        },
-      ),
+      data: await UserService.unassignSupervisorFromUser(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRole: req.currentUserRole,
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
 };

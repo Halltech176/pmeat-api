@@ -1,5 +1,10 @@
 import { UserStatus } from '../../common/constants/app.constants';
-import { BadRequestError, ConflictError, UnauthorizedError } from '../../common/errors/http.errors';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  UnauthorizedError,
+} from '../../common/errors/http.errors';
 import { DateUtil, PasswordUtil, TokenHashUtil, TokenUtil } from '../../common/utils/app.utils';
 import { appConfig, jwtConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
@@ -270,6 +275,9 @@ export const AuthService = {
     const hashed = TokenHashUtil.hash(token);
     const user = await AuthRepository.findUserByResetToken(hashed);
     if (!user) throw BadRequestError('Invalid or expired token');
+    if (await isAdminUser(user.id)) {
+      throw ForbiddenError('Admin users cannot change their password through this flow.');
+    }
 
     await AuthRepository.updateUser(user.id, {
       password: await PasswordUtil.hash(newPassword),

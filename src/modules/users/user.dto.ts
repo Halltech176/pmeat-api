@@ -45,13 +45,49 @@ const onboardUserBaseSchema = createUserSchema.omit({
   status: true,
 });
 
-export const onboardUserSchema = onboardUserBaseSchema.extend({
-  roleId: uuidSchema,
+const onboardUserInputSchema = onboardUserBaseSchema.extend({
+  roleId: uuidSchema.optional(),
+  roleIds: z.array(uuidSchema).min(1).optional(),
   supervisorId: uuidSchema.optional(),
   pmId: uuidSchema.optional(),
   lciIds: z.array(uuidSchema).optional(),
   frontendUrl: urlSchema.optional(),
 });
+
+export const onboardUserSchema = onboardUserInputSchema
+  .superRefine((value, ctx) => {
+    if (!value.roleId && !value.roleIds?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['roleId'],
+        message: 'roleId or roleIds is required',
+      });
+    }
+
+    if ((value.roleIds?.length ?? 0) > 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['roleIds'],
+        message: 'Only one role can be provided when onboarding a user',
+      });
+    }
+
+    if (
+      value.roleId &&
+      value.roleIds?.length &&
+      !value.roleIds.includes(value.roleId)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['roleIds'],
+        message: 'roleIds must contain the supplied roleId',
+      });
+    }
+  })
+  .transform(({ roleIds, roleId, ...rest }) => ({
+    ...rest,
+    roleId: roleId ?? roleIds![0],
+  }));
 
 export const onboardUsersSchema = z.union([
   onboardUserSchema,

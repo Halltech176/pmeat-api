@@ -112,25 +112,41 @@ export const UserController = {
   update: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User updated successfully.',
-      data: await UserService.updateUser(req.params.id, req.body),
+      data: await UserService.updateUser(req.params.id, req.body, {
+        actorId: req.currentUser?.id.toString(),
+        actorRole: req.currentUserRole,
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
   suspend: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User access has been marked inactive.',
-      data: await UserService.suspendUser(req.params.id, req.currentUser?.id.toString()),
+      data: await UserService.suspendUser(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRole: req.currentUserRole,
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
   reactivate: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User access has been restored.',
-      data: await UserService.reactivateUser(req.params.id, req.currentUser?.id.toString()),
+      data: await UserService.reactivateUser(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRole: req.currentUserRole,
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
   remove: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User removed successfully.',
-      data: await UserService.softDeleteUser(req.params.id, req.currentUser?.id.toString()),
+      data: await UserService.softDeleteUser(req.params.id, {
+        actorId: req.currentUser?.id.toString(),
+        actorRole: req.currentUserRole,
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
   assignRoles: asyncWrapper(async (req: Request, res: Response) =>
@@ -139,7 +155,11 @@ export const UserController = {
       data: await UserService.assignRolesToUser(
         req.params.id,
         req.body.roleIds as string[],
-        req.currentUser?.id.toString(),
+        {
+          actorId: req.currentUser?.id.toString(),
+          actorRole: req.currentUserRole,
+          actorRoles: req.currentUserRoleNames,
+        },
       ),
     }),
   ),
@@ -149,7 +169,11 @@ export const UserController = {
       data: await UserService.assignSupervisorToUser(
         req.params.id,
         req.body.supervisorId as string,
-        req.currentUser?.id.toString(),
+        {
+          actorId: req.currentUser?.id.toString(),
+          actorRole: req.currentUserRole,
+          actorRoles: req.currentUserRoleNames,
+        },
       ),
     }),
   ),
@@ -194,7 +218,11 @@ export const UserController = {
       message: 'Supervisor assignment removed successfully.',
       data: await UserService.unassignSupervisorFromUser(
         req.params.id,
-        req.currentUser?.id.toString(),
+        {
+          actorId: req.currentUser?.id.toString(),
+          actorRole: req.currentUserRole,
+          actorRoles: req.currentUserRoleNames,
+        },
       ),
     }),
   ),

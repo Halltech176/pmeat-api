@@ -116,6 +116,12 @@ type OnboardingScope = {
   actorRegionId?: string | null;
 };
 
+type UserMutationScope = {
+  actorId?: string;
+  actorRole?: string;
+  actorRoles?: string[];
+};
+
 type RoleLike = { id: string; name: RoleName };
 
 function roleNames(roles: RoleLike[]): RoleName[] {
@@ -130,6 +136,25 @@ function invitationRoleLabel(roles: RoleLike[]): string {
 
 function hasOnboardRole(roles: RoleLike[], roleName: RoleName): boolean {
   return roles.some((role) => role.name === roleName);
+}
+
+function isAdminActor(scope?: UserMutationScope): boolean {
+  return Boolean(
+    scope?.actorRole === RoleNames.ADMIN || scope?.actorRoles?.includes(RoleNames.ADMIN),
+  );
+}
+
+async function assertAdminSelfMutationAllowed(
+  targetUserId: string,
+  scope: UserMutationScope | undefined,
+  action: string,
+): Promise<void> {
+  if (!scope?.actorId || scope.actorId !== targetUserId || !isAdminActor(scope)) return;
+
+  const actor = await UserRepository.findById(scope.actorId);
+  if (actor && UserPolicy.hasRole(actor, RoleNames.ADMIN)) {
+    throw ForbiddenError(`Admin users cannot ${action} themselves.`);
+  }
 }
 
 function assertAdminInviteAllowed(roles: RoleLike[]): void {
@@ -457,7 +482,8 @@ export const UserService = {
       : UserListResult;
   },
 
-  async updateUser(id: string, dto: UpdateUserDto) {
+  async updateUser(id: string, dto: UpdateUserDto, scope?: UserMutationScope) {
+    await assertAdminSelfMutationAllowed(id, scope, 'update');
     const user = await UserRepository.update(id, dto as never);
     if (!user) throw NotFoundError('User not found');
 
@@ -469,12 +495,13 @@ export const UserService = {
     return serializeUser(user);
   },
 
-  async suspendUser(id: string, actorId?: string) {
+  async suspendUser(id: string, scope?: UserMutationScope) {
+    await assertAdminSelfMutationAllowed(id, scope, 'deactivate');
     const user = await UserRepository.suspend(id);
     if (!user) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.USER_SUSPENDED, {
-      actorId,
+      actorId: scope?.actorId,
       userId: id,
       email: user.email,
       firstName: user.firstName,
@@ -483,12 +510,12 @@ export const UserService = {
     return serializeUser(user);
   },
 
-  async reactivateUser(id: string, actorId?: string) {
+  async reactivateUser(id: string, scope?: UserMutationScope) {
     const user = await UserRepository.reactivate(id);
     if (!user) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.USER_REACTIVATED, {
-      actorId,
+      actorId: scope?.actorId,
       userId: id,
       email: user.email,
       firstName: user.firstName,
@@ -497,19 +524,21 @@ export const UserService = {
     return serializeUser(user);
   },
 
-  async softDeleteUser(id: string, actorId?: string) {
+  async softDeleteUser(id: string, scope?: UserMutationScope) {
+    await assertAdminSelfMutationAllowed(id, scope, 'delete');
     const user = await UserRepository.softDelete(id);
     if (!user) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.USER_DELETED, {
-      actorId,
+      actorId: scope?.actorId,
       userId: id,
     });
 
     return serializeUser(user);
   },
 
-  async assignRolesToUser(userId: string, roleIds: string[], actorId?: string) {
+  async assignRolesToUser(userId: string, roleIds: string[], scope?: UserMutationScope) {
+    await assertAdminSelfMutationAllowed(userId, scope, 'change roles for');
     const existingRoles = await Promise.all(roleIds.map((id) => RoleRepository.findById(id)));
     if (existingRoles.some((role) => !role))
       throw BadRequestError('One or more roles do not exist');
@@ -520,7 +549,7 @@ export const UserService = {
     if (!user) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.ROLE_ASSIGNED, {
-      actorId,
+      actorId: scope?.actorId,
       userId,
       newValue: { roleIds },
     });
@@ -528,7 +557,12 @@ export const UserService = {
     return serializeUser(user);
   },
 
-  async assignSupervisorToUser(userId: string, supervisorId: string, actorId?: string) {
+  async assignSupervisorToUser(
+    userId: string,
+    supervisorId: string,
+    scope?: UserMutationScope,
+  ) {
+    await assertAdminSelfMutationAllowed(userId, scope, 'change the supervisor for');
     if (userId === supervisorId) throw BadRequestError('A user cannot supervise themselves');
 
     const [user, supervisor] = await Promise.all([
@@ -543,7 +577,7 @@ export const UserService = {
     if (!updated) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
-      actorId,
+      actorId: scope?.actorId,
       userId,
       newValue: { supervisorId },
     });
@@ -551,7 +585,8 @@ export const UserService = {
     return serializeUser(updated);
   },
 
-  async unassignSupervisorFromUser(userId: string, actorId?: string) {
+  async unassignSupervisorFromUser(userId: string, scope?: UserMutationScope) {
+    await assertAdminSelfMutationAllowed(userId, scope, 'remove the supervisor for');
     const user = await UserRepository.findById(userId);
     if (!user) throw NotFoundError('User not found');
     if (UserPolicy.hasRole(user, RoleNames.PM)) {
@@ -564,7 +599,7 @@ export const UserService = {
     if (!updated) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
-      actorId,
+      actorId: scope?.actorId,
       userId,
       newValue: { supervisorId: null },
     });

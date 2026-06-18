@@ -5,6 +5,7 @@ import { prisma } from '@/database/prisma';
 import { RoleRepository } from '@/modules/roles/role.repository';
 import { UserRepository } from '@/modules/users/user.repository';
 import { UserService } from '@/modules/users/user.service';
+import { onboardUserSchema } from '@/modules/users/user.dto';
 import { seedTestRegion } from '../../../tests/helpers/db.helper';
 
 describe('UserService', () => {
@@ -112,6 +113,38 @@ describe('UserService', () => {
         { actorId: actor.id.toString(), actorRole: RoleNames.BA, actorRoles: [RoleNames.BA] },
       ),
     ).rejects.toThrow('Onboarder role cannot onboard users');
+  });
+
+  it('accepts legacy roleIds input when onboarding', async () => {
+    const role = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const actor = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'legacy-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [(await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] })).id],
+    });
+
+    const input = {
+      firstName: 'Legacy',
+      lastName: 'User',
+      email: 'legacy-roleids-service@test.com',
+      regionId,
+      roleIds: [role.id],
+    };
+
+    const parsed = await onboardUserSchema.parseAsync(input);
+    const onboarded = await UserService.onboardUser(parsed, {
+      actorId: actor.id,
+      actorRole: RoleNames.ADMIN,
+      actorRoles: [RoleNames.ADMIN],
+    });
+
+    expect(onboarded).toMatchObject({
+      email: 'legacy-roleids-service@test.com',
+      roles: [RoleNames.LCI],
+    });
   });
 
   it('blocks onboarding additional admin users', async () => {
@@ -485,6 +518,38 @@ describe('UserService', () => {
         }),
       }),
     ]);
+  });
+
+  it('blocks admins from mutating their own account through management actions', async () => {
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'self-protected-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+      regionId,
+    });
+    const scope = {
+      actorId: admin.id,
+      actorRole: RoleNames.ADMIN,
+      actorRoles: [RoleNames.ADMIN],
+    };
+
+    await expect(UserService.updateUser(admin.id, { firstName: 'Changed' }, scope)).rejects.toThrow(
+      'Admin users cannot update themselves.',
+    );
+    await expect(UserService.suspendUser(admin.id, scope)).rejects.toThrow(
+      'Admin users cannot deactivate themselves.',
+    );
+    await expect(UserService.softDeleteUser(admin.id, scope)).rejects.toThrow(
+      'Admin users cannot delete themselves.',
+    );
+    await expect(UserService.assignRolesToUser(admin.id, [pmRole.id], scope)).rejects.toThrow(
+      'Admin users cannot change roles for themselves.',
+    );
   });
 
   it('assigns supervisors only to PM users and scopes supervisor lists', async () => {

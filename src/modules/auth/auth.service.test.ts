@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { TokenHashUtil } from '@/common/utils/app.utils';
+import { RoleNames } from '@/common/constants/app.constants';
 import { BackgroundJobService } from '@/jobs/background-job.service';
 import { JobEvents } from '@/jobs/job.types';
 import { AuthService } from '@/modules/auth/auth.service';
+import { RoleRepository } from '@/modules/roles/role.repository';
 import { SocialAuthService } from '@/modules/auth/social-auth.service';
 import { prisma } from '@/database/prisma';
 import { UserRepository } from '@/modules/users/user.repository';
@@ -364,6 +366,30 @@ describe('AuthService', () => {
     );
     await expect(AuthService.resetPassword('missing', 'Password2!')).rejects.toThrow(
       'Invalid or expired token',
+    );
+  });
+
+  it('blocks admin password resets even when a reset token exists', async () => {
+    const token = TokenHashUtil.generate();
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const user = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'admin-reset@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetPasswordToken: token.hashed,
+        resetPasswordTokenExpiresAt: new Date(Date.now() + 10000),
+      },
+    });
+
+    await expect(AuthService.resetPassword(token.raw, 'Password2!')).rejects.toThrow(
+      'Admin users cannot change their password through this flow.',
     );
   });
 

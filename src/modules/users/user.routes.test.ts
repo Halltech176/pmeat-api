@@ -354,6 +354,31 @@ describe('User routes onboarding', () => {
       });
   });
 
+  it('accepts legacy roleIds payloads during onboarding', async () => {
+    const region = await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+
+    await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .send({
+        firstName: 'Legacy',
+        lastName: 'Invitee',
+        email: 'legacy-roleids@test.com',
+        regionId: region.id,
+        roleIds: [baRole.id],
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          email: 'legacy-roleids@test.com',
+          status: 'pending',
+          roles: [RoleNames.BA],
+        });
+      });
+  });
+
   it('onboards multiple pending users with explicit regions and invite emails', async () => {
     const region = await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
@@ -551,5 +576,47 @@ describe('User routes onboarding', () => {
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .send([])
       .expect(404);
+  });
+});
+
+describe('User routes admin self-protection', () => {
+  it('blocks admins from updating, deactivating, deleting, or re-assigning their own account', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const authHeader = { Authorization: `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}` };
+
+    await request(app)
+      .patch(`/api/v1/users/${admin.id}`)
+      .set(authHeader)
+      .send({ firstName: 'Changed' })
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('Admin users cannot update themselves.');
+      });
+
+    await request(app)
+      .patch(`/api/v1/users/${admin.id}/suspend`)
+      .set(authHeader)
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('Admin users cannot deactivate themselves.');
+      });
+
+    await request(app)
+      .post(`/api/v1/users/${admin.id}/roles`)
+      .set(authHeader)
+      .send({ roleIds: [pmRole.id] })
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('Admin users cannot change roles for themselves.');
+      });
+
+    await request(app)
+      .delete(`/api/v1/users/${admin.id}`)
+      .set(authHeader)
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('Admin users cannot delete themselves.');
+      });
   });
 });

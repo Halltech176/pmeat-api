@@ -1620,7 +1620,7 @@
           }
         },
         {
-          "name": "POST /assessment-templates/:id/deactivate",
+          "name": "POST /assessment-templates/:id/draft",
           "request": {
             "method": "POST",
             "header": [
@@ -1636,18 +1636,18 @@
               }
             ],
             "url": {
-              "raw": "{{apiBaseUrl}}/assessment-templates/:id/deactivate",
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id/draft",
               "host": [
                 "{{apiBaseUrl}}"
               ],
               "path": [
                 "assessment-templates",
                 "{{id}}",
-                "deactivate"
+                "draft"
               ],
               "query": []
             },
-            "description": "Create or execute /assessment-templates/:id/deactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+            "description": "Create or execute /assessment-templates/:id/draft. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {

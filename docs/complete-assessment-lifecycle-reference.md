@@ -250,7 +250,7 @@ Option values and orders must be unique within the question.
 | DELETE | `/assessment-templates/questions/:id`          | Delete a question.                                        |
 | POST   | `/assessment-templates/:id/clone`              | Create a new draft copy.                                  |
 | POST   | `/assessment-templates/:id/activate`           | Validate and activate the template.                       |
-| POST   | `/assessment-templates/:id/deactivate`         | Return an eligible template to draft.                     |
+| POST   | `/assessment-templates/:id/draft`              | Return an eligible template to draft.                     |
 | DELETE | `/assessment-templates/:id`                    | Soft-delete an eligible template.                         |
 
 Template list filters:

@@ -33,7 +33,14 @@ export async function clearDatabase(): Promise<void> {
 }
 
 export function seedTestRegion() {
-  return prisma.region.create({
-    data: { name: 'Africa', code: 'AFRICA', isDefault: true, status: 'active' },
+  return prisma.region.upsert({
+    where: { code: 'AFRICA' },
+    update: { name: 'Africa', isDefault: true, status: 'active' },
+    create: {
+      name: 'Africa',
+      code: 'AFRICA',
+      isDefault: true,
+      status: 'active',
+    },
   });
 }

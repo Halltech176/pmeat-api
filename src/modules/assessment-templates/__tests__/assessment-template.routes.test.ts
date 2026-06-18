@@ -103,7 +103,7 @@ describe('AssessmentTemplate routes', () => {
       });
 
     await request(app)
-      .post(`/api/v1/assessment-templates/${id}/deactivate`)
+      .post(`/api/v1/assessment-templates/${id}/draft`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect((res) => {

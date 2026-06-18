@@ -425,7 +425,7 @@ export const AssessmentTemplateService = {
     return updated;
   },
 
-  async deactivateAssessmentTemplate(id: string, actorId: string) {
+  async moveAssessmentTemplateToDraft(id: string, actorId: string) {
     const existing = await getExisting(id);
     if (existing.status === 'DRAFT')
       throw UnprocessableError('Assessment template is already in draft.');

@@ -240,7 +240,7 @@ POST /api/v1/assessment-templates/:id/activate
 ```
 
 Activation requires at least one target role, at least one section, at least one question in every
-section, and exactly four valid classification thresholds. `POST /:id/deactivate` moves an eligible
+section, and exactly four valid classification thresholds. `POST /:id/draft` moves an eligible
 active template back to `DRAFT`; active or scheduled cycles prevent this transition.
 
 The canonical `classification` values are stable scoring keys and cannot be renamed. Use `name` as
@@ -268,7 +268,7 @@ existing cycles. Custom draft cycles may edit their own thresholds using
 | PATCH | `/assessment-templates/:id` | Updates template metadata. |
 | DELETE | `/assessment-templates/:id` | Deletes an eligible template. |
 | POST | `/assessment-templates/:id/activate` | Makes a template available for cycle creation. |
-| POST | `/assessment-templates/:id/deactivate` | Prevents future use without changing existing cycles. |
+| POST | `/assessment-templates/:id/draft` | Prevents future use without changing existing cycles. |
 | POST | `/assessment-templates/:id/clone` | Creates an editable copy. |
 | POST | `/assessment-templates/:id/sections` | Adds a section. |
 | PATCH | `/assessment-templates/sections/:id` | Updates a section. |

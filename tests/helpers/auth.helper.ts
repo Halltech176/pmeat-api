@@ -53,15 +53,18 @@ export async function createTestUser(role: RoleName = RoleNames.ADMIN) {
   const permissions = await PermissionRepository.createMany(
     actions.map((action) => ({ action, module: action.split('.')[0], description: action })),
   );
-  const roleDoc = await RoleRepository.create({
-    name: role,
-    permissions: permissions.map((permission) => permission.id),
-    isSystem: false,
-  });
+  const existingRole = await RoleRepository.findByName(role);
+  const roleDoc =
+    existingRole ??
+    (await RoleRepository.create({
+      name: role,
+      permissions: permissions.map((permission) => permission.id),
+      isSystem: false,
+    }));
   return UserRepository.create({
     firstName: 'Test',
     lastName: 'User',
-    email: role.toLowerCase() + '@test.com',
+    email: `${role.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.com`,
     password: 'Password1!',
     status: 'active',
     roles: [roleDoc.id],

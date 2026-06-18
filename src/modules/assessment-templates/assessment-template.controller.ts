@@ -62,11 +62,11 @@ export const AssessmentTemplateController = {
     }),
   ),
 
-  deactivate: asyncWrapper(async (req: Request, res: Response) =>
+  moveToDraft: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment template moved back to draft successfully.',
       data: serializeAssessmentTemplate(
-        await AssessmentTemplateService.deactivateAssessmentTemplate(req.params.id, actorId(req)),
+        await AssessmentTemplateService.moveAssessmentTemplateToDraft(req.params.id, actorId(req)),
         { includeStructure: false },
       ),
     }),

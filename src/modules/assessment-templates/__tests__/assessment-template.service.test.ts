@@ -310,7 +310,7 @@ describe('AssessmentTemplateService', () => {
     await cycleContext(created.id, 'SCHEDULED');
 
     await expect(
-      AssessmentTemplateService.deactivateAssessmentTemplate(created.id, admin.id),
+      AssessmentTemplateService.moveAssessmentTemplateToDraft(created.id, admin.id),
     ).rejects.toThrow('Assessment template cannot be deactivated');
   });
 

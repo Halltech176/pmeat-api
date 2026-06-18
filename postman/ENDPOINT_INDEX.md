@@ -53,7 +53,7 @@ Generated from Express routers. Total: **117**.
 - `PATCH /api/v1/assessment-templates/:id` - Update /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/assessment-templates/:id` - Delete /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/activate` - Create or execute /assessment-templates/:id/activate. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `POST /api/v1/assessment-templates/:id/deactivate` - Create or execute /assessment-templates/:id/deactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `POST /api/v1/assessment-templates/:id/draft` - Create or execute /assessment-templates/:id/draft. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/clone` - Create or execute /assessment-templates/:id/clone. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/sections` - Create or execute /assessment-templates/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `PATCH /api/v1/assessment-templates/sections/:id` - Update /assessment-templates/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.

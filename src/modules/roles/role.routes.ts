@@ -8,7 +8,12 @@ export const roleRoutes = Router();
 roleRoutes.use(authenticate);
 roleRoutes.get('/', RoleController.list);
 roleRoutes.get('/:id', validateRequest({ params: idParamSchema }), RoleController.getById);
-roleRoutes.post('/', authorize('roles.manage'), validateRequest({ body: createRoleSchema }), RoleController.create);
+roleRoutes.post(
+  '/',
+  authorize('roles.manage'),
+  validateRequest({ body: createRoleSchema }),
+  RoleController.create,
+);
 roleRoutes.patch(
   '/:id',
   authorize('roles.manage'),

@@ -482,6 +482,22 @@ export const UserService = {
       : UserListResult;
   },
 
+  async getStakeholders(params: Record<string, unknown>, scope?: UserAccessScope) {
+    UserPolicy.assertCanReadStakeholders(scope);
+    const actorId = scope?.actorId;
+    if (!actorId) throw ForbiddenError('Cannot access stakeholder users');
+
+    const result = await UserRepository.findStakeholders(params, {
+      actorId,
+      actorRoles: scope?.actorRoles ?? [],
+    });
+
+    return {
+      ...result,
+      data: result.data.map((user) => serializeUser(user)),
+    };
+  },
+
   async updateUser(id: string, dto: UpdateUserDto, scope?: UserMutationScope) {
     await assertAdminSelfMutationAllowed(id, scope, 'update');
     const user = await UserRepository.update(id, dto as never);

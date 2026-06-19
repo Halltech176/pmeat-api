@@ -122,6 +122,7 @@ Useful setup endpoints:
 | Method | Endpoint                    | Purpose                                                 |
 | ------ | --------------------------- | ------------------------------------------------------- |
 | POST   | `/users/onboard`            | Creates pending users and sends role-aware invitations. |
+| GET    | `/users/stakeholders`       | Lists BA/LCI stakeholders for admins or supervisors.    |
 | PATCH  | `/users/:id/supervisor`     | Assigns or replaces a PM's supervisor.                  |
 | POST   | `/users/pm-assignments`     | Assigns a BA or LCI to a PM.                            |
 | GET    | `/users/:id/assigned-users` | Lists stakeholders assigned to a PM.                    |

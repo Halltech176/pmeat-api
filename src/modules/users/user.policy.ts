@@ -143,6 +143,16 @@ export const UserPolicy = {
     }
   },
 
+  canReadStakeholders(scope?: UserAccessScope): boolean {
+    return this.isAdmin(scope) || this.isSupervisor(scope);
+  },
+
+  assertCanReadStakeholders(scope?: UserAccessScope): void {
+    if (!this.canReadStakeholders(scope)) {
+      throw ForbiddenError('Cannot access stakeholder users');
+    }
+  },
+
   assertIsPm(user: UserWithRoles, message = 'id must belong to a PM user'): void {
     if (!this.hasRole(user, RoleNames.PM)) throw BadRequestError(message);
   },

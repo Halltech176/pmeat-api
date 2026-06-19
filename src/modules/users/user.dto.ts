@@ -180,6 +180,42 @@ export const userListQuerySchema = z
     return { ...rest, 'roles.name': role };
   });
 
+const stakeholderRoleValues = [RoleNames.BA, RoleNames.LCI] as const;
+
+export const stakeholderListQuerySchema = z
+  .object({
+    role: z
+      .preprocess(normalizeEnum(stakeholderRoleValues), z.enum(stakeholderRoleValues))
+      .optional(),
+    'roles.name': z
+      .preprocess(normalizeEnum(stakeholderRoleValues), z.enum(stakeholderRoleValues))
+      .optional(),
+    status: z.preprocess(normalizeEnum(userStatusValues), z.enum(userStatusValues)).optional(),
+    assigned: z
+      .preprocess((value) => {
+        if (typeof value !== 'string') return value;
+        const normalized = value.toLowerCase();
+        if (normalized === 'true') return true;
+        if (normalized === 'false') return false;
+        return value;
+      }, z.boolean())
+      .optional(),
+    pmId: uuidSchema.optional(),
+  })
+  .passthrough()
+  .transform((query) => {
+    if (!query.role) return query;
+    if (query['roles.name']) {
+      const rest = { ...query };
+      delete rest.role;
+      return rest;
+    }
+    const { role, ...rest } = query;
+    return { ...rest, 'roles.name': role };
+  });
+
+export type StakeholderListQuery = z.infer<typeof stakeholderListQuerySchema>;
+
 export const UserAllowedFilters = [
   'id',
   'status',

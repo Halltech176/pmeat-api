@@ -50,12 +50,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/health",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "health"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["health"],
               "query": []
             },
             "description": "Service liveness check."
@@ -71,9 +67,7 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
               "path": [],
               "query": []
             },
@@ -90,9 +84,7 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
               "path": [],
               "query": []
             },
@@ -134,13 +126,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/login",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "login"],
               "query": []
             },
             "description": "Create or execute /auth/login. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -167,14 +154,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/login/social",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login",
-                "social"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "login", "social"],
               "query": []
             },
             "description": "Create or execute /auth/login/social. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -198,13 +179,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/auth/logout",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "logout"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "logout"],
               "query": []
             },
             "description": "Create or execute /auth/logout. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -231,13 +207,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/refresh-token",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "refresh-token"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "refresh-token"],
               "query": []
             },
             "description": "Create or execute /auth/refresh-token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -264,13 +235,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/forgot-password",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "forgot-password"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "forgot-password"],
               "query": []
             },
             "description": "Create or execute /auth/forgot-password. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -297,13 +263,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/request-invite-link",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "request-invite-link"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "request-invite-link"],
               "query": []
             },
             "description": "Create or execute /auth/request-invite-link. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -319,14 +280,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/invite-status/:token",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "invite-status",
-                "{{token}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "invite-status", "{{token}}"],
               "query": []
             },
             "description": "Retrieve /auth/invite-status/:token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -353,13 +308,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/reset-password",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "reset-password"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "reset-password"],
               "query": []
             },
             "description": "Create or execute /auth/reset-password. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -386,13 +336,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/accept-invite",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "accept-invite"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "accept-invite"],
               "query": []
             },
             "description": "Create or execute /auth/accept-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -419,14 +364,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/auth/accept-invite/social",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "accept-invite",
-                "social"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "accept-invite", "social"],
               "query": []
             },
             "description": "Create or execute /auth/accept-invite/social. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -439,13 +378,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/auth/me",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "me"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["auth", "me"],
               "query": []
             },
             "description": "Retrieve /auth/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -463,13 +397,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/users/me",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "me"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "me"],
               "query": []
             },
             "description": "Return the authenticated user profile with region, supervisor, permissions, and assignment context."
@@ -482,12 +411,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/users?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users"],
               "query": [
                 {
                   "key": "q",
@@ -573,19 +498,89 @@
           }
         },
         {
+          "name": "GET /users/stakeholders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/stakeholders?",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "stakeholders"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Search stakeholder name, email, organization, location, or region fields.",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Case-insensitive stakeholder role alias: BA or LCI.",
+                  "disabled": true
+                },
+                {
+                  "key": "roles.name",
+                  "value": "",
+                  "description": "Canonical nested-role filter; equivalent to role.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "active, pending, inactive, suspended, or deleted.",
+                  "disabled": true
+                },
+                {
+                  "key": "assigned",
+                  "value": "",
+                  "description": "true or false within the caller visibility scope.",
+                  "disabled": true
+                },
+                {
+                  "key": "pmId",
+                  "value": "",
+                  "description": "Filter to one visible PM UUID. Supervisors can only use PMs they supervise.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "createdAt, firstName, lastName, email, status, regionName, or regionCode.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number; default 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size; maximum 100.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List BA and LCI stakeholders for admins or supervisors, including supervisor-onboarded users without a PM yet."
+          }
+        },
+        {
           "name": "GET /users/:id",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -618,12 +613,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/users",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users"],
               "query": []
             },
             "description": "Create or execute /users. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -656,13 +647,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/users/onboard",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "onboard"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "onboard"],
               "query": []
             },
             "description": "Create or execute /users/onboard. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -686,14 +672,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/resend-invite",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "resend-invite"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "resend-invite"],
               "query": []
             },
             "description": "Create or execute /users/:id/resend-invite. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -717,13 +697,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}"],
               "query": []
             },
             "description": "Update /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -747,14 +722,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/suspend",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "suspend"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "suspend"],
               "query": []
             },
             "description": "Update /users/:id/suspend. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -778,14 +747,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/reactivate",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "reactivate"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "reactivate"],
               "query": []
             },
             "description": "Update /users/:id/reactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -818,13 +781,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/users/pm-assignments",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "pm-assignments"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "pm-assignments"],
               "query": []
             },
             "description": "Create or execute /users/pm-assignments. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -848,13 +806,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/pm-assignments",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "pm-assignments"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "pm-assignments"],
               "query": []
             },
             "description": "Delete /users/pm-assignments. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -878,13 +831,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}"],
               "query": []
             },
             "description": "Delete /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -897,14 +845,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/assigned-users",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "assigned-users"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "assigned-users"],
               "query": []
             },
             "description": "Retrieve /users/:id/assigned-users. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -917,14 +859,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/assigned-pms",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "assigned-pms"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "assigned-pms"],
               "query": []
             },
             "description": "Retrieve /users/:id/assigned-pms. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -948,14 +884,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/roles",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "roles"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "roles"],
               "query": []
             },
             "description": "Create or execute /users/:id/roles. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -979,14 +909,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/supervisor",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "supervisor"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "supervisor"],
               "query": []
             },
             "description": "Update /users/:id/supervisor. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1010,14 +934,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/users/:id/supervisor",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "users",
-                "{{id}}",
-                "supervisor"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["users", "{{id}}", "supervisor"],
               "query": []
             },
             "description": "Delete /users/:id/supervisor. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1035,12 +953,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/roles",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "roles"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["roles"],
               "query": []
             },
             "description": "Retrieve /roles. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1053,13 +967,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/roles/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "roles",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["roles", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /roles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1083,12 +992,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/roles",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "roles"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["roles"],
               "query": []
             },
             "description": "Create or execute /roles. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1112,13 +1017,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/roles/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "roles",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["roles", "{{id}}"],
               "query": []
             },
             "description": "Update /roles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1142,14 +1042,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/roles/:id/permissions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "roles",
-                "{{id}}",
-                "permissions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["roles", "{{id}}", "permissions"],
               "query": []
             },
             "description": "Create or execute /roles/:id/permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1173,14 +1067,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/roles/:id/permissions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "roles",
-                "{{id}}",
-                "permissions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["roles", "{{id}}", "permissions"],
               "query": []
             },
             "description": "Delete /roles/:id/permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1198,12 +1086,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/permissions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "permissions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["permissions"],
               "query": []
             },
             "description": "Retrieve /permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1227,12 +1111,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/permissions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "permissions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["permissions"],
               "query": []
             },
             "description": "Create or execute /permissions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1245,13 +1125,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/permissions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "permissions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["permissions", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /permissions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1272,12 +1147,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/regions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "regions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["regions"],
               "query": []
             },
             "description": "Retrieve /regions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1293,13 +1164,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/regions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "regions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["regions", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /regions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1326,12 +1192,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/regions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "regions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["regions"],
               "query": []
             },
             "description": "Create or execute /regions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1358,13 +1220,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/regions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "regions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["regions", "{{id}}"],
               "query": []
             },
             "description": "Update /regions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1382,12 +1239,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/audit-logs",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "audit-logs"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["audit-logs"],
               "query": []
             },
             "description": "Retrieve /audit-logs. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1405,12 +1258,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates"],
               "query": [
                 {
                   "key": "search",
@@ -1498,12 +1347,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates"],
               "query": []
             },
             "description": "Create or execute /assessment-templates. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1516,13 +1361,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1546,13 +1386,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}"],
               "query": []
             },
             "description": "Update /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1576,13 +1411,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}"],
               "query": []
             },
             "description": "Delete /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1606,14 +1436,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id/activate",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}",
-                "activate"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}", "activate"],
               "query": []
             },
             "description": "Create or execute /assessment-templates/:id/activate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1637,17 +1461,36 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id/draft",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}",
-                "draft"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}", "draft"],
               "query": []
             },
             "description": "Create or execute /assessment-templates/:id/draft. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-templates/:id/deactivate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-templates/:id/deactivate",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}", "deactivate"],
+              "query": []
+            },
+            "description": "Create or execute /assessment-templates/:id/deactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -1668,14 +1511,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id/clone",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}",
-                "clone"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}", "clone"],
               "query": []
             },
             "description": "Create or execute /assessment-templates/:id/clone. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1699,14 +1536,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/:id/sections",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "{{id}}",
-                "sections"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "{{id}}", "sections"],
               "query": []
             },
             "description": "Create or execute /assessment-templates/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1730,14 +1561,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/sections/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "sections",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "sections", "{{id}}"],
               "query": []
             },
             "description": "Update /assessment-templates/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1761,14 +1586,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/sections/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "sections",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "sections", "{{id}}"],
               "query": []
             },
             "description": "Delete /assessment-templates/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1792,15 +1611,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/sections/:id/questions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "sections",
-                "{{id}}",
-                "questions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "sections", "{{id}}", "questions"],
               "query": []
             },
             "description": "Create or execute /assessment-templates/sections/:id/questions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1824,14 +1636,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/questions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "questions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "questions", "{{id}}"],
               "query": []
             },
             "description": "Update /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1855,14 +1661,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-templates/questions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-templates",
-                "questions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-templates", "questions", "{{id}}"],
               "query": []
             },
             "description": "Delete /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -1880,12 +1680,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles"],
               "query": [
                 {
                   "key": "search",
@@ -1965,14 +1761,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/active/me",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "active",
-                "me"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "active", "me"],
               "query": []
             },
             "description": "Retrieve /assessment-cycles/active/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2005,12 +1795,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles"],
               "query": []
             },
             "description": "Create a draft, scheduled, or active cycle using roleTemplateIds or custom sections."
@@ -2023,13 +1809,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2053,13 +1834,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}"],
               "query": []
             },
             "description": "Update /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2083,14 +1859,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/publish",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "publish"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "publish"],
               "query": []
             },
             "description": "Validate and publish a draft cycle; future cycles become scheduled."
@@ -2114,14 +1884,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/cancel",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "cancel"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "cancel"],
               "query": []
             },
             "description": "Create or execute /assessment-cycles/:id/cancel. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2145,14 +1909,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/complete",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "complete"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "complete"],
               "query": []
             },
             "description": "Create or execute /assessment-cycles/:id/complete. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2176,14 +1934,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/review",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "review"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "review"],
               "query": []
             },
             "description": "Move an active cycle into supervisor review before the scheduled end transition."
@@ -2207,14 +1959,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/share",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "share"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "share"],
               "query": []
             },
             "description": "Create or execute /assessment-cycles/:id/share. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2238,14 +1984,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/share",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "share"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "share"],
               "query": []
             },
             "description": "Delete /assessment-cycles/:id/share. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2269,13 +2009,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}"],
               "query": []
             },
             "description": "Delete /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2299,14 +2034,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/:id/sections",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "sections"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "{{id}}", "sections"],
               "query": []
             },
             "description": "Create or execute /assessment-cycles/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2330,14 +2059,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/sections/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "sections",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "sections", "{{id}}"],
               "query": []
             },
             "description": "Update /assessment-cycles/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2361,14 +2084,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/sections/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "sections",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "sections", "{{id}}"],
               "query": []
             },
             "description": "Delete /assessment-cycles/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2392,15 +2109,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/sections/:id/questions",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "sections",
-                "{{id}}",
-                "questions"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "sections", "{{id}}", "questions"],
               "query": []
             },
             "description": "Create or execute /assessment-cycles/sections/:id/questions. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2424,14 +2134,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/questions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "questions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "questions", "{{id}}"],
               "query": []
             },
             "description": "Update /assessment-cycles/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2455,14 +2159,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-cycles/questions/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "questions",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-cycles", "questions", "{{id}}"],
               "query": []
             },
             "description": "Delete /assessment-cycles/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2483,14 +2181,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/public/assessment-cycles/:token",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "public",
-                "assessment-cycles",
-                "{{token}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["public", "assessment-cycles", "{{token}}"],
               "query": []
             },
             "description": "Retrieve /public/assessment-cycles/:token. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2528,13 +2220,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/start",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "start"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "start"],
               "query": []
             },
             "description": "Start or resume the eligible PM self-assessment or BA/LCI feedback attempt."
@@ -2547,13 +2234,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/me",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "me"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "me"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2566,14 +2248,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/me/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "me",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "me", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts/me/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2606,14 +2282,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/:id/responses",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "{{id}}",
-                "responses"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "{{id}}", "responses"],
               "query": []
             },
             "description": "Save one or more typed answers and return compact next-action navigation."
@@ -2637,15 +2307,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/:id/follow-up-responses/:followUpId",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "{{id}}",
-                "follow-up-responses",
-                "{{followUpId}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "{{id}}", "follow-up-responses", "{{followUpId}}"],
               "query": []
             },
             "description": "Update /assessment-attempts/:id/follow-up-responses/:followUpId. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2669,14 +2332,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/:id/submit",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "{{id}}",
-                "submit"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "{{id}}", "submit"],
               "query": []
             },
             "description": "Validate completeness and submit an attempt."
@@ -2689,14 +2346,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "cycle",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "cycle", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts/cycle/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2709,15 +2360,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id/aggregation",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "cycle",
-                "{{id}}",
-                "aggregation"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "cycle", "{{id}}", "aggregation"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts/cycle/:id/aggregation. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2730,15 +2374,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id/progress",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "cycle",
-                "{{id}}",
-                "progress"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "cycle", "{{id}}", "progress"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts/cycle/:id/progress. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2751,12 +2388,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2769,13 +2402,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/assessment-attempts/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-attempts",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["assessment-attempts", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /assessment-attempts/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2793,12 +2421,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/notifications?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "notifications"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["notifications"],
               "query": [
                 {
                   "key": "q",
@@ -2889,13 +2513,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/notifications/read",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "notifications",
-                "read"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["notifications", "read"],
               "query": []
             },
             "description": "Update /notifications/read. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2919,13 +2538,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/notifications/read-all",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "notifications",
-                "read-all"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["notifications", "read-all"],
               "query": []
             },
             "description": "Update /notifications/read-all. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2949,13 +2563,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/notifications/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "notifications",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["notifications", "{{id}}"],
               "query": []
             },
             "description": "Delete /notifications/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -2973,12 +2582,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/reports?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports"],
               "query": [
                 {
                   "key": "assessmentCycleId",
@@ -3054,13 +2659,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/reports/generate",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "generate"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "generate"],
               "query": []
             },
             "description": "Generate one immutable PM result and enqueue durable email, notification, PDF, and audit delivery."
@@ -3093,14 +2693,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/reports/generate/bulk",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "generate",
-                "bulk"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "generate", "bulk"],
               "query": []
             },
             "description": "Generate results for up to 100 unique PM IDs."
@@ -3113,13 +2707,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/reports/commentaries",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "commentaries"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "commentaries"],
               "query": []
             },
             "description": "Retrieve /reports/commentaries. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3152,14 +2741,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/reports/commentaries/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "commentaries",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "commentaries", "{{id}}"],
               "query": []
             },
             "description": "Update /reports/commentaries/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3183,15 +2766,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/reports/risks/:id/acknowledge",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "risks",
-                "{{id}}",
-                "acknowledge"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "risks", "{{id}}", "acknowledge"],
               "query": []
             },
             "description": "Update /reports/risks/:id/acknowledge. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3204,16 +2780,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/reports/cycle/:cycleId/pm/:pmId",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "cycle",
-                "{{cycleId}}",
-                "pm",
-                "{{pmId}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "cycle", "{{cycleId}}", "pm", "{{pmId}}"],
               "query": []
             },
             "description": "Retrieve /reports/cycle/:cycleId/pm/:pmId. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3226,13 +2794,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/reports/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "reports",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["reports", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /reports/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3250,12 +2813,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/learning-resources?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "learning-resources"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["learning-resources"],
               "query": [
                 {
                   "key": "search",
@@ -3316,12 +2875,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/learning-resources",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "learning-resources"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["learning-resources"],
               "query": []
             },
             "description": "Create or execute /learning-resources. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3345,13 +2900,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/learning-resources/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "learning-resources",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["learning-resources", "{{id}}"],
               "query": []
             },
             "description": "Update /learning-resources/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3375,13 +2925,8 @@
             ],
             "url": {
               "raw": "{{apiBaseUrl}}/learning-resources/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "learning-resources",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["learning-resources", "{{id}}"],
               "query": []
             },
             "description": "Delete /learning-resources/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3399,12 +2944,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/report-exports",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "report-exports"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["report-exports"],
               "query": []
             },
             "description": "Retrieve /report-exports. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3437,12 +2978,8 @@
             },
             "url": {
               "raw": "{{apiBaseUrl}}/report-exports",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "report-exports"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["report-exports"],
               "query": []
             },
             "description": "Create or execute /report-exports. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3455,14 +2992,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/report-exports/:id/download",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "report-exports",
-                "{{id}}",
-                "download"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["report-exports", "{{id}}", "download"],
               "query": []
             },
             "description": "Retrieve /report-exports/:id/download. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3475,13 +3006,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/report-exports/:id",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "report-exports",
-                "{{id}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["report-exports", "{{id}}"],
               "query": []
             },
             "description": "Retrieve /report-exports/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3499,13 +3025,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/workspaces/me",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "workspaces",
-                "me"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["workspaces", "me"],
               "query": []
             },
             "description": "Return the authenticated user’s role-specific actionable work queue."
@@ -3523,14 +3044,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/pm/me",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "pm",
-                "me"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "pm", "me"],
               "query": []
             },
             "description": "Retrieve /analytics/pm/me. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3543,15 +3058,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/pm/self-assessment/:cycleId",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "pm",
-                "self-assessment",
-                "{{cycleId}}"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "pm", "self-assessment", "{{cycleId}}"],
               "query": []
             },
             "description": "Return the authenticated PM’s self-assessment analytics for one cycle."
@@ -3564,14 +3072,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/supervisor/portfolio",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "supervisor",
-                "portfolio"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "supervisor", "portfolio"],
               "query": []
             },
             "description": "Retrieve /analytics/supervisor/portfolio. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3584,14 +3086,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/admin/overview",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "admin",
-                "overview"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "admin", "overview"],
               "query": []
             },
             "description": "Retrieve /analytics/admin/overview. See the PMEAT Postman API documentation for fields, permissions, and business rules."
@@ -3604,14 +3100,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/admin/users?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "admin",
-                "users"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "admin", "users"],
               "query": [
                 {
                   "key": "regionId",
@@ -3655,14 +3145,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/admin/assessment-flows?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "admin",
-                "assessment-flows"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "admin", "assessment-flows"],
               "query": [
                 {
                   "key": "cycleId",
@@ -3718,14 +3202,8 @@
             "header": [],
             "url": {
               "raw": "{{apiBaseUrl}}/analytics/admin/insights?",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "analytics",
-                "admin",
-                "insights"
-              ],
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["analytics", "admin", "insights"],
               "query": [
                 {
                   "key": "cycleId",

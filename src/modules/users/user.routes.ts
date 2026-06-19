@@ -13,6 +13,7 @@ import {
   createUserSchema,
   onboardUsersSchema,
   resendInviteSchema,
+  stakeholderListQuerySchema,
   updateUserSchema,
   userListQuerySchema,
 } from './user.dto';
@@ -25,6 +26,14 @@ userRoutes.get(
   authorize('users.read'),
   validateRequest({ query: userListQuerySchema }),
   UserController.list,
+);
+userRoutes.get(
+  '/stakeholders',
+  authenticate,
+  authorize('users.read'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ query: stakeholderListQuerySchema }),
+  UserController.listStakeholders,
 );
 userRoutes.get(
   '/:id',

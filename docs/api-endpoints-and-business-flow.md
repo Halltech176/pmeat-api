@@ -68,6 +68,7 @@ Base path: `/api/v1`
 | Method | Endpoint                    | Purpose                                                                                               |
 | ------ | --------------------------- | ----------------------------------------------------------------------------------------------------- |
 | GET    | `/users`                    | Lists users with pagination, search, status, role, region, supervisor, and date filters.              |
+| GET    | `/users/stakeholders`       | Lists BA/LCI stakeholders for admins or supervisors, including unassigned supervisor-onboarded users. |
 | GET    | `/users/me`                 | Returns the authenticated user's populated profile, permissions, region, supervisor, and assignments. |
 | GET    | `/users/:id`                | Returns one user with role and assignment context.                                                    |
 | POST   | `/users`                    | Creates a user. Idempotent.                                                                           |
@@ -159,6 +160,26 @@ GET /api/v1/users?groupBy=region&role=PM&status=active&sortBy=count&sortOrder=de
   }
 }
 ```
+
+Use `GET /users/stakeholders` when a supervisor needs BA/LCI records rather than direct-report PMs.
+Supervisors can read stakeholders they onboarded themselves plus stakeholders assigned to PMs they
+supervise. The optional `assigned` flag is evaluated within that visible supervisor scope, so
+`assigned=false` returns supervisor-onboarded stakeholders with no PM affiliation under that
+supervisor.
+
+```http
+GET /api/v1/users/stakeholders?assigned=false&role=BA&page=1&limit=20
+```
+
+Supported stakeholder query fields:
+
+- `q`: search first name, last name, email, phone, organization, location, or region fields.
+- `role` or `roles.name`: `BA` or `LCI`.
+- `status`: `active`, `pending`, `inactive`, `suspended`, or `deleted`.
+- `assigned`: `true` or `false`.
+- `pmId`: limit to stakeholders visible for one PM. For supervisors, the PM must belong to them.
+- `sortBy`: `createdAt`, `firstName`, `lastName`, `email`, `status`, `regionName`, `regionCode`.
+- `sortOrder`, `page`, `limit`: same semantics as `GET /users`.
 
 PMs must always have a supervisor. `DELETE /users/:id/supervisor` rejects PM targets; use
 `PATCH /users/:id/supervisor` with the replacement `supervisorId` to change supervisors atomically.

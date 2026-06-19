@@ -696,6 +696,102 @@ describe('UserService', () => {
     });
   });
 
+  it('lists supervisor stakeholders with scoped assignment filters and hides unrelated PM links', async () => {
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const supervisor = await UserRepository.create({
+      firstName: 'Stake',
+      lastName: 'Supervisor',
+      email: 'stakeholder-supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const otherSupervisor = await UserRepository.create({
+      firstName: 'Else',
+      lastName: 'Supervisor',
+      email: 'stakeholder-other-supervisor@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Primary',
+      lastName: 'Pm',
+      email: 'stakeholder-primary-pm@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const otherPm = await UserRepository.create({
+      firstName: 'Secondary',
+      lastName: 'Pm',
+      email: 'stakeholder-secondary-pm@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: otherSupervisor.id,
+    });
+    await UserRepository.create({
+      firstName: 'Onboarded',
+      lastName: 'Only',
+      email: 'stakeholder-onboarded-only@test.com',
+      password: 'Password1!',
+      status: 'pending',
+      roles: [baRole.id],
+      onboardedBy: supervisor.id,
+      onboardedByRole: RoleNames.SUPERVISOR,
+    });
+    const sharedBa = await UserRepository.create({
+      firstName: 'Shared',
+      lastName: 'Stakeholder',
+      email: 'stakeholder-shared@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [baRole.id],
+      onboardedBy: supervisor.id,
+      onboardedByRole: RoleNames.SUPERVISOR,
+    });
+
+    await UserRepository.createPmAssignment(pm.id, sharedBa.id, supervisor.id);
+    await UserRepository.createPmAssignment(otherPm.id, sharedBa.id, otherSupervisor.id);
+
+    const scoped = await UserService.getStakeholders(
+      {},
+      { actorId: supervisor.id, actorRoles: [RoleNames.SUPERVISOR] },
+    );
+
+    expect(scoped.data.map((user) => user.email)).toEqual([
+      'stakeholder-shared@test.com',
+      'stakeholder-onboarded-only@test.com',
+    ]);
+    expect(scoped.data.find((user) => user.email === 'stakeholder-shared@test.com')).toMatchObject({
+      affiliationCounts: { total: 1, pms: 1 },
+    });
+    expect(
+      scoped.data.find((user) => user.email === 'stakeholder-onboarded-only@test.com'),
+    ).toMatchObject({
+      affiliationCounts: { total: 0, pms: 0 },
+    });
+
+    const unassignedOnly = await UserService.getStakeholders(
+      { assigned: false },
+      { actorId: supervisor.id, actorRoles: [RoleNames.SUPERVISOR] },
+    );
+    expect(unassignedOnly.data.map((user) => user.email)).toEqual([
+      'stakeholder-onboarded-only@test.com',
+    ]);
+
+    await expect(
+      UserService.getStakeholders({}, { actorId: pm.id, actorRoles: [RoleNames.PM] }),
+    ).rejects.toThrow('Cannot access stakeholder users');
+  });
+
   it('assigns BA and LCI users to PMs with supervisor scoping', async () => {
     const supervisorRole = await RoleRepository.create({
       name: RoleNames.SUPERVISOR,

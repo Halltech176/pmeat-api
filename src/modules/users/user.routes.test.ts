@@ -151,6 +151,126 @@ describe('User routes supervisor assignment', () => {
       });
   });
 
+  it('lists supervisor stakeholders through the dedicated endpoint, including unassigned onboarded users', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const otherSupervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const pm = await UserRepository.create({
+      firstName: 'Scoped',
+      lastName: 'Pm',
+      email: 'scoped-stakeholder-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const otherPm = await UserRepository.create({
+      firstName: 'Other',
+      lastName: 'Pm',
+      email: 'other-stakeholder-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: otherSupervisor.id,
+    });
+    const onboardedBa = await UserRepository.create({
+      firstName: 'Unassigned',
+      lastName: 'Ba',
+      email: 'unassigned-supervisor-ba@test.com',
+      status: 'pending',
+      roles: [baRole.id],
+      onboardedBy: supervisor.id,
+      onboardedByRole: RoleNames.SUPERVISOR,
+    });
+    const assignedLci = await UserRepository.create({
+      firstName: 'Assigned',
+      lastName: 'Lci',
+      email: 'assigned-supervisor-lci@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+    const externalBa = await UserRepository.create({
+      firstName: 'External',
+      lastName: 'Ba',
+      email: 'external-supervisor-ba@test.com',
+      status: 'active',
+      roles: [baRole.id],
+      onboardedBy: otherSupervisor.id,
+      onboardedByRole: RoleNames.SUPERVISOR,
+    });
+
+    await UserRepository.createPmAssignment(pm.id, assignedLci.id, supervisor.id);
+    await UserRepository.createPmAssignment(otherPm.id, externalBa.id, otherSupervisor.id);
+
+    await request(app)
+      .get('/api/v1/users/stakeholders')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<Record<string, unknown>>;
+        expect(users.map((user) => user.email)).toEqual([
+          'assigned-supervisor-lci@test.com',
+          'unassigned-supervisor-ba@test.com',
+        ]);
+
+        const unassignedRow = users.find(
+          (user) => user.email === 'unassigned-supervisor-ba@test.com',
+        );
+        const assignedRow = users.find((user) => user.email === 'assigned-supervisor-lci@test.com');
+
+        expect(unassignedRow).toMatchObject({
+          roles: [RoleNames.BA],
+          affiliationCounts: { total: 0, pms: 0 },
+        });
+        expect(assignedRow).toMatchObject({
+          roles: [RoleNames.LCI],
+          affiliationCounts: { total: 1, pms: 1 },
+        });
+      });
+
+    await request(app)
+      .get('/api/v1/users/stakeholders?assigned=false')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email)).toEqual(['unassigned-supervisor-ba@test.com']);
+      });
+
+    await request(app)
+      .get('/api/v1/users/stakeholders?assigned=true&role=lci&pmId=' + pm.id)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email)).toEqual(['assigned-supervisor-lci@test.com']);
+      });
+
+    await request(app)
+      .get('/api/v1/users/stakeholders?pmId=' + otherPm.id)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual([]);
+      });
+
+    await request(app)
+      .get('/api/v1/users/stakeholders')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ email: onboardedBa.email }),
+            expect.objectContaining({ email: assignedLci.email }),
+            expect.objectContaining({ email: externalBa.email }),
+          ]),
+        );
+      });
+  });
+
   it('lets supervisors and admins manage BA and LCI assignments to PMs', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);

@@ -1,6 +1,6 @@
 # PMEAT Generated Endpoint Index
 
-Generated from Express routers. Total: **117**.
+Generated from Express routers. Total: **119**.
 
 - `GET /api/v1/health` - Service liveness check.
 - `GET /api/v1/` - Service discovery root.
@@ -18,6 +18,7 @@ Generated from Express routers. Total: **117**.
 - `GET /api/v1/auth/me` - Retrieve /auth/me. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/users/me` - Return the authenticated user profile with region, supervisor, permissions, and assignment context.
 - `GET /api/v1/users` - List users with search, filtering, sorting, pagination, and optional region grouping.
+- `GET /api/v1/users/stakeholders` - List BA and LCI stakeholders for admins or supervisors, including supervisor-onboarded users without a PM yet.
 - `GET /api/v1/users/:id` - Retrieve /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/users` - Create or execute /users. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/users/onboard` - Create or execute /users/onboard. See the PMEAT Postman API documentation for fields, permissions, and business rules.
@@ -54,6 +55,7 @@ Generated from Express routers. Total: **117**.
 - `DELETE /api/v1/assessment-templates/:id` - Delete /assessment-templates/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/activate` - Create or execute /assessment-templates/:id/activate. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/draft` - Create or execute /assessment-templates/:id/draft. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `POST /api/v1/assessment-templates/:id/deactivate` - Create or execute /assessment-templates/:id/deactivate. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/clone` - Create or execute /assessment-templates/:id/clone. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-templates/:id/sections` - Create or execute /assessment-templates/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `PATCH /api/v1/assessment-templates/sections/:id` - Update /assessment-templates/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.

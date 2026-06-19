@@ -118,6 +118,44 @@ type FindAllOptions = {
   includeOnboardedBy?: boolean;
 };
 
+type StakeholderScope = {
+  actorId: string;
+  actorRoles: string[];
+};
+
+const stakeholderRoleNames = [RoleNames.BA, RoleNames.LCI] as const;
+
+const stakeholderAllowedFilters = [
+  'status',
+  'regionId',
+  'email',
+  'createdAt',
+  'roles.name',
+] as const;
+
+const stakeholderAllowedSortFields = [
+  'createdAt',
+  'firstName',
+  'lastName',
+  'email',
+  'status',
+  'regionName',
+  'regionCode',
+] as const;
+
+const stakeholderSearchableFields = [
+  'firstName',
+  'lastName',
+  'email',
+  'phoneNumber',
+  'organizationName',
+  'location',
+  'regionId.name',
+  'regionId.code',
+  'regionName',
+  'regionCode',
+] as const;
+
 function buildUserQuery(params: Record<string, unknown>) {
   const query = QueryBuilder.build(params, {
     allowedFilterFields: [...UserAllowedFilters],
@@ -131,6 +169,23 @@ function buildUserQuery(params: Record<string, unknown>) {
     fieldPathMap: UserQueryFieldPathMap,
     listRelationFields: [...UserQueryListRelationFields],
     enumFields: { 'roles.role.name': Object.values(RoleNames) },
+  }) as Prisma.UserWhereInput;
+  return { query, where };
+}
+
+function buildStakeholderQuery(params: Record<string, unknown>) {
+  const query = QueryBuilder.build(params, {
+    allowedFilterFields: [...stakeholderAllowedFilters],
+    allowedSortFields: [...stakeholderAllowedSortFields],
+    searchableFields: [...stakeholderSearchableFields],
+    allowedSelectFields: [...UserSelectableFields],
+    sensitiveFields: ['password', 'resetPasswordToken', 'inviteToken'],
+    defaultSort: { field: 'createdAt', order: 'desc' },
+  });
+  const where = toPrismaWhere(query.filter, {
+    fieldPathMap: UserQueryFieldPathMap,
+    listRelationFields: [...UserQueryListRelationFields],
+    enumFields: { 'roles.role.name': [...stakeholderRoleNames] },
   }) as Prisma.UserWhereInput;
   return { query, where };
 }
@@ -276,6 +331,120 @@ export const UserRepository = {
         take: query.limit,
       }),
       prisma.user.count({ where }),
+    ]);
+
+    return {
+      data: data.map(mapUser),
+      meta: QueryBuilder.withTotals(query.meta, total),
+    };
+  },
+
+  async findStakeholders(params: Record<string, unknown>, scope: StakeholderScope) {
+    const { query, where } = buildStakeholderQuery(params);
+    const isAdmin = scope.actorRoles.includes(RoleNames.ADMIN);
+    const hasAssignedFilter = typeof params.assigned === 'boolean';
+    const assigned = params.assigned as boolean | undefined;
+    const pmId = typeof params.pmId === 'string' ? params.pmId : undefined;
+
+    const visibleAssignmentWhere: Prisma.PmAssignmentWhereInput = isAdmin
+      ? {
+          pm: {
+            deletedAt: null,
+            ...(pmId ? { id: pmId } : {}),
+          },
+        }
+      : {
+          pm: {
+            deletedAt: null,
+            supervisorId: scope.actorId,
+            ...(pmId ? { id: pmId } : {}),
+          },
+        };
+
+    const scopeWhere: Prisma.UserWhereInput = isAdmin
+      ? {
+          roles: { some: { role: { name: { in: [...stakeholderRoleNames] } } } },
+          deletedAt: null,
+        }
+      : {
+          roles: { some: { role: { name: { in: [...stakeholderRoleNames] } } } },
+          deletedAt: null,
+          OR: [
+            { onboardedById: scope.actorId },
+            { assignedPmAssignments: { some: { pm: { supervisorId: scope.actorId } } } },
+          ],
+        };
+
+    const assignmentFilter: Prisma.UserWhereInput =
+      hasAssignedFilter && assigned === true
+        ? { assignedPmAssignments: { some: visibleAssignmentWhere } }
+        : hasAssignedFilter && assigned === false
+          ? { assignedPmAssignments: { none: visibleAssignmentWhere } }
+          : pmId
+            ? { assignedPmAssignments: { some: visibleAssignmentWhere } }
+            : {};
+
+    const stakeholderWhere: Prisma.UserWhereInput = {
+      AND: [scopeWhere, where, assignmentFilter],
+    };
+
+    const stakeholderInclude = {
+      roles: { include: { role: true } },
+      region: true,
+      supervisor: { include: { roles: { include: { role: true } } } },
+      pmAssignments: {
+        where: { pm: { deletedAt: null } },
+        include: {
+          assignee: {
+            select: relatedUserSummarySelect,
+          },
+        },
+        orderBy: {
+          createdAt: 'desc' as const,
+        },
+      },
+      assignedPmAssignments: {
+        where: visibleAssignmentWhere,
+        include: {
+          pm: {
+            select: relatedUserSummarySelect,
+          },
+        },
+        orderBy: {
+          createdAt: 'desc' as const,
+        },
+      },
+      supervisees: {
+        where: { id: { equals: '__never__' } },
+        include: {
+          roles: { include: { role: true } },
+          region: true,
+          pmAssignments: {
+            include: {
+              assignee: {
+                select: relatedUserSummarySelect,
+              },
+            },
+            orderBy: {
+              createdAt: 'desc' as const,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc' as const,
+        },
+      },
+    } satisfies Prisma.UserInclude;
+
+    const [data, total] = await Promise.all([
+      prisma.user.findMany({
+        where: stakeholderWhere,
+        include: stakeholderInclude,
+        orderBy: toPrismaOrderBy(query.sort, UserQueryFieldPathMap),
+        skip: query.skip,
+        take: query.limit,
+      }),
+      prisma.user.count({ where: stakeholderWhere }),
     ]);
 
     return {

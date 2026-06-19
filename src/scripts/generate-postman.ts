@@ -69,6 +69,8 @@ const routers = [
 const purpose: Record<string, string> = {
   'GET /users':
     'List users with search, filtering, sorting, pagination, and optional region grouping.',
+  'GET /users/stakeholders':
+    'List BA and LCI stakeholders for admins or supervisors, including supervisor-onboarded users without a PM yet.',
   'GET /users/me':
     'Return the authenticated user profile with region, supervisor, permissions, and assignment context.',
   'GET /assessment-templates':
@@ -108,6 +110,18 @@ const queries: Record<string, Array<[string, string]>> = {
       'sortBy',
       'createdAt, firstName, lastName, email, status, regionName, regionCode, or count when grouped.',
     ],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number; default 1.'],
+    ['limit', 'Page size; maximum 100.'],
+  ],
+  'GET /users/stakeholders': [
+    ['q', 'Search stakeholder name, email, organization, location, or region fields.'],
+    ['role', 'Case-insensitive stakeholder role alias: BA or LCI.'],
+    ['roles.name', 'Canonical nested-role filter; equivalent to role.'],
+    ['status', 'active, pending, inactive, suspended, or deleted.'],
+    ['assigned', 'true or false within the caller visibility scope.'],
+    ['pmId', 'Filter to one visible PM UUID. Supervisors can only use PMs they supervise.'],
+    ['sortBy', 'createdAt, firstName, lastName, email, status, regionName, or regionCode.'],
     ['sortOrder', 'asc or desc.'],
     ['page', 'Page number; default 1.'],
     ['limit', 'Page size; maximum 100.'],

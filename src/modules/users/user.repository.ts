@@ -184,7 +184,9 @@ function buildStakeholderQuery(params: Record<string, unknown>) {
     sensitiveFields: ['password', 'resetPasswordToken', 'inviteToken'],
     defaultSort: { field: 'createdAt', order: 'desc' },
   });
-  const { assigned: _assigned, pmId: _pmId, ...directUserFilters } = query.filter;
+  const directUserFilters = { ...query.filter };
+  delete directUserFilters.assigned;
+  delete directUserFilters.pmId;
   const where = toPrismaWhere(directUserFilters, {
     fieldPathMap: UserQueryFieldPathMap,
     listRelationFields: [...UserQueryListRelationFields],

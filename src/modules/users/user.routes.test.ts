@@ -42,8 +42,32 @@ describe('User routes supervisor assignment', () => {
   });
 
   it('accepts lowercase role filters and rejects unknown roles with a structured error', async () => {
-    const admin = await createTestUser(RoleNames.ADMIN);
-    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const permissions = await PermissionRepository.createMany([
+      { action: 'users.read', module: 'users', description: 'Read users' },
+    ]);
+    const usersRead = permissions.find((permission) => permission.action === 'users.read');
+    const adminRole = await RoleRepository.create({
+      name: RoleNames.ADMIN,
+      permissions: usersRead ? [usersRead.id] : [],
+    });
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'Reader',
+      email: 'admin-reader@test.com',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+    const supervisor = await UserRepository.create({
+      firstName: 'Supervisor',
+      lastName: 'Reader',
+      email: 'supervisor-reader@test.com',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
 
     await request(app)
       .get('/api/v1/users?role=supervisor')

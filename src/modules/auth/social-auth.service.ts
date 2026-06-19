@@ -55,7 +55,7 @@ const providerConfig: Record<
     audience: socialAuthConfig.googleClientId,
   },
   LINKEDIN: {
-  issuer: ['https://www.linkedin.com', 'https://www.linkedin.com/oauth'],
+    issuer: ['https://www.linkedin.com', 'https://www.linkedin.com/oauth'],
     jwksUrl: 'https://www.linkedin.com/oauth/openid/jwks',
     audience: socialAuthConfig.linkedInClientId,
   },
@@ -131,10 +131,6 @@ function verifySignature(
 }
 
 function assertPayload(provider: SocialProvider, payload: JwtPayload): void {
-  console.log('SOCIAL TOKEN DEBUG', {
-  provider,
-  payload,
-});
   const config = providerConfig[provider];
   if (!config.audience) throw UnauthorizedError(`${provider} social auth is not configured`);
   if (!payload.iss || !config.issuer.includes(payload.iss)) {

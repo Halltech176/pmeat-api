@@ -127,6 +127,8 @@ const stakeholderRoleNames = [RoleNames.BA, RoleNames.LCI] as const;
 
 const stakeholderAllowedFilters = [
   'status',
+  'assigned',
+  'pmId',
   'regionId',
   'email',
   'createdAt',
@@ -182,7 +184,8 @@ function buildStakeholderQuery(params: Record<string, unknown>) {
     sensitiveFields: ['password', 'resetPasswordToken', 'inviteToken'],
     defaultSort: { field: 'createdAt', order: 'desc' },
   });
-  const where = toPrismaWhere(query.filter, {
+  const { assigned: _assigned, pmId: _pmId, ...directUserFilters } = query.filter;
+  const where = toPrismaWhere(directUserFilters, {
     fieldPathMap: UserQueryFieldPathMap,
     listRelationFields: [...UserQueryListRelationFields],
     enumFields: { 'roles.role.name': [...stakeholderRoleNames] },
@@ -415,7 +418,9 @@ export const UserRepository = {
         },
       },
       supervisees: {
-        where: { id: { equals: '__never__' } },
+        // Stakeholder listings do not need supervisor affiliation details.
+        // Use a valid no-match predicate instead of a fake UUID sentinel.
+        where: { deletedAt: { not: null } },
         include: {
           roles: { include: { role: true } },
           region: true,

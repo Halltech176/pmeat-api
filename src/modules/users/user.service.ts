@@ -258,7 +258,7 @@ async function resolveOnboardRegionId(
 ): Promise<string | undefined> {
   const isAdmin =
     scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN);
-  const actorScopedRegionId = !isAdmin ? scope.actorRegionId ?? undefined : undefined;
+  const actorScopedRegionId = !isAdmin ? (scope.actorRegionId ?? undefined) : undefined;
   const resolvedRegionId = dto.regionId ?? actorScopedRegionId;
 
   if (dto.regionId && actorScopedRegionId && dto.regionId !== actorScopedRegionId) {

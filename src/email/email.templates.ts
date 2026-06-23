@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import { appConfig } from '../config';
 import { EmailJobData } from '../jobs/job.types';
 
@@ -13,22 +11,121 @@ type EmailTemplateName = EmailJobData['type'];
 
 interface TemplateDefinition {
   subject: string | ((data: EmailJobData) => string);
+  visual: TemplateVisualDefinition;
 }
 
 type TemplateContext = Record<string, string | undefined>;
+type TemplateVisualTone = 'info' | 'success' | 'warn' | 'alert' | 'neutral';
+
+interface TemplateVisuals {
+  headerDate: string;
+  stripLabel: string;
+  badgeLabel: string;
+  badgeTone: TemplateVisualTone;
+  title: string;
+  footerText: string;
+}
+
+type TemplateVisualDefinition = TemplateVisuals | ((data: EmailJobData) => TemplateVisuals);
+
+const defaultFooterText =
+  'This is a system-generated notification from the PMEAT platform. If you have questions about your account or assessment, please contact your administrator.';
 
 const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
-  welcome: { subject: 'Your PMEAT Account is Ready' },
-  invite: { subject: "You've Been Invited to PMEAT" },
-  password_reset: { subject: 'Reset Your PMEAT Password' },
-  password_changed: { subject: 'Your Password Has Been Changed' },
-  account_suspended: { subject: 'Your PMEAT Account Has Been Deactivated' },
-  account_reactivated: { subject: 'Your PMEAT Account Has Been Reactivated' },
+  welcome: {
+    subject: 'Your PMEAT Account is Ready',
+    visual: {
+      headerDate: 'Account Activated',
+      stripLabel: 'Welcome',
+      badgeLabel: 'Account Ready',
+      badgeTone: 'success',
+      title: 'Your PMEAT Account is Ready',
+      footerText: defaultFooterText,
+    },
+  },
+  invite: {
+    subject: "You've Been Invited to PMEAT",
+    visual: {
+      headerDate: 'Account Access',
+      stripLabel: 'Invitation',
+      badgeLabel: 'New Invitation',
+      badgeTone: 'info',
+      title: "You've Been Invited to PMEAT",
+      footerText:
+        'This message was sent because you were added to the PMEAT platform by a system administrator. If you were not expecting this invitation, please disregard this email.',
+    },
+  },
+  password_reset: {
+    subject: 'Reset Your PMEAT Password',
+    visual: {
+      headerDate: 'Security',
+      stripLabel: 'Password Reset',
+      badgeLabel: 'Reset Requested',
+      badgeTone: 'warn',
+      title: 'Reset Your PMEAT Password',
+      footerText:
+        'If you did not request this password reset, you can ignore this email and your account will remain unchanged.',
+    },
+  },
+  password_changed: {
+    subject: 'Your Password Has Been Changed',
+    visual: {
+      headerDate: 'Security',
+      stripLabel: 'Password Updated',
+      badgeLabel: 'Password Changed',
+      badgeTone: 'success',
+      title: 'Your Password Has Been Changed',
+      footerText:
+        'If you did not make this change, contact your administrator immediately so your account can be reviewed.',
+    },
+  },
+  account_suspended: {
+    subject: 'Your PMEAT Account Has Been Deactivated',
+    visual: {
+      headerDate: 'Account Status',
+      stripLabel: 'Access Update',
+      badgeLabel: 'Account Deactivated',
+      badgeTone: 'alert',
+      title: 'Your PMEAT Account Has Been Deactivated',
+      footerText:
+        'If you believe this change was made in error, please contact your administrator for assistance.',
+    },
+  },
+  account_reactivated: {
+    subject: 'Your PMEAT Account Has Been Reactivated',
+    visual: {
+      headerDate: 'Account Status',
+      stripLabel: 'Access Update',
+      badgeLabel: 'Account Reactivated',
+      badgeTone: 'success',
+      title: 'Your PMEAT Account Has Been Reactivated',
+      footerText: defaultFooterText,
+    },
+  },
   assessment_assigned: {
     subject: (data) =>
       data.pmName
         ? `${data.pmName} needs your Feedback`
         : 'You Have a New Assessment Waiting on PMEAT',
+    visual: (data) =>
+      data.pmName
+        ? {
+            headerDate: 'Feedback Request',
+            stripLabel: 'Assessment',
+            badgeLabel: 'Action Needed',
+            badgeTone: 'info',
+            title: `Feedback Requested for ${data.pmName}`,
+            footerText:
+              'Your input helps provide a more balanced view of partnership management and development needs.',
+          }
+        : {
+            headerDate: 'Assessment Assigned',
+            stripLabel: 'Assessment',
+            badgeLabel: 'New Assignment',
+            badgeTone: 'info',
+            title: 'You Have a New Assessment',
+            footerText: defaultFooterText,
+          },
   },
   assessment_reminder: {
     subject: (data) => {
@@ -41,44 +138,373 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       if (data.daysRemaining === '3') return 'Reminder: Assessment Deadline Approaching';
       return 'Assessment Window Closes in 7 Days';
     },
+    visual: (data) => {
+      const isFinalReminder = data.daysRemaining === '1';
+      const isFeedback = Boolean(data.pmName);
+
+      return {
+        headerDate: isFinalReminder ? 'Final Reminder' : 'Reminder',
+        stripLabel: isFeedback ? 'Feedback Reminder' : 'Assessment Reminder',
+        badgeLabel: isFinalReminder ? 'Urgent Action' : 'Pending Action',
+        badgeTone: isFinalReminder ? 'alert' : 'warn',
+        title: isFeedback
+          ? `Reminder to Submit Feedback${data.pmName ? ` for ${data.pmName}` : ''}`
+          : 'Reminder to Complete Your Assessment',
+        footerText: isFinalReminder
+          ? 'This is the final reminder before the assessment window closes.'
+          : defaultFooterText,
+      };
+    },
   },
-  assessment_started: { subject: `${appConfig.name} assessment started` },
-  assessment_submitted: { subject: 'Assessment Submitted Successfully' },
+  assessment_started: {
+    subject: `${appConfig.name} assessment started`,
+    visual: {
+      headerDate: 'Assessment Progress',
+      stripLabel: 'Assessment Started',
+      badgeLabel: 'In Progress',
+      badgeTone: 'info',
+      title: 'Assessment Started',
+      footerText: 'A follow-up notification is sent after submission or when review begins.',
+    },
+  },
+  assessment_submitted: {
+    subject: 'Assessment Submitted Successfully',
+    visual: {
+      headerDate: 'Submission Received',
+      stripLabel: 'Assessment Submitted',
+      badgeLabel: 'Submitted',
+      badgeTone: 'success',
+      title: 'Your Assessment Has Been Submitted',
+      footerText: 'You will be notified when results and feedback are available for review.',
+    },
+  },
   assessment_closed: {
     subject: (data) => (data.pmName ? 'Feedback Window Closed' : 'Assessment Window Closed'),
+    visual: (data) => ({
+      headerDate: 'Window Closed',
+      stripLabel: data.pmName ? 'Feedback Closed' : 'Assessment Closed',
+      badgeLabel: 'No Further Action',
+      badgeTone: 'neutral',
+      title: data.pmName ? 'Feedback Window Closed' : 'Assessment Window Closed',
+      footerText: defaultFooterText,
+    }),
   },
-  all_feedback_received: { subject: 'Assessment Ready for Your Review' },
-  supervisor_review_pending: { subject: 'Supervisor Review Pending' },
-  results_published: { subject: `${appConfig.name} assessment results available` },
-  supervisor_results_published: { subject: `${appConfig.name} results published successfully` },
-  draft_cycle_overdue: { subject: `${appConfig.name} cycle awaiting publication` },
-  feedback_submitted: { subject: 'New Feedback Submitted' },
-  report_ready: { subject: 'Your Assessment Report is Ready' },
+  all_feedback_received: {
+    subject: 'Assessment Ready for Your Review',
+    visual: {
+      headerDate: 'Review Ready',
+      stripLabel: 'Supervisor Review',
+      badgeLabel: 'Review Needed',
+      badgeTone: 'info',
+      title: 'Assessment Ready for Your Review',
+      footerText: 'Your review helps complete the assessment process and unlock final publication.',
+    },
+  },
+  supervisor_review_pending: {
+    subject: 'Supervisor Review Pending',
+    visual: {
+      headerDate: 'Supervisor Action',
+      stripLabel: 'Review Pending',
+      badgeLabel: 'Pending Review',
+      badgeTone: 'warn',
+      title: 'Supervisor Review Pending',
+      footerText: 'This notification is sent when assessment submissions are waiting for supervisor commentary.',
+    },
+  },
+  results_published: {
+    subject: `${appConfig.name} assessment results available`,
+    visual: {
+      headerDate: 'Results Available',
+      stripLabel: 'Assessment Results',
+      badgeLabel: 'Results Ready',
+      badgeTone: 'success',
+      title: 'Your Results Are Available',
+      footerText: 'Your report includes the final summary, strengths, development priorities, and recommendations.',
+    },
+  },
+  supervisor_results_published: {
+    subject: `${appConfig.name} results published successfully`,
+    visual: {
+      headerDate: 'Publication Complete',
+      stripLabel: 'Results Published',
+      badgeLabel: 'Completed',
+      badgeTone: 'success',
+      title: 'Results Published Successfully',
+      footerText: 'The participant can now access the final results. Thank you for completing the review.',
+    },
+  },
+  draft_cycle_overdue: {
+    subject: `${appConfig.name} cycle awaiting publication`,
+    visual: {
+      headerDate: 'Cycle Alert',
+      stripLabel: 'Publication Needed',
+      badgeLabel: 'Cycle Overdue',
+      badgeTone: 'warn',
+      title: 'Cycle Awaiting Publication',
+      footerText: 'This alert helps prevent missed assessment windows caused by unpublished draft cycles.',
+    },
+  },
+  feedback_submitted: {
+    subject: 'New Feedback Submitted',
+    visual: {
+      headerDate: 'New Submission',
+      stripLabel: 'Feedback Received',
+      badgeLabel: 'Feedback Added',
+      badgeTone: 'info',
+      title: 'New Feedback Submitted',
+      footerText: 'The new submission is now available in PMEAT alongside the rest of the assessment materials.',
+    },
+  },
+  report_ready: {
+    subject: 'Your Assessment Report is Ready',
+    visual: {
+      headerDate: 'Report Available',
+      stripLabel: 'Assessment Report',
+      badgeLabel: 'Report Ready',
+      badgeTone: 'success',
+      title: 'Your Assessment Report is Ready',
+      footerText: 'We encourage you to review your results, available feedback, and recommendations carefully.',
+    },
+  },
 };
 
-const templateCache = new Map<string, string>();
+const baseLayout = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}}</title>
+    <style>
+      body, table, td, p, a { font-family: Arial, Helvetica, sans-serif; }
+      .email-shell { background: #e8eeee; padding: 24px 12px; }
+      .email-card { width: 100%; max-width: 640px; background: #ffffff; border-radius: 6px; overflow: hidden; border: 1px solid #d7e4e4; }
+      .email-header { background: #0d2b2b; padding: 28px 32px; }
+      .logo-box { width: 36px; height: 36px; border: 1px solid #2a5252; border-radius: 4px; color: #7aacac; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-align: center; }
+      .logo-name { color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+      .logo-org { color: #5a8888; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+      .header-date { color: #5a8888; font-size: 11px; text-align: right; }
+      .email-strip { background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px; }
+      .strip-label { color: #1a4a4a; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+      .email-body { padding: 40px 32px 36px; color: #3a5252; font-size: 14px; line-height: 1.8; }
+      .badge { display: inline-block; padding: 6px 12px; border-radius: 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 20px; }
+      .badge-info { background: #e0efef; color: #0b3a3a; }
+      .badge-success { background: #e0ede7; color: #0a3020; }
+      .badge-warn { background: #fbf3e0; color: #5a3a00; }
+      .badge-alert { background: #f8eaea; color: #5a1010; }
+      .badge-neutral { background: #eef4f4; color: #1a3a3a; }
+      .greeting { color: #7a9a9a; font-size: 13px; margin: 0 0 8px; }
+      .email-title { color: #0d2b2b; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 1.25; font-weight: 400; margin: 0 0 24px; }
+      .email-copy { margin: 0 0 16px; }
+      .detail-table { width: 100%; margin: 28px 0; border: 1px solid #d0e6e6; border-radius: 4px; background: #f5fafa; }
+      .detail-label { padding: 14px 16px; color: #5b7676; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+      .detail-value { padding: 14px 16px; color: #0d2b2b; font-size: 13px; text-align: right; }
+      .cta-cell { padding-top: 16px; }
+      .cta-btn { display: inline-block; padding: 14px 30px; background: #0d2b2b; color: #ffffff !important; text-decoration: none; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+      .cta-btn-urgent { background: #1b5050; }
+      .email-footer { background: #0d2b2b; padding: 24px 32px; color: #4a7070; font-size: 11px; line-height: 1.7; }
+      .footer-logo { color: #7aacac; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; }
+      @media only screen and (max-width: 680px) {
+        .email-shell { padding: 16px 8px !important; }
+        .email-header, .email-strip, .email-body, .email-footer { padding-left: 20px !important; padding-right: 20px !important; }
+        .header-stack, .header-right, .detail-stack, .detail-value { display: block !important; width: 100% !important; text-align: left !important; }
+        .email-title { font-size: 24px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin: 0; background: #e8eeee;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="email-shell" style="width: 100%; background: #e8eeee; padding: 24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="email-card" style="width: 100%; max-width: 640px; background: #ffffff; border: 1px solid #d7e4e4; border-radius: 6px; overflow: hidden;">
+            <tr>
+              <td class="email-header" style="background: #0d2b2b; padding: 28px 32px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td class="header-stack" style="vertical-align: middle;">
+                      <table role="presentation" cellspacing="0" cellpadding="0">
+                        <tr>
+                          <td class="logo-box" align="center" valign="middle" style="width: 36px; height: 36px; border: 1px solid #2a5252; border-radius: 4px; color: #7aacac; font-size: 10px; font-weight: 700; letter-spacing: 1px;">PM</td>
+                          <td style="padding-left: 12px;">
+                            <div class="logo-name" style="color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;">{{appName}}</div>
+                            <div class="logo-org" style="color: #5a8888; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;">Partners Worldwide</div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td class="header-right" align="right" valign="middle" style="vertical-align: middle;">
+                      <div class="header-date" style="color: #5a8888; font-size: 11px; text-align: right;">{{headerDate}}</div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td class="email-strip" style="background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px;">
+                <span class="strip-label" style="color: #1a4a4a; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;">{{stripLabel}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td class="email-body" style="padding: 40px 32px 36px; color: #3a5252; font-size: 14px; line-height: 1.8;">
+                <div class="badge badge-{{badgeTone}}" style="display: inline-block; padding: 6px 12px; border-radius: 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 20px;">{{badgeLabel}}</div>
+                <p class="greeting" style="color: #7a9a9a; font-size: 13px; margin: 0 0 8px;">Hi {{firstName}},</p>
+                <h1 class="email-title" style="color: #0d2b2b; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 1.25; font-weight: 400; margin: 0 0 24px;">{{visualTitle}}</h1>
+                {{{bodyHtml}}}
+              </td>
+            </tr>
+            <tr>
+              <td class="email-footer" style="background: #0d2b2b; padding: 24px 32px; color: #4a7070; font-size: 11px; line-height: 1.7;">
+                <div class="footer-logo" style="color: #7aacac; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 8px;">{{appName}}</div>
+                <div>{{footerText}}</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
 
-function templatesRoot(): string {
-  const candidates = [
-    path.join(__dirname, 'templates'),
-    path.join(process.cwd(), 'src', 'email', 'templates'),
-  ];
-
-  const found = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!found) throw new Error(`Email templates directory not found: ${candidates.join(', ')}`);
-
-  return found;
-}
-
-function readTemplate(relativePath: string): string {
-  const fullPath = path.join(templatesRoot(), relativePath);
-  const cached = templateCache.get(fullPath);
-  if (cached) return cached;
-
-  const template = fs.readFileSync(fullPath, 'utf8');
-  templateCache.set(fullPath, template);
-  return template;
-}
+const templateBodies: Record<EmailTemplateName, string> = {
+  invite: `
+    <p class="email-copy">You have been invited to join PMEAT, Partners Worldwide's platform for assessments, feedback, performance reviews, and development recommendations.</p>
+    <p class="email-copy">To get started, please activate your account by creating your login credentials.</p>
+    {{#inviteUrl}}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="cta-cell"><a href="{{inviteUrl}}" class="cta-btn">Activate Account</a></td></tr></table>{{/inviteUrl}}
+  `,
+  welcome: `
+    {{#isPmRole}}
+    <p class="email-copy">Your PMEAT account has been successfully activated, and we're pleased to have you on board.</p>
+    <p class="email-copy">You can now access your dashboard, complete assigned assessments, track your progress, and view assessment results and recommendations when available.</p>
+    {{/isPmRole}}
+    {{#isSupervisorRole}}
+    <p class="email-copy">Your PMEAT account has been successfully activated.</p>
+    <p class="email-copy">You can now access your dashboard to review assessments, view stakeholder feedback, provide comments, and support the development of your assigned Partnership Managers.</p>
+    {{/isSupervisorRole}}
+    {{#isLciRole}}
+    <p class="email-copy">Your PMEAT account has been successfully activated. You can now access your dashboard to provide feedback when requested as part of PMEAT's assessment and development process.</p>
+    <p class="email-copy">Your feedback helps provide valuable insights that support Partnership Manager development and partnership effectiveness.</p>
+    {{/isLciRole}}
+    {{#isBaRole}}
+    <p class="email-copy">Your PMEAT account has been successfully activated. You can now access your dashboard to provide feedback when requested as part of PMEAT's assessment and development process.</p>
+    <p class="email-copy">Your feedback helps provide valuable insights that support Partnership Manager development and partnership effectiveness.</p>
+    {{/isBaRole}}
+    {{#showGenericWelcome}}
+    <p class="email-copy">Your PMEAT account has been successfully activated.</p>
+    {{/showGenericWelcome}}
+    {{#dashboardUrl}}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="cta-cell"><a href="{{dashboardUrl}}" class="cta-btn">Go to Dashboard</a></td></tr></table>{{/dashboardUrl}}
+  `,
+  password_reset: `
+    <p class="email-copy">We got a request to reset the password for your PMEAT account.</p>
+    <p class="email-copy">If you made this request, use the button below to create a new password.</p>
+    <p class="email-copy">If you did not request a password reset, you can ignore this email, and your account will stay exactly as it is.</p>
+    {{#resetUrl}}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="cta-cell"><a href="{{resetUrl}}" class="cta-btn">Reset Password</a></td></tr></table>{{/resetUrl}}
+  `,
+  password_changed: `
+    <p class="email-copy">This is a confirmation that the password for your PMEAT account was changed successfully.</p>
+    <p class="email-copy">If you made this change, no further action is required.</p>
+    <p class="email-copy">If this wasn't you, please reach out to your administrator right away so they can look into it.</p>
+  `,
+  account_suspended: `
+    <p class="email-copy">Your PMEAT account has been deactivated, which means you won't be able to sign in for now.</p>
+    <p class="email-copy">If you believe this change was made in error or require further clarification, please contact your administrator, as they will be in the best position to sort it out.</p>
+  `,
+  account_reactivated: `
+    <p class="email-copy">Good news. Your PMEAT account has been reactivated, and you're ready to pick up right where you left off.</p>
+    <p class="email-copy">Sign in anytime to access your assessments, feedback, reports, and everything else on the platform.</p>
+    {{#dashboardUrl}}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="cta-cell"><a href="{{dashboardUrl}}" class="cta-btn">Access Account</a></td></tr></table>{{/dashboardUrl}}
+  `,
+  assessment_assigned: `
+    {{#isFeedback}}
+    <p class="email-copy">You have been invited to provide feedback for {{pmName}} as part of an ongoing assessment cycle. Your feedback can provide valuable perspectives on partnership management activities and help contribute to a more balanced assessment process.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
+      <tr>
+        <td class="detail-label">Feedback Window</td>
+        <td class="detail-value">{{startDate}} to {{endDate}}</td>
+      </tr>
+    </table>
+    <p class="email-copy">Participation is voluntary, but your input is highly valued. If you choose to participate, please submit your feedback before the closing date.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Provide Feedback</a>
+    {{/isFeedback}}
+    {{#isAssessment}}
+    <p class="email-copy">You have been assigned a new assessment on PMEAT.</p>
+    <p class="email-copy">The assessment contains questions designed to help evaluate your experiences, performance, and development needs. You'll be asked to respond to a series of questions by selecting either a Yes/No response or a rating from A-E, along with a narrative example to support your response.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
+      <tr>
+        <td class="detail-label">Assessment Window</td>
+        <td class="detail-value">{{startDate}} to {{endDate}}</td>
+      </tr>
+    </table>
+    <p class="email-copy">Please complete and submit your assessment before the submission date.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Start Assessment</a>
+    {{/isAssessment}}
+  `,
+  assessment_reminder: `
+    {{#isFeedback}}
+    {{#daysRemainingIs7}}<p class="email-copy">You have a pending feedback request for {{pmName}}. Your feedback can provide valuable insights that support the overall assessment process.</p><p class="email-copy">There are 7 days remaining before the feedback window closes.</p>{{/daysRemainingIs7}}
+    {{#daysRemainingIs3}}<p class="email-copy">This is a reminder that you have an outstanding feedback request for {{pmName}}. If you would like to participate, please submit your feedback before the feedback window closes in 3 days.</p>{{/daysRemainingIs3}}
+    {{#daysRemainingIs1}}<p class="email-copy">The feedback window for {{pmName}} closes tomorrow. If you wish to contribute feedback, please submit your response before the deadline.</p>{{/daysRemainingIs1}}
+    <a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">Provide Feedback</a>
+    {{/isFeedback}}
+    {{#isAssessment}}
+    {{#daysRemainingIs7}}<p class="email-copy">This is a reminder that your assessment is still awaiting submission.</p><p class="email-copy">There are 7 days remaining before the assessment window closes. Please complete any outstanding questions and submit your responses before the deadline.</p>{{/daysRemainingIs7}}
+    {{#daysRemainingIs3}}<p class="email-copy">Your assessment has not yet been submitted.</p><p class="email-copy">With 3 days remaining before the assessment window closes, we encourage you to complete your responses and submit your assessment as soon as possible.</p>{{/daysRemainingIs3}}
+    {{#daysRemainingIs1}}<p class="email-copy">This is a final reminder that your assessment is still pending, and the assessment window closes tomorrow. Please complete any remaining questions and submit your assessment before the deadline.</p>{{/daysRemainingIs1}}
+    <a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">{{#daysRemainingIs1}}Complete Assessment{{/daysRemainingIs1}}{{#daysRemainingIs3}}Continue Assessment{{/daysRemainingIs3}}{{#daysRemainingIs7}}Continue Assessment{{/daysRemainingIs7}}</a>
+    {{/isAssessment}}
+  `,
+  assessment_started: `
+    <p class="email-copy">{{pmName}} has started <strong>{{cycleName}}</strong>.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
+      <tr>
+        <td class="detail-label">Assessment Window</td>
+        <td class="detail-value">{{startDate}} to {{endDate}}</td>
+      </tr>
+    </table>
+    <a href="{{assessmentUrl}}" class="cta-btn">Open Assessment</a>
+  `,
+  assessment_submitted: `
+    <p class="email-copy">Thank you for completing your assessment. Your responses have been received successfully and will form part of the overall assessment process.</p>
+    <p class="email-copy">You will be notified when results become available.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">View Submission</a>
+  `,
+  assessment_closed: `
+    {{#isFeedback}}<p class="email-copy">The feedback window for the current assessment cycle has now closed. Thank you for your consideration and participation, where applicable. No further action is required at this time.</p>{{/isFeedback}}
+    {{#isAssessment}}<p class="email-copy">The assessment window for the current cycle has now closed. Thank you for your participation. No further action is required at this time.</p>{{/isAssessment}}
+  `,
+  all_feedback_received: `
+    <p class="email-copy">All currently available assessment submissions have been received for the Partnership Managers assigned to you. These may include the PM's self-assessments, stakeholder feedback submissions, and supporting evidence where provided.</p>
+    <p class="email-copy">Your review and comments are now required to progress the assessment process.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Review Assessment</a>
+  `,
+  supervisor_review_pending: `
+    <p class="email-copy">An assessment is awaiting your review and comment. Your input is required to provide context, guidance, and recommendations before the assessment process can be completed.</p>
+    <p class="email-copy">Please review the available submissions and provide your comments at your earliest convenience.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Complete Review</a>
+  `,
+  results_published: `
+    <p class="email-copy">Your assessment results for <strong>{{cycleName}}</strong> are now ready.</p>
+    <p class="email-copy">Your report includes the final summary, strengths, development priorities, and recommendations.</p>
+    <a href="{{reportUrl}}" class="cta-btn">View Results</a>
+  `,
+  supervisor_results_published: `
+    <p class="email-copy">The review process for <strong>{{pmName}}</strong> in <strong>{{cycleName}}</strong> is complete.</p>
+    <p class="email-copy">The participant can now access the final results. Thank you for completing the review.</p>
+  `,
+  draft_cycle_overdue: `
+    <p class="email-copy"><strong>{{cycleName}}</strong> was scheduled to start on {{startDate}}, but it is still in draft.</p>
+    <p class="email-copy">Please review the cycle details and publish or reschedule it.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Review Cycle</a>
+  `,
+  feedback_submitted: `
+    <p class="email-copy">New feedback has been submitted for a Partnership Manager assigned to you. The feedback is now available for review and will be included as part of the assessment process.</p>
+    <p class="email-copy">You can access PMEAT to review the submission alongside other assessment information.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Review Feedback</a>
+  `,
+  report_ready: `
+    <p class="email-copy">Your assessment report is now available on PMEAT. The report provides a summary of your assessment outcomes, available stakeholder feedback, supervisor commentary, and recommended development areas.</p>
+    <p class="email-copy">We encourage you to review your results, available feedback, and recommendations to better understand your strengths and development opportunities.</p>
+    <a href="{{reportUrl}}" class="cta-btn">View Report</a>
+  `,
+};
 
 function escapeHtml(value: string): string {
   return value
@@ -200,9 +626,22 @@ export function renderEmailTemplate(data: EmailJobData): RenderedEmail {
   const context = contextFrom(data);
   const subject =
     typeof definition.subject === 'function' ? definition.subject(data) : definition.subject;
-  const html = renderString(readTemplate(`${data.type}.html`), {
+  const visual =
+    typeof definition.visual === 'function' ? definition.visual(data) : definition.visual;
+  const bodyHtml = renderString(templateBodies[data.type], {
     ...context,
     title: subject,
+  });
+  const html = renderString(baseLayout, {
+    ...context,
+    title: subject,
+    headerDate: visual.headerDate,
+    stripLabel: visual.stripLabel,
+    badgeLabel: visual.badgeLabel,
+    badgeTone: visual.badgeTone,
+    visualTitle: visual.title,
+    footerText: visual.footerText,
+    bodyHtml,
   });
 
   return {

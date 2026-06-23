@@ -223,11 +223,9 @@ describe('AssessmentAttempt routes', () => {
     const attemptId = started.body.data.id;
     expect(started.body.data.status).toBe('IN_PROGRESS');
     const startedData = started.body.data as FullAttemptResponseBody;
-    expect(
-      choiceQuestionOptions(startedData).every(
-        (option) => typeof option.score === 'number' && Number.isFinite(option.score),
-      ),
-    ).toBe(true);
+    expect(choiceQuestionOptions(startedData).every((option) => option.score === undefined)).toBe(
+      true,
+    );
     expect(
       startedData.assessmentCycle.sections[0].questions.every(
         (question) => !question.requiresNarrative || Boolean(question.narrativePrompt),
@@ -723,16 +721,22 @@ describe('AssessmentAttempt routes', () => {
               sourceType: 'PARTICIPANT',
               progressStatus: 'IN_PROGRESS',
               audience: 'SELF',
-              attemptId: selfAttempt.body.data.id,
               targetPm: expect.objectContaining({ id: pm.id }),
+              progress: expect.objectContaining({
+                totalQuestions: expect.any(Number),
+                answeredQuestions: expect.any(Number),
+              }),
             }),
             expect.objectContaining({
               sourceType: 'FEEDBACK_REQUEST',
               progressStatus: 'IN_PROGRESS',
               audience: 'STAKEHOLDER',
-              attemptId: stakeholderAttempt.id,
               targetPm: expect.objectContaining({ id: pm.id }),
               user: expect.objectContaining({ id: ba.id }),
+              progress: expect.objectContaining({
+                totalQuestions: expect.any(Number),
+                answeredQuestions: expect.any(Number),
+              }),
             }),
           ]),
         );

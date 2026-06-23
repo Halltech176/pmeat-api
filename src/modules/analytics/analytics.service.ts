@@ -12,15 +12,9 @@ import {
   normalizeResponseScore,
   parseClassificationThresholds,
 } from '../assessment-scoring/assessment-scoring';
+import { UserAnalyticsQuery } from './analytics.dto';
 
 type Scope = { actorId: string; actorRoles?: RoleName[]; regionId?: string | null };
-type UserAnalyticsQuery = {
-  regionId?: unknown;
-  role?: unknown;
-  status?: unknown;
-  from?: unknown;
-  to?: unknown;
-};
 type AnalyticsOverviewQuery = {
   cycleId?: unknown;
   regionId?: unknown;
@@ -31,6 +25,46 @@ type AnalyticsOverviewQuery = {
   from?: unknown;
   to?: unknown;
 };
+
+const analyticsUserSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  status: true,
+  supervisorId: true,
+  onboardedById: true,
+  roles: { select: { role: { select: { name: true } } } },
+} satisfies Prisma.UserSelect;
+
+type AnalyticsUser = Prisma.UserGetPayload<{ select: typeof analyticsUserSelect }>;
+
+function analyticsRole(scope: Scope): RoleName {
+  const roles = scope.actorRoles ?? [];
+  if (roles.includes(RoleNames.SUPERVISOR)) return RoleNames.SUPERVISOR;
+  if (roles.includes(RoleNames.PM)) return RoleNames.PM;
+  if (roles.includes(RoleNames.BA)) return RoleNames.BA;
+  if (roles.includes(RoleNames.LCI)) return RoleNames.LCI;
+  return RoleNames.ADMIN;
+}
+
+function serializeAnalyticsUser(user: AnalyticsUser) {
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    fullName: [user.firstName, user.lastName].filter(Boolean).join(' '),
+    email: user.email,
+    status: user.status,
+    roles: user.roles.map(({ role }) => role.name),
+  };
+}
+
+function countUsersByRole(users: AnalyticsUser[], role: RoleName) {
+  return users.filter((user) =>
+    user.roles.some(({ role: assignedRole }) => assignedRole.name === role),
+  ).length;
+}
 
 const reportableStatuses = [
   UserStatus.ACTIVE,
@@ -250,6 +284,107 @@ export const AnalyticsService = {
       totalUsers,
       byStatus: Object.fromEntries(statusCounts.map(({ status, count }) => [status, count])),
       byRole: Object.fromEntries(roleCounts.map(({ role, count }) => [role, count])),
+    };
+  },
+
+  async getMyUserStatistics(scope: Scope) {
+    const role = analyticsRole(scope);
+
+    if (role === RoleNames.ADMIN) {
+      return {
+        role,
+        summary: await AnalyticsService.getUserStatistics({}),
+      };
+    }
+
+    if (role === RoleNames.SUPERVISOR) {
+      const [assignedPms, onboardedPms, onboardedStakeholders] = await Promise.all([
+        prisma.user.findMany({
+          where: {
+            deletedAt: null,
+            supervisorId: scope.actorId,
+            roles: { some: { role: { name: RoleNames.PM } } },
+          },
+          select: analyticsUserSelect,
+          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        }),
+        prisma.user.findMany({
+          where: {
+            deletedAt: null,
+            onboardedById: scope.actorId,
+            roles: { some: { role: { name: RoleNames.PM } } },
+          },
+          select: analyticsUserSelect,
+          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        }),
+        prisma.user.findMany({
+          where: {
+            deletedAt: null,
+            onboardedById: scope.actorId,
+            roles: { some: { role: { name: { in: [RoleNames.BA, RoleNames.LCI] } } } },
+          },
+          select: analyticsUserSelect,
+          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        }),
+      ]);
+
+      return {
+        role,
+        summary: {
+          totalAssignedPms: assignedPms.length,
+          totalOnboardedPms: onboardedPms.length,
+          totalOnboardedStakeholders: onboardedStakeholders.length,
+          totalOnboardedBas: countUsersByRole(onboardedStakeholders, RoleNames.BA),
+          totalOnboardedLcis: countUsersByRole(onboardedStakeholders, RoleNames.LCI),
+        },
+        assignedPms: assignedPms.map(serializeAnalyticsUser),
+        onboardedPms: onboardedPms.map(serializeAnalyticsUser),
+        onboardedStakeholders: onboardedStakeholders.map(serializeAnalyticsUser),
+      };
+    }
+
+    if (role === RoleNames.PM) {
+      const assignments = await prisma.pmAssignment.findMany({
+        where: {
+          pmId: scope.actorId,
+          assignee: { deletedAt: null },
+        },
+        select: {
+          assignee: { select: analyticsUserSelect },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      const stakeholders = assignments.map(({ assignee }) => assignee);
+
+      return {
+        role,
+        summary: {
+          totalAssignedStakeholders: stakeholders.length,
+          totalAssignedBas: countUsersByRole(stakeholders, RoleNames.BA),
+          totalAssignedLcis: countUsersByRole(stakeholders, RoleNames.LCI),
+        },
+        assignedStakeholders: stakeholders.map(serializeAnalyticsUser),
+      };
+    }
+
+    const assignments = await prisma.pmAssignment.findMany({
+      where: {
+        assigneeId: scope.actorId,
+        pm: { deletedAt: null },
+      },
+      select: {
+        pm: { select: analyticsUserSelect },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const assignedPms = assignments.map(({ pm }) => pm);
+
+    return {
+      role,
+      summary: {
+        totalAssignedPms: assignedPms.length,
+      },
+      assignedPms: assignedPms.map(serializeAnalyticsUser),
     };
   },
 

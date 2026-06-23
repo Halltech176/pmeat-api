@@ -84,14 +84,14 @@ components:
       name: page
       schema:
         type: string
-        example: "1"
+        example: '1'
       description: 1-indexed page number.
     LimitParam:
       in: query
       name: limit
       schema:
         type: string
-        example: "20"
+        example: '20'
       description: Page size.
     SearchParam:
       in: query
@@ -140,9 +140,9 @@ components:
           type: string
           example: Request completed successfully.
         data:
-          $ref: "#/components/schemas/GenericObject"
+          $ref: '#/components/schemas/GenericObject'
         meta:
-          $ref: "#/components/schemas/GenericObject"
+          $ref: '#/components/schemas/GenericObject'
     ApiListSuccess:
       type: object
       required: [success, message, data]
@@ -156,9 +156,9 @@ components:
         data:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         meta:
-          $ref: "#/components/schemas/PaginationMeta"
+          $ref: '#/components/schemas/PaginationMeta'
     PaginationMeta:
       type: object
       properties:
@@ -198,8 +198,8 @@ components:
               oneOf:
                 - type: array
                   items:
-                    $ref: "#/components/schemas/FieldError"
-                - $ref: "#/components/schemas/GenericObject"
+                    $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/GenericObject'
             path:
               type: string
               example: /auth/login
@@ -489,17 +489,17 @@ components:
         classificationThresholds:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         phiAllocation:
-          $ref: "#/components/schemas/GenericObject"
+          $ref: '#/components/schemas/GenericObject'
         gradeBands:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         sections:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         reviewEndDate:
           type: string
           format: date-time
@@ -540,13 +540,13 @@ components:
         classificationThresholds:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         phiAllocation:
-          $ref: "#/components/schemas/GenericObject"
+          $ref: '#/components/schemas/GenericObject'
         gradeBands:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         reviewEndDate:
           type: string
           format: date-time
@@ -582,17 +582,17 @@ components:
         classificationThresholds:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         phiAllocation:
-          $ref: "#/components/schemas/GenericObject"
+          $ref: '#/components/schemas/GenericObject'
         gradeBands:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
         sections:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
     UpdateAssessmentTemplateRequest:
       type: object
       additionalProperties: true
@@ -612,11 +612,11 @@ components:
       type: object
       properties:
         response:
-          $ref: "#/components/schemas/GenericObject"
+          $ref: '#/components/schemas/GenericObject'
         responses:
           type: array
           items:
-            $ref: "#/components/schemas/GenericObject"
+            $ref: '#/components/schemas/GenericObject'
           minItems: 1
           maxItems: 1
     AnswerFollowUpRequest:
@@ -715,12 +715,12 @@ paths:
       operationId: getHealth
       summary: Service liveness check
       responses:
-        "200":
+        '200':
           description: Healthy service response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiSuccess"
+                $ref: '#/components/schemas/ApiSuccess'
   /:
     get:
       tags: [Infrastructure]
@@ -728,12 +728,12 @@ paths:
       operationId: getRoot
       summary: Service root information
       responses:
-        "200":
+        '200':
           description: Service metadata
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiSuccess"
+                $ref: '#/components/schemas/ApiSuccess'
   /api/v1:
     get:
       tags: [Infrastructure]
@@ -741,12 +741,12 @@ paths:
       operationId: getApiRoot
       summary: Versioned API discovery root
       responses:
-        "200":
+        '200':
           description: API metadata
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiSuccess"
+                $ref: '#/components/schemas/ApiSuccess'
   /auth/login:
     post:
       tags: [Auth]
@@ -758,10 +758,18 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginRequest"
+              $ref: '#/components/schemas/LoginRequest'
       responses:
-        "200": { description: Authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
-        "401": { description: Invalid credentials, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        '200':
+          {
+            description: Authenticated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+        '401':
+          {
+            description: Invalid credentials,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } },
+          }
   /auth/login/social:
     post:
       tags: [Auth]
@@ -773,9 +781,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SocialLoginRequest"
+              $ref: '#/components/schemas/SocialLoginRequest'
       responses:
-        "200": { description: Authenticated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Authenticated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/logout:
     post:
       tags: [Auth]
@@ -786,9 +798,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RefreshTokenRequest"
+              $ref: '#/components/schemas/RefreshTokenRequest'
       responses:
-        "200": { description: Signed out, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Signed out,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/refresh-token:
     post:
       tags: [Auth]
@@ -800,9 +816,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RefreshTokenRequest"
+              $ref: '#/components/schemas/RefreshTokenRequest'
       responses:
-        "200": { description: Refreshed session, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Refreshed session,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/forgot-password:
     post:
       tags: [Auth]
@@ -814,9 +834,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ForgotPasswordRequest"
+              $ref: '#/components/schemas/ForgotPasswordRequest'
       responses:
-        "200": { description: Silent success response, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Silent success response,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/request-invite-link:
     post:
       tags: [Auth]
@@ -828,9 +852,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RequestInviteLinkRequest"
+              $ref: '#/components/schemas/RequestInviteLinkRequest'
       responses:
-        "200": { description: Silent success response, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Silent success response,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/invite-status/{token}:
     get:
       tags: [Auth]
@@ -838,9 +866,13 @@ paths:
       operationId: getInviteStatus
       summary: Check whether an invite token is valid or expired
       parameters:
-        - $ref: "#/components/parameters/InviteTokenParam"
+        - $ref: '#/components/parameters/InviteTokenParam'
       responses:
-        "200": { description: Invite token status, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Invite token status,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/reset-password:
     post:
       tags: [Auth]
@@ -852,9 +884,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ResetPasswordRequest"
+              $ref: '#/components/schemas/ResetPasswordRequest'
       responses:
-        "200": { description: Password reset completed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Password reset completed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/accept-invite:
     post:
       tags: [Auth]
@@ -866,9 +902,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AcceptInviteRequest"
+              $ref: '#/components/schemas/AcceptInviteRequest'
       responses:
-        "200": { description: Invite accepted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Invite accepted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/accept-invite/social:
     post:
       tags: [Auth]
@@ -880,36 +920,53 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SocialAcceptInviteRequest"
+              $ref: '#/components/schemas/SocialAcceptInviteRequest'
       responses:
-        "200": { description: Invite accepted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Invite accepted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /auth/me:
     get:
       tags: [Auth]
       operationId: getCurrentUser
       summary: Get the current authenticated profile
       responses:
-        "200": { description: Current user profile, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Current user profile,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/me:
     get:
       tags: [Users]
       operationId: getMyUserProfile
       summary: Get the current user profile from the users module
       responses:
-        "200": { description: Current user profile, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Current user profile,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users:
     get:
       tags: [Users]
       operationId: listUsers
       summary: List users in the caller's readable scope
       parameters:
-        - $ref: "#/components/parameters/PageParam"
-        - $ref: "#/components/parameters/LimitParam"
-        - $ref: "#/components/parameters/SearchParam"
-        - $ref: "#/components/parameters/SortByParam"
-        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortByParam'
+        - $ref: '#/components/parameters/SortOrderParam'
       responses:
-        "200": { description: Users list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Users list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Users]
       operationId: createUser
@@ -920,16 +977,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateUserRequest"
+              $ref: '#/components/schemas/CreateUserRequest'
       responses:
-        "201": { description: User created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: User created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/scoped:
     get:
       tags: [Users]
       operationId: listScopedUsers
       summary: List users with the same scope behavior as the standard list endpoint
       responses:
-        "200": { description: Scoped users list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Scoped users list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /users/stakeholders:
     get:
       tags: [Users]
@@ -937,7 +1003,12 @@ paths:
       summary: List BA and LCI stakeholder users
       x-roles: [ADMIN, SUPERVISOR]
       responses:
-        "200": { description: Stakeholder list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Stakeholder list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /users/onboard:
     post:
       tags: [Users]
@@ -950,70 +1021,98 @@ paths:
           application/json:
             schema:
               oneOf:
-                - $ref: "#/components/schemas/CreateUserRequest"
+                - $ref: '#/components/schemas/CreateUserRequest'
                 - type: array
                   items:
-                    $ref: "#/components/schemas/CreateUserRequest"
+                    $ref: '#/components/schemas/CreateUserRequest'
       responses:
-        "201": { description: Users invited, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Users invited,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}:
     get:
       tags: [Users]
       operationId: getUserById
       summary: Get a user by ID if visible to the caller
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: User details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     patch:
       tags: [Users]
       operationId: updateUser
       summary: Update mutable user profile fields
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateUserRequest"
+              $ref: '#/components/schemas/UpdateUserRequest'
       responses:
-        "200": { description: User updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Users]
       operationId: deleteUser
       summary: Soft delete a user
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: User deleted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User deleted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/resend-invite:
     post:
       tags: [Users]
       operationId: resendInvite
       summary: Resend a user invite
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ResendInviteRequest"
+              $ref: '#/components/schemas/ResendInviteRequest'
       responses:
-        "200": { description: Invite resent, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Invite resent,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/suspend:
     patch:
       tags: [Users]
       operationId: suspendUser
       summary: Suspend a user account
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: User suspended, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User suspended,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/reactivate:
     patch:
       tags: [Users]
       operationId: reactivateUser
       summary: Reactivate a user account
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: User reactivated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User reactivated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/pm-assignments:
     post:
       tags: [Users]
@@ -1025,9 +1124,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssignPmRequest"
+              $ref: '#/components/schemas/AssignPmRequest'
       responses:
-        "201": { description: Assignment created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Assignment created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Users]
       operationId: unassignPm
@@ -1038,69 +1141,98 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssignPmRequest"
+              $ref: '#/components/schemas/AssignPmRequest'
       responses:
-        "200": { description: Assignment removed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Assignment removed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/assigned-users:
     get:
       tags: [Users]
       operationId: getAssignedUsers
       summary: List assigned users for a PM
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Assigned users, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Assigned users,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/assigned-pms:
     get:
       tags: [Users]
       operationId: getAssignedPms
       summary: List PMs assigned to a stakeholder
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Assigned PMs, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Assigned PMs,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/roles:
     post:
       tags: [Users]
       operationId: assignUserRoles
       summary: Assign one or more roles to a user
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssignRolesRequest"
+              $ref: '#/components/schemas/AssignRolesRequest'
       responses:
-        "200": { description: User roles updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User roles updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /users/{id}/supervisor:
     patch:
       tags: [Users]
       operationId: assignSupervisor
       summary: Assign a supervisor to a PM
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssignSupervisorRequest"
+              $ref: '#/components/schemas/AssignSupervisorRequest'
       responses:
-        "200": { description: Supervisor assigned, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Supervisor assigned,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Users]
       operationId: unassignSupervisor
       summary: Remove a supervisor assignment from a PM
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Supervisor removed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Supervisor removed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /roles:
     get:
       tags: [Roles]
       operationId: listRoles
       summary: List roles
       responses:
-        "200": { description: Roles list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Roles list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Roles]
       operationId: createRole
@@ -1110,64 +1242,89 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateRoleRequest"
+              $ref: '#/components/schemas/CreateRoleRequest'
       responses:
-        "201": { description: Role created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Role created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /roles/{id}:
     get:
       tags: [Roles]
       operationId: getRoleById
       summary: Get a role by ID
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Role details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Role details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     patch:
       tags: [Roles]
       operationId: updateRole
       summary: Update a role description
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateRoleRequest"
+              $ref: '#/components/schemas/UpdateRoleRequest'
       responses:
-        "200": { description: Role updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Role updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /roles/{id}/permissions:
     post:
       tags: [Roles]
       operationId: addRolePermissions
       summary: Add permissions to a role
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RolePermissionsRequest"
+              $ref: '#/components/schemas/RolePermissionsRequest'
       responses:
-        "200": { description: Permissions added, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Permissions added,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Roles]
       operationId: removeRolePermissions
       summary: Remove permissions from a role
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RolePermissionsRequest"
+              $ref: '#/components/schemas/RolePermissionsRequest'
       responses:
-        "200": { description: Permissions removed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Permissions removed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /permissions:
     get:
       tags: [Permissions]
       operationId: listPermissions
       summary: List permissions
       responses:
-        "200": { description: Permissions list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Permissions list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Permissions]
       operationId: createPermission
@@ -1177,17 +1334,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreatePermissionRequest"
+              $ref: '#/components/schemas/CreatePermissionRequest'
       responses:
-        "201": { description: Permission created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Permission created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /permissions/{id}:
     get:
       tags: [Permissions]
       operationId: getPermissionById
       summary: Get a permission by ID
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Permission details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Permission details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /regions:
     get:
       tags: [Regions]
@@ -1195,7 +1360,12 @@ paths:
       operationId: listRegions
       summary: List regions
       responses:
-        "200": { description: Regions list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Regions list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Regions]
       operationId: createRegion
@@ -1205,45 +1375,67 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateRegionRequest"
+              $ref: '#/components/schemas/CreateRegionRequest'
       responses:
-        "201": { description: Region created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Region created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /regions/{id}:
     get:
       tags: [Regions]
       security: []
       operationId: getRegionById
       summary: Get a region by ID
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Region details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Region details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     patch:
       tags: [Regions]
       operationId: updateRegion
       summary: Update a region
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateRegionRequest"
+              $ref: '#/components/schemas/CreateRegionRequest'
       responses:
-        "200": { description: Region updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Region updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /audit-logs:
     get:
       tags: [Audit Logs]
       operationId: listAuditLogs
       summary: List audit logs
       responses:
-        "200": { description: Audit log list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Audit log list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /assessment-templates:
     get:
       tags: [Assessment Templates]
       operationId: listAssessmentTemplates
       summary: List assessment templates
       responses:
-        "200": { description: Template list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Template list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Assessment Templates]
       operationId: createAssessmentTemplate
@@ -1254,78 +1446,115 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateAssessmentTemplateRequest"
+              $ref: '#/components/schemas/CreateAssessmentTemplateRequest'
       responses:
-        "201": { description: Template created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Template created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-templates/{id}:
     get:
       tags: [Assessment Templates]
       operationId: getAssessmentTemplateById
       summary: Get an assessment template
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Template details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     patch:
       tags: [Assessment Templates]
       operationId: updateAssessmentTemplate
       summary: Update an assessment template
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateAssessmentTemplateRequest"
+              $ref: '#/components/schemas/UpdateAssessmentTemplateRequest'
       responses:
-        "200": { description: Template updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Assessment Templates]
       operationId: deleteAssessmentTemplate
       summary: Delete an assessment template
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Template deleted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template deleted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-templates/{id}/activate:
     post:
       tags: [Assessment Templates]
       operationId: activateAssessmentTemplate
       summary: Activate an assessment template
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Template activated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template activated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-templates/{id}/draft:
     post:
       tags: [Assessment Templates]
       operationId: draftAssessmentTemplate
       summary: Move an assessment template to draft
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Template moved to draft, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template moved to draft,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-templates/{id}/deactivate:
     post:
       tags: [Assessment Templates]
       operationId: deactivateAssessmentTemplate
       summary: Alias for moving an assessment template to draft
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Template deactivated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template deactivated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-templates/{id}/clone:
     post:
       tags: [Assessment Templates]
       operationId: cloneAssessmentTemplate
       summary: Clone an assessment template
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Template cloned, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Template cloned,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles:
     get:
       tags: [Assessment Cycles]
       operationId: listAssessmentCycles
       summary: List assessment cycles
       responses:
-        "200": { description: Cycle list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Cycle list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Assessment Cycles]
       operationId: createAssessmentCycle
@@ -1336,99 +1565,144 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateAssessmentCycleRequest"
+              $ref: '#/components/schemas/CreateAssessmentCycleRequest'
       responses:
-        "201": { description: Cycle created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Cycle created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles/active/me:
     get:
       tags: [Assessment Cycles]
       operationId: listActiveAssessmentCyclesForMe
       summary: List active cycles relevant to the current user
       responses:
-        "200": { description: Active cycles, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Active cycles,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /assessment-cycles/{id}:
     get:
       tags: [Assessment Cycles]
       operationId: getAssessmentCycleById
       summary: Get an assessment cycle by ID
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     patch:
       tags: [Assessment Cycles]
       operationId: updateAssessmentCycle
       summary: Update an assessment cycle
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateAssessmentCycleRequest"
+              $ref: '#/components/schemas/UpdateAssessmentCycleRequest'
       responses:
-        "200": { description: Cycle updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Assessment Cycles]
       operationId: deleteAssessmentCycle
       summary: Delete a draft assessment cycle
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle deleted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle deleted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles/{id}/publish:
     post:
       tags: [Assessment Cycles]
       operationId: publishAssessmentCycle
       summary: Publish an assessment cycle
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle published, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle published,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles/{id}/cancel:
     post:
       tags: [Assessment Cycles]
       operationId: cancelAssessmentCycle
       summary: Cancel an assessment cycle
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CancelAssessmentCycleRequest"
+              $ref: '#/components/schemas/CancelAssessmentCycleRequest'
       responses:
-        "200": { description: Cycle cancelled, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle cancelled,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles/{id}/complete:
     post:
       tags: [Assessment Cycles]
       operationId: completeAssessmentCycle
       summary: Mark an assessment cycle as completed
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle completed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle completed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles/{id}/review:
     post:
       tags: [Assessment Cycles]
       operationId: startAssessmentCycleReview
       summary: Move an assessment cycle into review
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle under review, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle under review,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-cycles/{id}/share:
     post:
       tags: [Assessment Cycles]
       operationId: enableAssessmentCycleShare
       summary: Enable public sharing for an assessment cycle
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Public share enabled, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Public share enabled,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Assessment Cycles]
       operationId: revokeAssessmentCycleShare
       summary: Revoke public sharing for an assessment cycle
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Public share revoked, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Public share revoked,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /public/assessment-cycles/{token}:
     get:
       tags: [Public Assessment Cycles]
@@ -1436,9 +1710,13 @@ paths:
       operationId: getPublicAssessmentCyclePreview
       summary: View a public cycle preview by token
       parameters:
-        - $ref: "#/components/parameters/InviteTokenParam"
+        - $ref: '#/components/parameters/InviteTokenParam'
       responses:
-        "200": { description: Public cycle preview, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Public cycle preview,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/start:
     post:
       tags: [Assessment Attempts]
@@ -1449,115 +1727,171 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateAssessmentAttemptRequest"
+              $ref: '#/components/schemas/CreateAssessmentAttemptRequest'
       responses:
-        "201": { description: Attempt started, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Attempt started,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/me:
     get:
       tags: [Assessment Attempts]
       operationId: listMyAssessmentAttempts
       summary: List the current user's assessment attempts
       responses:
-        "200": { description: Attempt list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Attempt list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /assessment-attempts/me/{id}:
     get:
       tags: [Assessment Attempts]
       operationId: getMyAssessmentAttemptById
       summary: Get one assessment attempt belonging to the current user
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Attempt details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Attempt details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/{id}/responses:
     patch:
       tags: [Assessment Attempts]
       operationId: saveAssessmentResponses
       summary: Save one answer payload for an assessment attempt
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SaveAssessmentResponseRequest"
+              $ref: '#/components/schemas/SaveAssessmentResponseRequest'
       responses:
-        "200": { description: Responses saved, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Responses saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/{id}/follow-up-responses/{followUpId}:
     patch:
       tags: [Assessment Attempts]
       operationId: answerAssessmentFollowUp
       summary: Answer an AI-generated follow-up question
       parameters:
-        - $ref: "#/components/parameters/IdParam"
-        - $ref: "#/components/parameters/FollowUpIdParam"
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/FollowUpIdParam'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AnswerFollowUpRequest"
+              $ref: '#/components/schemas/AnswerFollowUpRequest'
       responses:
-        "200": { description: Follow-up answer saved, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Follow-up answer saved,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/{id}/submit:
     post:
       tags: [Assessment Attempts]
       operationId: submitAssessmentAttempt
       summary: Submit an assessment attempt
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Attempt submitted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Attempt submitted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/cycle/{id}:
     get:
       tags: [Assessment Attempts]
       operationId: getAssessmentCycleRoster
       summary: List attempts for one cycle
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle attempt roster, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Cycle attempt roster,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /assessment-attempts/cycle/{id}/aggregation:
     get:
       tags: [Assessment Attempts]
       operationId: getAssessmentCycleAggregation
       summary: Get aggregated feedback for a cycle
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle aggregation, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle aggregation,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/cycle/{id}/progress:
     get:
       tags: [Assessment Attempts]
       operationId: getAssessmentCycleProgress
       summary: Get assessment cycle participation progress
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Cycle progress, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Cycle progress,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts:
     get:
       tags: [Assessment Attempts]
       operationId: listAssessmentAttempts
       summary: List readable assessment attempts
       responses:
-        "200": { description: Assessment attempt list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Assessment attempt list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /assessment-attempts/{id}:
     get:
       tags: [Assessment Attempts]
       operationId: getAssessmentAttemptById
       summary: Get one assessment attempt
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Assessment attempt details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Assessment attempt details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /notifications:
     get:
       tags: [Notifications]
       operationId: listNotifications
       summary: List notifications for the current user
       responses:
-        "200": { description: Notifications list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Notifications list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /notifications/summary:
     get:
       tags: [Notifications]
       operationId: getNotificationSummary
       summary: Get notification totals for the current user
       responses:
-        "200": { description: Notification summary, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Notification summary,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /notifications/read:
     patch:
       tags: [Notifications]
@@ -1568,31 +1902,48 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/NotificationIdsRequest"
+              $ref: '#/components/schemas/NotificationIdsRequest'
       responses:
-        "200": { description: Notifications updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Notifications updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /notifications/read-all:
     patch:
       tags: [Notifications]
       operationId: markAllNotificationsRead
       summary: Mark all current-user notifications as read
       responses:
-        "200": { description: Notifications updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Notifications updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /notifications/{id}:
     delete:
       tags: [Notifications]
       operationId: deleteNotification
       summary: Delete one notification belonging to the current user
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Notification deleted, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Notification deleted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /reports:
     get:
       tags: [Reports]
       operationId: listReports
       summary: List reports in the caller's readable scope
       responses:
-        "200": { description: Reports list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Reports list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /reports/generate:
     post:
       tags: [Reports]
@@ -1604,9 +1955,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GenerateReportRequest"
+              $ref: '#/components/schemas/GenerateReportRequest'
       responses:
-        "201": { description: Report generated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Report generated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /reports/generate/bulk:
     post:
       tags: [Reports]
@@ -1618,63 +1973,93 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GenerateBulkReportRequest"
+              $ref: '#/components/schemas/GenerateBulkReportRequest'
       responses:
-        "200": { description: Bulk report generation processed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Bulk report generation processed,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /reports/commentaries:
     get:
       tags: [Reports]
       operationId: listCommentaries
-      summary: List supervisor commentary tasks
+      summary: List supervisor commentary tasks with PM and submitted stakeholder context
       responses:
-        "200": { description: Commentary tasks list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Commentary tasks list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
   /reports/commentaries/{id}:
     patch:
       tags: [Reports]
       operationId: saveCommentary
-      summary: Save or submit supervisor commentary
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      summary: Save or submit supervisor commentary after at least one related submission exists
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SaveCommentaryRequest"
+              $ref: '#/components/schemas/SaveCommentaryRequest'
       responses:
-        "200": { description: Commentary updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Commentary updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /reports/risks/{id}/acknowledge:
     patch:
       tags: [Reports]
       operationId: acknowledgeRisk
       summary: Acknowledge a risk alert
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Risk acknowledged, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Risk acknowledged,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /reports/cycle/{cycleId}/pm/{pmId}:
     get:
       tags: [Reports]
       operationId: getReportByCycleAndPm
       summary: Get a report by assessment cycle and PM
       parameters:
-        - $ref: "#/components/parameters/CycleIdParam"
-        - $ref: "#/components/parameters/PmIdParam"
+        - $ref: '#/components/parameters/CycleIdParam'
+        - $ref: '#/components/parameters/PmIdParam'
       responses:
-        "200": { description: Report details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Report details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /reports/{id}:
     get:
       tags: [Reports]
       operationId: getReportById
       summary: Get a report by ID
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Report details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Report details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /learning-resources:
     get:
       tags: [Learning Resources]
       operationId: listLearningResources
       summary: List curated learning resources
       responses:
-        "200": { description: Resource list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Resource list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Learning Resources]
       operationId: createLearningResource
@@ -1685,39 +2070,52 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateLearningResourceRequest"
+              $ref: '#/components/schemas/CreateLearningResourceRequest'
       responses:
-        "201": { description: Resource created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Resource created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /learning-resources/{id}:
     patch:
       tags: [Learning Resources]
       operationId: updateLearningResource
       summary: Update a curated learning resource
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateLearningResourceRequest"
+              $ref: '#/components/schemas/CreateLearningResourceRequest'
       responses:
-        "200": { description: Resource updated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Resource updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
     delete:
       tags: [Learning Resources]
       operationId: deleteLearningResource
       summary: Delete a curated learning resource
       x-roles: [ADMIN]
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "204": { description: Resource deleted }
+        '204': { description: Resource deleted }
   /report-exports:
     get:
       tags: [Report Exports]
       operationId: listReportExports
       summary: List report export requests
       responses:
-        "200": { description: Export list, content: { application/json: { schema: { $ref: "#/components/schemas/ApiListSuccess" } } } }
+        '200':
+          {
+            description: Export list,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
     post:
       tags: [Report Exports]
       operationId: createReportExport
@@ -1727,25 +2125,33 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateExportRequest"
+              $ref: '#/components/schemas/CreateExportRequest'
       responses:
-        "201": { description: Export requested, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '201':
+          {
+            description: Export requested,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /report-exports/{id}:
     get:
       tags: [Report Exports]
       operationId: getReportExport
       summary: Get one export record
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200": { description: Export details, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Export details,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /report-exports/{id}/download:
     get:
       tags: [Report Exports]
       operationId: downloadReportExport
       summary: Download a completed report export
-      parameters: [{ $ref: "#/components/parameters/IdParam" }]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
       responses:
-        "200":
+        '200':
           description: Export file download
           content:
             application/octet-stream:
@@ -1758,7 +2164,11 @@ paths:
       operationId: getWorkspace
       summary: Get the current user's role-specific work queue
       responses:
-        "200": { description: Workspace payload, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Workspace payload,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/pm/me:
     get:
       tags: [Analytics]
@@ -1766,7 +2176,11 @@ paths:
       summary: Get PM overview analytics
       x-roles: [PM]
       responses:
-        "200": { description: Analytics overview, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Analytics overview,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/pm/self-assessment/{cycleId}:
     get:
       tags: [Analytics]
@@ -1774,9 +2188,13 @@ paths:
       summary: Get the current PM's self-assessment analytics for one cycle
       x-roles: [PM]
       parameters:
-        - $ref: "#/components/parameters/CycleIdParam"
+        - $ref: '#/components/parameters/CycleIdParam'
       responses:
-        "200": { description: Self-assessment analytics, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Self-assessment analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/supervisor/portfolio:
     get:
       tags: [Analytics]
@@ -1784,7 +2202,23 @@ paths:
       summary: Get supervisor portfolio analytics
       x-roles: [SUPERVISOR]
       responses:
-        "200": { description: Supervisor portfolio analytics, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Supervisor portfolio analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /analytics/users/me:
+    get:
+      tags: [Analytics]
+      operationId: getMyUserAnalytics
+      summary: Get role-scoped relationship analytics for the authenticated user
+      x-roles: [ADMIN, SUPERVISOR, PM, BA, LCI]
+      responses:
+        '200':
+          {
+            description: Role-scoped user analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/admin/overview:
     get:
       tags: [Analytics]
@@ -1792,7 +2226,11 @@ paths:
       summary: Get platform-wide admin overview analytics
       x-roles: [ADMIN]
       responses:
-        "200": { description: Admin overview analytics, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Admin overview analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/admin/users:
     get:
       tags: [Analytics]
@@ -1800,7 +2238,11 @@ paths:
       summary: Get admin user analytics
       x-roles: [ADMIN]
       responses:
-        "200": { description: User analytics, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: User analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/admin/assessment-flows:
     get:
       tags: [Analytics]
@@ -1808,7 +2250,11 @@ paths:
       summary: Get admin assessment flow analytics
       x-roles: [ADMIN]
       responses:
-        "200": { description: Assessment flow analytics, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Assessment flow analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /analytics/admin/insights:
     get:
       tags: [Analytics]
@@ -1816,4 +2262,8 @@ paths:
       summary: Get admin insight analytics
       x-roles: [ADMIN]
       responses:
-        "200": { description: Insight analytics, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
+        '200':
+          {
+            description: Insight analytics,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }

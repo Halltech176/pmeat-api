@@ -650,7 +650,7 @@ async function emitLifecycleMessage(
   });
 }
 
-async function notifyReviewStarted(cycle: IAssessmentCycle, now = new Date()): Promise<number> {
+async function notifyReviewStarted(cycle: IAssessmentCycle): Promise<number> {
   const recipients = await AssessmentCycleRepository.findReviewTransitionRecipients(cycle.id);
   const submittedPmIds = new Set(
     recipients.participants
@@ -701,33 +701,7 @@ async function notifyReviewStarted(cycle: IAssessmentCycle, now = new Date()): P
     sent += 1;
   }
 
-  for (const commentary of recipients.commentaries.filter((item) =>
-    submittedPmIds.has(item.pm.id),
-  )) {
-    const actionUrl = UrlUtil.frontend(`/assessment-cycles/${cycle.id}/review`, {
-      pmId: commentary.pm.id,
-    });
-    await emitLifecycleMessage(
-      {
-        type: 'supervisor_review_pending',
-        to: commentary.supervisor.email,
-        firstName: commentary.supervisor.firstName,
-        cycleName: cycle.name,
-        pmName: userFullName(commentary.pm),
-        completionDate: dateText(now),
-        assessmentUrl: actionUrl,
-      },
-      {
-        userId: commentary.supervisor.id,
-        type: 'supervisor_review_pending',
-        title: 'Assessment ready for review',
-        message: `${userFullName(commentary.pm)}'s assessment for ${cycle.name} is ready for supervisor review.`,
-        cycleId: cycle.id,
-        actionUrl,
-      },
-    );
-    sent += 1;
-  }
+  void submittedPmIds;
 
   return sent;
 }
@@ -1116,7 +1090,7 @@ export const AssessmentCycleService = {
       notifiedCount += await notifyTargetUsers({ ...cycle, status: 'ACTIVE' });
     }
     for (const cycle of transitions.underReview) {
-      notifiedCount += await notifyReviewStarted({ ...cycle, status: 'UNDER_REVIEW' }, now);
+      notifiedCount += await notifyReviewStarted({ ...cycle, status: 'UNDER_REVIEW' });
     }
     return {
       activatedCount: transitions.activated.length,

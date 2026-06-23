@@ -47,6 +47,7 @@ type ReportScope = {
 type SourceBundle = NonNullable<Awaited<ReturnType<typeof ReportRepository.sourceBundle>>>;
 type Attempt = SourceBundle['attempts'][number];
 type Response = Attempt['responses'][number];
+type CommentaryRecord = NonNullable<Awaited<ReturnType<typeof ReportRepository.findCommentary>>>;
 
 type Competency = {
   competencyKey: string;
@@ -337,6 +338,50 @@ async function assertCanAccessPm(pmId: string, scope: ReportScope): Promise<void
   throw NotFoundError('Assessment report not found.');
 }
 
+function serializeCommentaryParticipant(
+  participant: {
+    id: string;
+    submittedAt: Date | null;
+    user: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+      roles: Array<{ role: { name: RoleName } }>;
+    };
+  } | null,
+) {
+  if (!participant) return null;
+  return {
+    attemptId: participant.id,
+    submittedAt: participant.submittedAt,
+    user: {
+      id: participant.user.id,
+      firstName: participant.user.firstName,
+      lastName: participant.user.lastName,
+      fullName: [participant.user.firstName, participant.user.lastName].filter(Boolean).join(' '),
+      email: participant.user.email,
+      roles: participant.user.roles.map(({ role }) => role.name),
+    },
+  };
+}
+
+async function decorateCommentary(commentary: CommentaryRecord) {
+  const participants = await ReportRepository.commentaryParticipants(
+    commentary.assessmentCycleId,
+    commentary.pmId,
+  );
+  return {
+    ...commentary,
+    participants: {
+      pm: serializeCommentaryParticipant(participants.pmSelfAssessment),
+      stakeholders: participants.stakeholderAttempts
+        .map((attempt) => serializeCommentaryParticipant(attempt))
+        .filter(Boolean),
+    },
+  };
+}
+
 export const ReportService = {
   async generate(dto: ReportGenerationDto, scope?: ReportScope) {
     if (scope) {
@@ -620,14 +665,21 @@ export const ReportService = {
     return result;
   },
 
-  listCommentaries(query: Record<string, unknown>, scope: ReportScope) {
-    if (scope.actorRoles?.includes(RoleNames.ADMIN)) {
-      return ReportRepository.listCommentaries(query, {});
+  async listCommentaries(query: Record<string, unknown>, scope: ReportScope) {
+    const result = scope.actorRoles?.includes(RoleNames.ADMIN)
+      ? await ReportRepository.listCommentaries(query, {})
+      : scope.actorRoles?.includes(RoleNames.SUPERVISOR)
+        ? await ReportRepository.listCommentaries(query, { supervisorId: scope.actorId })
+        : null;
+    if (!result) {
+      throw ForbiddenError('Supervisor commentary is not available for this role.');
     }
-    if (scope.actorRoles?.includes(RoleNames.SUPERVISOR)) {
-      return ReportRepository.listCommentaries(query, { supervisorId: scope.actorId });
-    }
-    throw ForbiddenError('Supervisor commentary is not available for this role.');
+    return {
+      ...result,
+      data: await Promise.all(
+        result.data.map((commentary) => decorateCommentary(commentary as CommentaryRecord)),
+      ),
+    };
   },
 
   async saveCommentary(id: string, dto: SaveCommentaryDto, scope: ReportScope) {
@@ -636,14 +688,23 @@ export const ReportService = {
     if (!scope.actorRoles?.includes(RoleNames.ADMIN) && commentary.supervisorId !== scope.actorId) {
       throw NotFoundError('Supervisor commentary task not found.');
     }
-    if (!['UNDER_REVIEW', 'COMPLETED'].includes(commentary.assessmentCycle.status)) {
-      throw UnprocessableError('Commentary can only be submitted after the assessment closes.');
+    if (['DRAFT', 'CANCELLED'].includes(commentary.assessmentCycle.status)) {
+      throw UnprocessableError('Commentary is not available for this assessment cycle.');
     }
     if (
       commentary.assessmentCycle.reviewEndDate &&
       commentary.assessmentCycle.reviewEndDate < new Date()
     ) {
       throw UnprocessableError('The supervisor commentary window has closed.');
+    }
+    const participants = await ReportRepository.commentaryParticipants(
+      commentary.assessmentCycleId,
+      commentary.pmId,
+    );
+    if (!participants.pmSelfAssessment && participants.stakeholderAttempts.length === 0) {
+      throw UnprocessableError(
+        'Commentary can only be saved after at least one assessment or feedback submission is received.',
+      );
     }
     const saved = await ReportRepository.saveCommentary(id, dto.commentary, dto.submit);
     await AuditLogService.saveAsync({
@@ -654,7 +715,7 @@ export const ReportService = {
       entityId: id,
       metadata: { submitted: dto.submit, pmId: commentary.pmId },
     });
-    return saved;
+    return decorateCommentary(saved as CommentaryRecord);
   },
 
   async acknowledgeRisk(id: string, scope: ReportScope) {

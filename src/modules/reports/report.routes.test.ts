@@ -449,4 +449,122 @@ describe('Report, workspace, analytics, and export routes', () => {
       .send({ assessmentCycleId: cycle.id, pmId: pm.id })
       .expect(409);
   });
+
+  it('lets supervisors save commentary during active cycles and includes submitted BA/LCI participants', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const pm = await createTestUser(RoleNames.PM);
+    const ba = await createTestUser(RoleNames.BA);
+    const lci = await createTestUser(RoleNames.LCI);
+    const region = await prisma.region.create({
+      data: { name: 'Commentary Region', code: 'CMT', isDefault: true },
+    });
+    await prisma.user.updateMany({
+      where: { id: { in: [admin.id, supervisor.id, pm.id, ba.id, lci.id] } },
+      data: { regionId: region.id },
+    });
+    await prisma.user.update({
+      where: { id: pm.id },
+      data: { supervisorId: supervisor.id },
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pm.id, assigneeId: ba.id, createdById: supervisor.id },
+        { pmId: pm.id, assigneeId: lci.id, createdById: supervisor.id },
+      ],
+      skipDuplicates: true,
+    });
+    const cycle = await prisma.assessmentCycle.create({
+      data: {
+        name: 'Active Commentary Cycle',
+        frequency: 'QUARTERLY',
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+        reviewEndDate: new Date(Date.now() + 172_800_000),
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        roleTemplateIds: {},
+        status: 'ACTIVE',
+        createdById: admin.id,
+      },
+    });
+    const commentary = await prisma.supervisorCommentary.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        pmId: pm.id,
+        supervisorId: supervisor.id,
+      },
+    });
+    await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: pm.id,
+        audience: 'SELF',
+        status: 'SUBMITTED',
+        submittedAt: new Date(),
+      },
+    });
+    await prisma.assessmentAttempt.createMany({
+      data: [
+        {
+          assessmentCycleId: cycle.id,
+          userId: ba.id,
+          targetPmId: pm.id,
+          audience: 'STAKEHOLDER',
+          respondentRole: RoleNames.BA,
+          status: 'SUBMITTED',
+          submittedAt: new Date(),
+        },
+        {
+          assessmentCycleId: cycle.id,
+          userId: lci.id,
+          targetPmId: pm.id,
+          audience: 'STAKEHOLDER',
+          respondentRole: RoleNames.LCI,
+          status: 'SUBMITTED',
+          submittedAt: new Date(),
+        },
+      ],
+    });
+
+    await request(app)
+      .get('/api/v1/reports/commentaries')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: commentary.id,
+              participants: expect.objectContaining({
+                pm: expect.objectContaining({
+                  user: expect.objectContaining({ id: pm.id }),
+                }),
+                stakeholders: expect.arrayContaining([
+                  expect.objectContaining({
+                    user: expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+                  }),
+                  expect.objectContaining({
+                    user: expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+                  }),
+                ]),
+              }),
+            }),
+          ]),
+        );
+      });
+
+    await request(app)
+      .patch(`/api/v1/reports/commentaries/${commentary.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({
+        commentary:
+          'The submitted PM, BA, and LCI evidence is clear. Keep using concrete examples and close the loop on follow-up actions.',
+        submit: true,
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.status).toBe('SUBMITTED');
+        expect(res.body.data.participants.stakeholders).toHaveLength(2);
+      });
+  });
 });

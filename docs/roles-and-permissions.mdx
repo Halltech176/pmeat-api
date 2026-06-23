@@ -13,40 +13,40 @@ PMEAT uses three layers of access control:
 
 ## Seeded system roles
 
-| Role | Description | Typical access pattern |
-| --- | --- | --- |
-| `ADMIN` | System administrator | Full platform management |
-| `SUPERVISOR` | Regional supervisor | Region and PM oversight, commentary, reports, analytics |
-| `PM` | Partnership manager | Self-assessment, report viewing, stakeholder onboarding |
-| `BA` | Business associate | Stakeholder feedback participant |
-| `LCI` | Local Community Institution | Stakeholder feedback participant |
+| Role         | Description                 | Typical access pattern                                  |
+| ------------ | --------------------------- | ------------------------------------------------------- |
+| `ADMIN`      | System administrator        | Full platform management                                |
+| `SUPERVISOR` | Regional supervisor         | Region and PM oversight, commentary, reports, analytics |
+| `PM`         | Partnership manager         | Self-assessment, report viewing, stakeholder onboarding |
+| `BA`         | Business associate          | Stakeholder feedback participant                        |
+| `LCI`        | Local Community Institution | Stakeholder feedback participant                        |
 
 ## Scope rules
 
-| Role | Data visibility highlights |
-| --- | --- |
-| `ADMIN` | Full visibility across users, cycles, attempts, and reports |
-| `SUPERVISOR` | Typically limited to supervised or onboarded users and their PM portfolio |
-| `PM` | Own profile, own workspace, own self-assessments, assigned stakeholder relationships, readable reports |
-| `BA` | Own profile, assigned PM feedback flows, own notifications and workspace |
-| `LCI` | Same basic external-participant scope as BA |
+| Role         | Data visibility highlights                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `ADMIN`      | Full visibility across users, cycles, attempts, and reports                                            |
+| `SUPERVISOR` | Typically limited to supervised or onboarded users and their PM portfolio                              |
+| `PM`         | Own profile, own workspace, own self-assessments, assigned stakeholder relationships, readable reports |
+| `BA`         | Own profile, assigned PM feedback flows, own notifications and workspace                               |
+| `LCI`        | Same basic external-participant scope as BA                                                            |
 
 ## Default permission map
 
-| Feature area | Admin | Supervisor | PM | BA | LCI |
-| --- | --- | --- | --- | --- | --- |
-| Users create/update/delete | Yes | Partial | No create except onboarding flow | No | No |
-| User onboarding | Yes | Yes | Yes, but stakeholder-only | No | No |
-| Roles and permissions admin | Yes | No | No | No | No |
-| Regions manage | Yes | No | No | No | No |
-| Templates create/update/delete | Yes | Read only | Read only | Read only | Read only |
-| Cycles create/update/delete/publish | Yes | Read only | Read only | Read only | Read only |
-| Assessment attempts | Yes | Read/aggregate/progress | Create/read/update/submit | Create/read/update/submit | Create/read/update/submit |
-| Reports generate | Yes | Yes | No | No | No |
-| Reports read | Yes | Yes | Yes | No direct generation | No direct generation |
-| Commentary save/submit | Yes | Yes | No | No | No |
-| Analytics | Yes | Yes | PM-specific views only | No | No |
-| Learning resources manage | Yes | Read only | Read only | Read only | Read only |
+| Feature area                        | Admin | Supervisor              | PM                               | BA                        | LCI                       |
+| ----------------------------------- | ----- | ----------------------- | -------------------------------- | ------------------------- | ------------------------- |
+| Users create/update/delete          | Yes   | Partial                 | No create except onboarding flow | No                        | No                        |
+| User onboarding                     | Yes   | Yes                     | Yes, but stakeholder-only        | No                        | No                        |
+| Roles and permissions admin         | Yes   | No                      | No                               | No                        | No                        |
+| Regions manage                      | Yes   | No                      | No                               | No                        | No                        |
+| Templates create/update/delete      | Yes   | Read only               | Read only                        | Read only                 | Read only                 |
+| Cycles create/update/delete/publish | Yes   | Read only               | Read only                        | Read only                 | Read only                 |
+| Assessment attempts                 | Yes   | Read/aggregate/progress | Create/read/update/submit        | Create/read/update/submit | Create/read/update/submit |
+| Reports generate                    | Yes   | Yes                     | No                               | No                        | No                        |
+| Reports read                        | Yes   | Yes                     | Yes                              | No direct generation      | No direct generation      |
+| Commentary save/submit              | Yes   | Yes                     | No                               | No                        | No                        |
+| Analytics                           | Yes   | Yes                     | PM-specific views only           | No                        | No                        |
+| Learning resources manage           | Yes   | Read only               | Read only                        | Read only                 | Read only                 |
 
 ## Route-level role hard stops
 
@@ -54,6 +54,7 @@ Examples enforced with `requireRoles(...)`:
 
 - `GET /analytics/pm/me` requires `PM`
 - `GET /analytics/supervisor/portfolio` requires `SUPERVISOR`
+- `GET /analytics/users/me` is available to `ADMIN`, `SUPERVISOR`, `PM`, `BA`, and `LCI`
 - `GET /analytics/admin/*` requires `ADMIN`
 - Report generation requires `ADMIN` or `SUPERVISOR`
 - Cycle create/update/publish/cancel/complete/review/share/delete requires `ADMIN`

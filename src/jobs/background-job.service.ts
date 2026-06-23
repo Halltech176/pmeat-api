@@ -120,7 +120,7 @@ function attemptNotificationCopy(event: JobEvent, data: DomainEventData) {
     case JobEvents.ASSESSMENT_ATTEMPT_SUBMITTED:
       return {
         title: 'Assessment submitted',
-        message: `${cycleName} was submitted for ${pmName}. Supervisor commentary and report generation become available after the cycle closes.`,
+        message: `${cycleName} was submitted for ${pmName}. Supervisor commentary can now be added while the cycle is still active.`,
       };
     default:
       return {

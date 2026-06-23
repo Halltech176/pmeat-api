@@ -1043,16 +1043,7 @@ describe('AssessmentCycleService', () => {
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
       .map((event) => event.sideEffects.email);
-    expect(emails).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          type: 'supervisor_review_pending',
-          to: supervisor.email,
-          pmName: 'Pat User',
-          cycleName: 'Review Notification Cycle',
-        }),
-      ]),
-    );
+    expect(emails.some((email) => email?.type === 'supervisor_review_pending')).toBe(false);
     expect(
       emails.some((email) => email?.type === 'all_feedback_received' && email.to === pm.email),
     ).toBe(false);

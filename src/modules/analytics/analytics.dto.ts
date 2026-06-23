@@ -77,3 +77,5 @@ export const selfAssessmentParamsSchema = z
     cycleId: uuidSchema,
   })
   .strict();
+
+export type UserAnalyticsQuery = z.infer<typeof userAnalyticsQuerySchema>;

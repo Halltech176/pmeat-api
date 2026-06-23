@@ -872,7 +872,7 @@ function attemptNotificationMessage(
     return `${submitterName} started ${cycleName} for ${pmName}. Review action is not needed until the attempt is submitted and the cycle moves to review.`;
   }
   if (email.type === 'feedback_submitted') {
-    return `${submitterName} submitted ${cycleName} for ${pmName}. Supervisor commentary becomes available after the cycle closes.`;
+    return `${submitterName} submitted ${cycleName} for ${pmName}. Supervisor commentary can now be added without waiting for the review stage.`;
   }
   return `${submitterName} updated ${cycleName} for ${pmName}.`;
 }

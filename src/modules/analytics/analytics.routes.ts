@@ -34,6 +34,12 @@ analyticsRoutes.get(
   AnalyticsController.supervisorPortfolio,
 );
 analyticsRoutes.get(
+  '/users/me',
+  authorize('analytics.read'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM, RoleNames.BA, RoleNames.LCI),
+  AnalyticsController.myUserStatistics,
+);
+analyticsRoutes.get(
   '/admin/overview',
   authorize('analytics.read'),
   requireRoles(RoleNames.ADMIN),

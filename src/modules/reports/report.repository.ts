@@ -53,6 +53,14 @@ export const reportInclude = {
   risks: { orderBy: [{ severity: 'desc' }, { createdAt: 'asc' }] },
 } satisfies Prisma.AssessmentResultInclude;
 
+const commentaryParticipantUserSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  roles: { select: { role: { select: { name: true } } } },
+} satisfies Prisma.UserSelect;
+
 export const ReportRepository = {
   sourceBundle(assessmentCycleId: string, pmId: string) {
     return prisma.assessmentCycle.findUnique({
@@ -377,6 +385,44 @@ export const ReportRepository = {
       prisma.supervisorCommentary.count({ where }),
     ]);
     return { data, meta: PaginationUtil.buildMeta(total, page, limit) };
+  },
+
+  async commentaryParticipants(assessmentCycleId: string, pmId: string) {
+    const [pmSelfAssessment, stakeholderAttempts] = await Promise.all([
+      prisma.assessmentAttempt.findFirst({
+        where: {
+          assessmentCycleId,
+          userId: pmId,
+          targetPmId: null,
+          audience: 'SELF',
+          status: 'SUBMITTED',
+        },
+        select: {
+          id: true,
+          submittedAt: true,
+          user: { select: commentaryParticipantUserSelect },
+        },
+      }),
+      prisma.assessmentAttempt.findMany({
+        where: {
+          assessmentCycleId,
+          targetPmId: pmId,
+          audience: 'STAKEHOLDER',
+          status: 'SUBMITTED',
+        },
+        select: {
+          id: true,
+          submittedAt: true,
+          user: { select: commentaryParticipantUserSelect },
+        },
+        orderBy: [{ submittedAt: 'desc' }, { createdAt: 'desc' }],
+      }),
+    ]);
+
+    return {
+      pmSelfAssessment,
+      stakeholderAttempts,
+    };
   },
 
   activeResources() {

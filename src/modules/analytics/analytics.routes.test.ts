@@ -9,6 +9,99 @@ import { createTestUser, getAuthToken } from '../../../tests/helpers/auth.helper
 const app = createApp();
 
 describe('Analytics routes', () => {
+  it('returns role-scoped relationship stats for the authenticated user', async () => {
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const pm = await createTestUser(RoleNames.PM);
+    const onboardedPm = await createTestUser(RoleNames.PM);
+    const ba = await createTestUser(RoleNames.BA);
+    const lci = await createTestUser(RoleNames.LCI);
+    const region = await prisma.region.create({
+      data: { name: 'Scoped Analytics Region', code: 'SAR', isDefault: true },
+    });
+
+    await prisma.user.updateMany({
+      where: { id: { in: [supervisor.id, pm.id, onboardedPm.id, ba.id, lci.id] } },
+      data: { regionId: region.id },
+    });
+    await prisma.user.updateMany({
+      where: { id: { in: [pm.id] } },
+      data: { supervisorId: supervisor.id },
+    });
+    await prisma.user.updateMany({
+      where: { id: { in: [onboardedPm.id, ba.id, lci.id] } },
+      data: {
+        onboardedById: supervisor.id,
+        onboardedByRole: RoleNames.SUPERVISOR,
+      },
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pm.id, assigneeId: ba.id, createdById: supervisor.id },
+        { pmId: pm.id, assigneeId: lci.id, createdById: supervisor.id },
+      ],
+      skipDuplicates: true,
+    });
+
+    await request(app)
+      .get('/api/v1/analytics/users/me')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.role).toBe(RoleNames.SUPERVISOR);
+        expect(res.body.data.summary).toMatchObject({
+          totalAssignedPms: 1,
+          totalOnboardedPms: 1,
+          totalOnboardedStakeholders: 2,
+          totalOnboardedBas: 1,
+          totalOnboardedLcis: 1,
+        });
+        expect(res.body.data.onboardedStakeholders).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+            expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+          ]),
+        );
+      });
+
+    await request(app)
+      .get('/api/v1/analytics/users/me')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.role).toBe(RoleNames.PM);
+        expect(res.body.data.summary).toMatchObject({
+          totalAssignedStakeholders: 2,
+          totalAssignedBas: 1,
+          totalAssignedLcis: 1,
+        });
+      });
+
+    await request(app)
+      .get('/api/v1/analytics/users/me')
+      .set('Authorization', `Bearer ${getAuthToken(ba.id, RoleNames.BA)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.role).toBe(RoleNames.BA);
+        expect(res.body.data.summary).toMatchObject({
+          totalAssignedPms: 1,
+        });
+        expect(res.body.data.assignedPms).toEqual(
+          expect.arrayContaining([expect.objectContaining({ id: pm.id })]),
+        );
+      });
+
+    await request(app)
+      .get('/api/v1/analytics/users/me')
+      .set('Authorization', `Bearer ${getAuthToken(lci.id, RoleNames.LCI)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.role).toBe(RoleNames.LCI);
+        expect(res.body.data.summary).toMatchObject({
+          totalAssignedPms: 1,
+        });
+      });
+  });
+
   it('returns filterable user totals grouped by status and role', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisorRole = await RoleRepository.create({

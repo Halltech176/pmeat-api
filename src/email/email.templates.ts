@@ -208,7 +208,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       badgeLabel: 'Pending Review',
       badgeTone: 'warn',
       title: 'Supervisor Review Pending',
-      footerText: 'This notification is sent when assessment submissions are waiting for supervisor commentary.',
+      footerText:
+        'This notification is sent when assessment submissions are waiting for supervisor commentary.',
     },
   },
   results_published: {
@@ -219,7 +220,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       badgeLabel: 'Results Ready',
       badgeTone: 'success',
       title: 'Your Results Are Available',
-      footerText: 'Your report includes the final summary, strengths, development priorities, and recommendations.',
+      footerText:
+        'Your report includes the final summary, strengths, development priorities, and recommendations.',
     },
   },
   supervisor_results_published: {
@@ -230,7 +232,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       badgeLabel: 'Completed',
       badgeTone: 'success',
       title: 'Results Published Successfully',
-      footerText: 'The participant can now access the final results. Thank you for completing the review.',
+      footerText:
+        'The participant can now access the final results. Thank you for completing the review.',
     },
   },
   draft_cycle_overdue: {
@@ -241,7 +244,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       badgeLabel: 'Cycle Overdue',
       badgeTone: 'warn',
       title: 'Cycle Awaiting Publication',
-      footerText: 'This alert helps prevent missed assessment windows caused by unpublished draft cycles.',
+      footerText:
+        'This alert helps prevent missed assessment windows caused by unpublished draft cycles.',
     },
   },
   feedback_submitted: {
@@ -252,7 +256,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       badgeLabel: 'Feedback Added',
       badgeTone: 'info',
       title: 'New Feedback Submitted',
-      footerText: 'The new submission is now available in PMEAT alongside the rest of the assessment materials.',
+      footerText:
+        'The new submission is now available in PMEAT alongside the rest of the assessment materials.',
     },
   },
   report_ready: {
@@ -263,7 +268,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
       badgeLabel: 'Report Ready',
       badgeTone: 'success',
       title: 'Your Assessment Report is Ready',
-      footerText: 'We encourage you to review your results, available feedback, and recommendations carefully.',
+      footerText:
+        'We encourage you to review your results, available feedback, and recommendations carefully.',
     },
   },
 };

@@ -18,13 +18,10 @@ export const NotificationController = {
 
   summary: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
-      data: await NotificationService.getSummary(
-        req.query.userId as string | undefined,
-        {
-          actorId: currentUserId(req),
-          actorRoles: req.currentUserRoleNames,
-        },
-      ),
+      data: await NotificationService.getSummary(req.query.userId as string | undefined, {
+        actorId: currentUserId(req),
+        actorRoles: req.currentUserRoleNames,
+      }),
     }),
   ),
 

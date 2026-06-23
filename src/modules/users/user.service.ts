@@ -42,10 +42,7 @@ function scopedUserWhere(scope?: UserAccessScope) {
 
   if (UserPolicy.isPm(scope)) {
     return {
-      OR: [
-        { onboardedById: actorId },
-        { assignedPmAssignments: { some: { pmId: actorId } } },
-      ],
+      OR: [{ onboardedById: actorId }, { assignedPmAssignments: { some: { pmId: actorId } } }],
     };
   }
 
@@ -722,7 +719,9 @@ export const UserService = {
     UserPolicy.assertCanReadPmAssignments(pm, scope);
 
     const users = await UserRepository.findAssignedUsersForPm(pmId);
-    return users.map((user) => serializeUser(user, { includeSupervisor: shouldIncludeSupervisor(scope) }));
+    return users.map((user) =>
+      serializeUser(user, { includeSupervisor: shouldIncludeSupervisor(scope) }),
+    );
   },
 
   async getPmsForAssignedUser(assigneeId: string, scope?: UserAccessScope) {

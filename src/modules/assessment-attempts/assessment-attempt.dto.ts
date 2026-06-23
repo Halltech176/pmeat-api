@@ -165,12 +165,7 @@ export interface IAssessmentAttempt {
 
 export type AttemptStatus = (typeof AttemptStatuses)[number];
 export type ParticipationStatus = (typeof ParticipationStatuses)[number];
-export type QuestionType =
-  | 'RATING'
-  | 'BOOLEAN'
-  | 'SINGLE_CHOICE'
-  | 'MULTIPLE_CHOICE'
-  | 'DROPDOWN';
+export type QuestionType = 'RATING' | 'BOOLEAN' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'DROPDOWN';
 export type StartAssessmentAttemptDto = z.infer<typeof startAssessmentAttemptSchema>;
 export type SaveAssessmentResponsesDto = z.infer<typeof saveAssessmentResponsesSchema>;
 export type AssessmentResponseValueDto = z.infer<typeof responseValueSchema>;

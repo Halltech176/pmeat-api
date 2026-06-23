@@ -82,10 +82,7 @@ export const UserPolicy = {
     return this.isAdmin(scope);
   },
 
-  canReadUser(
-    user: UserWithRoles,
-    scope?: UserAccessScope,
-  ): boolean {
+  canReadUser(user: UserWithRoles, scope?: UserAccessScope): boolean {
     if (this.isAdmin(scope)) return true;
     if (scope?.actorId === user.id) return true;
     const actorId = scope?.actorId;
@@ -109,10 +106,7 @@ export const UserPolicy = {
     );
   },
 
-  assertCanReadUser(
-    user: UserWithRoles,
-    scope?: UserAccessScope,
-  ): void {
+  assertCanReadUser(user: UserWithRoles, scope?: UserAccessScope): void {
     if (!this.canReadUser(user, scope)) throw NotFoundError('User not found');
   },
 

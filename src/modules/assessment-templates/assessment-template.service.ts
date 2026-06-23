@@ -65,10 +65,7 @@ function normalizeSectionNarratives<
   };
 }
 
-function assertSequentialOrders(
-  items: Array<{ order: number }>,
-  message: string,
-): void {
+function assertSequentialOrders(items: Array<{ order: number }>, message: string): void {
   const sorted = [...items].map((item) => item.order).sort((left, right) => left - right);
   for (const [index, order] of sorted.entries()) {
     if (order !== index + 1) {
@@ -132,39 +129,42 @@ function assertComplete(template: IAssessmentTemplate): void {
       );
     }
   }
-  const structure = assessmentTemplateSectionSchema.array().min(1).safeParse(
-    template.sections.map((section) => ({
-      id: section.id,
-      title: section.title,
-      description: section.description,
-      order: section.order,
-      questions: section.questions.map((question) => ({
-        id: question.id,
-        questionText: question.questionText,
-        description: question.description,
-        helpText: question.helpText,
-        narrativePrompt: question.narrativePrompt,
-        requiresNarrative: question.requiresNarrative,
-        questionType: question.questionType,
-        scoringMode: question.scoringMode,
-        trueOptionValue: question.trueOptionValue ?? undefined,
-        isRequired: question.isRequired,
-        order: question.order,
-        scaleSize: question.scaleSize ?? undefined,
-        minScore: question.minScore ?? undefined,
-        maxScore: question.maxScore ?? undefined,
-        minLabel: question.minLabel ?? undefined,
-        maxLabel: question.maxLabel ?? undefined,
-        options: question.options.map((option) => ({
-          id: option.id,
-          label: option.label,
-          value: option.value,
-          score: option.score,
-          order: option.order,
+  const structure = assessmentTemplateSectionSchema
+    .array()
+    .min(1)
+    .safeParse(
+      template.sections.map((section) => ({
+        id: section.id,
+        title: section.title,
+        description: section.description,
+        order: section.order,
+        questions: section.questions.map((question) => ({
+          id: question.id,
+          questionText: question.questionText,
+          description: question.description,
+          helpText: question.helpText,
+          narrativePrompt: question.narrativePrompt,
+          requiresNarrative: question.requiresNarrative,
+          questionType: question.questionType,
+          scoringMode: question.scoringMode,
+          trueOptionValue: question.trueOptionValue ?? undefined,
+          isRequired: question.isRequired,
+          order: question.order,
+          scaleSize: question.scaleSize ?? undefined,
+          minScore: question.minScore ?? undefined,
+          maxScore: question.maxScore ?? undefined,
+          minLabel: question.minLabel ?? undefined,
+          maxLabel: question.maxLabel ?? undefined,
+          options: question.options.map((option) => ({
+            id: option.id,
+            label: option.label,
+            value: option.value,
+            score: option.score,
+            order: option.order,
+          })),
         })),
       })),
-    })),
-  );
+    );
   if (!structure.success) {
     throw UnprocessableError(
       'Assessment template has invalid or incomplete sections/questions and cannot be activated.',
@@ -225,10 +225,7 @@ function assertLockedQuestionUpdateAllowed(dto: UpdateAssessmentTemplateQuestion
 function normalizeQuestionUpdate(
   existing: IAssessmentTemplateQuestion,
   dto: UpdateAssessmentTemplateQuestionDto,
-): Omit<
-  UpdateAssessmentTemplateQuestionDto,
-  'minScore' | 'maxScore'
-> & {
+): Omit<UpdateAssessmentTemplateQuestionDto, 'minScore' | 'maxScore'> & {
   scoringMode?: 'NONE' | 'MANUAL';
   trueOptionValue?: string | null;
   scaleSize?: number | null;
@@ -313,7 +310,8 @@ function assertNoLockedStructuralChanges(
       const nextOrder = question.order ?? existingQuestion.order;
       const nextScaleSize = question.scaleSize ?? existingQuestion.scaleSize;
       if (
-        (question.questionText ?? existingQuestion.questionText) !== existingQuestion.questionText ||
+        (question.questionText ?? existingQuestion.questionText) !==
+          existingQuestion.questionText ||
         nextQuestionType !== existingQuestion.questionType ||
         nextScoringMode !== existingQuestion.scoringMode ||
         (nextTrueOptionValue ?? null) !== (existingQuestion.trueOptionValue ?? null) ||

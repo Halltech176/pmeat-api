@@ -213,10 +213,7 @@ function addSequentialOrderIssues(
   }
 }
 
-export function assertSequentialOrders(
-  items: Array<{ order: number }>,
-  message: string,
-): void {
+export function assertSequentialOrders(items: Array<{ order: number }>, message: string): void {
   const sorted = [...items].map((item) => item.order).sort((left, right) => left - right);
   for (const [index, order] of sorted.entries()) {
     if (order !== index + 1) {
@@ -410,9 +407,7 @@ function validateOptionRules(
 
 const questionBaseSchema = z.object(questionShape).strict().superRefine(validateOptionRules);
 
-export function resolveOptionScore(
-  option: { score: number },
-): number {
+export function resolveOptionScore(option: { score: number }): number {
   return option.score;
 }
 
@@ -452,8 +447,7 @@ export function normalizeQuestionForPersistence<
     ...option,
     value: option.value ?? normalizeOptionValue(option.label, option.order),
   }));
-  const resolvedTrueOptionValue =
-    questionType === 'BOOLEAN' ? question.trueOptionValue : undefined;
+  const resolvedTrueOptionValue = questionType === 'BOOLEAN' ? question.trueOptionValue : undefined;
   return {
     ...question,
     questionType,

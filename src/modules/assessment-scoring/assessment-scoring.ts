@@ -78,10 +78,7 @@ export function competencyKey(value: string): string {
 export function normalizeResponseScore(response: ScorableResponse): number | null {
   const question = response.question;
   if (question.scoringMode === 'NONE') return null;
-  if (
-    question.questionType === 'RATING' &&
-    response.ratingValue !== null
-  ) {
+  if (question.questionType === 'RATING' && response.ratingValue !== null) {
     const selected = question.options.find((option) => option.order === response.ratingValue);
     const max = Math.max(...question.options.map((option) => option.score), 0);
     return selected && max > 0 ? roundScore((selected.score / max) * 100) : null;

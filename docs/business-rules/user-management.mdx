@@ -14,6 +14,9 @@ Users can be created directly or onboarded through invite-driven flows. Onboardi
 - Admins can onboard broadly, except admin self-invite paths are blocked.
 - Supervisors can onboard only PM, BA, or LCI users, and only inside their region.
 - PMs can onboard only BA or LCI stakeholders, and only inside their region.
+- `regionId` is optional when onboarding a BA.
+- When a supervisor or PM onboards a user without `regionId`, the onboarded user inherits the onboarder's region automatically.
+- PM and LCI onboarding still require a resolved active region, whether supplied directly or inherited from the onboarder.
 - LCI onboarding requires `organizationName`.
 - Non-LCI onboarding requires `firstName` and `lastName`.
 - Duplicate onboarding emails in the same payload are rejected.

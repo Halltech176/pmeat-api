@@ -348,6 +348,57 @@ components:
         status:
           type: string
           enum: [active, pending, inactive, suspended, deleted]
+    OnboardUserRequest:
+      type: object
+      required: [email]
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+          nullable: true
+        organizationName:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        regionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional for BA onboarding. When a supervisor or PM onboards a user without a region, the actor's region is applied automatically.
+        roleId:
+          type: string
+          format: uuid
+          nullable: true
+        roleIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        supervisorId:
+          type: string
+          format: uuid
+          nullable: true
+        pmId:
+          type: string
+          format: uuid
+          nullable: true
+        lciIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        frontendUrl:
+          type: string
+          format: uri
+          nullable: true
     UpdateUserRequest:
       type: object
       properties:
@@ -1021,10 +1072,10 @@ paths:
           application/json:
             schema:
               oneOf:
-                - $ref: '#/components/schemas/CreateUserRequest'
+                - $ref: '#/components/schemas/OnboardUserRequest'
                 - type: array
                   items:
-                    $ref: '#/components/schemas/CreateUserRequest'
+                    $ref: '#/components/schemas/OnboardUserRequest'
       responses:
         '201':
           {

@@ -247,17 +247,32 @@ function assertRoleSpecificOnboarding(
   throw ForbiddenError('Onboarder role cannot onboard users');
 }
 
+function requiresRegionAssignment(roles: RoleLike[]): boolean {
+  return !hasOnboardRole(roles, RoleNames.BA);
+}
+
 async function resolveOnboardRegionId(
   dto: OnboardUserDto,
+  roles: RoleLike[],
   scope: OnboardingScope,
-): Promise<string> {
-  await assertActiveRegion(dto.regionId);
+): Promise<string | undefined> {
   const isAdmin =
     scope.actorRole === RoleNames.ADMIN || scope.actorRoles?.includes(RoleNames.ADMIN);
-  if (!isAdmin && scope.actorRegionId && dto.regionId !== scope.actorRegionId) {
+  const actorScopedRegionId = !isAdmin ? scope.actorRegionId ?? undefined : undefined;
+  const resolvedRegionId = dto.regionId ?? actorScopedRegionId;
+
+  if (dto.regionId && actorScopedRegionId && dto.regionId !== actorScopedRegionId) {
     throw ForbiddenError('You can only onboard users in your region');
   }
-  return dto.regionId;
+  if (!resolvedRegionId) {
+    if (requiresRegionAssignment(roles)) {
+      throw BadRequestError('regionId is required for this onboarding role');
+    }
+    return undefined;
+  }
+
+  await assertActiveRegion(resolvedRegionId);
+  return resolvedRegionId;
 }
 
 async function resolveOnboardSupervisorId(
@@ -285,7 +300,7 @@ async function resolveOnboardSupervisorId(
 async function resolveInitialLciAssignments(
   dto: OnboardUserDto,
   roles: RoleLike[],
-  regionId: string,
+  regionId?: string,
 ) {
   const isPmOnboard = hasOnboardRole(roles, RoleNames.PM);
   const lciIds = [...new Set(dto.lciIds ?? [])];
@@ -298,6 +313,9 @@ async function resolveInitialLciAssignments(
 
   if (lciIds.length === 0) {
     throw BadRequestError('At least one LCI is required when onboarding a PM');
+  }
+  if (!regionId) {
+    throw BadRequestError('regionId is required when onboarding a PM');
   }
 
   const lcis = await Promise.all(lciIds.map((id) => UserRepository.findById(id)));
@@ -321,7 +339,7 @@ async function resolveInitialLciAssignments(
 type PreparedOnboarding = {
   dto: OnboardUserDto;
   roles: RoleLike[];
-  regionId: string;
+  regionId?: string;
   supervisorId?: string;
   initialLcis: Array<{ id: string }>;
   pmId?: string;
@@ -339,7 +357,7 @@ async function prepareOnboarding(
   assertAdminInviteAllowed(roles);
   assertRoleSpecificOnboarding(dto, roles, scope);
 
-  const regionId = await resolveOnboardRegionId(dto, scope);
+  const regionId = await resolveOnboardRegionId(dto, roles, scope);
   const supervisorId = await resolveOnboardSupervisorId(dto, roles, scope);
   const initialLcis = await resolveInitialLciAssignments(dto, roles, regionId);
   const pmId = scope.actorRole === RoleNames.PM ? scope.actorId : dto.pmId;

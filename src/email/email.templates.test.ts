@@ -94,6 +94,11 @@ describe('Email templates', () => {
 
     expect(assigned.html).toContain(base.assessmentUrl);
     expect(assigned.subject).toBe('Pat Manager needs your Feedback');
+    expect(assigned.html).not.toContain('Feedback Request');
+    expect(assigned.html).not.toContain('Action Needed');
+    expect(assigned.html).toContain('Feedback opens');
+    expect(assigned.html).toContain('Feedback closes');
+    expect(assigned.html).not.toContain('2026-01-01 to 2026-01-31');
     expect(reminder.html).toContain(base.assessmentUrl);
     expect(reminder.subject).toBe('Assessment Window Closes in 7 Days');
   });

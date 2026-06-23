@@ -45,6 +45,7 @@ const onboardUserBaseSchema = createUserSchema
     roles: true,
     status: true,
   })
+  .partial({ regionId: true })
   .extend({
     firstName: personNameSchema.optional(),
     lastName: personNameSchema.optional(),

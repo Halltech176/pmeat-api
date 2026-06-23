@@ -638,7 +638,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Pat\",\n  \"lastName\": \"Manager\",\n  \"email\": \"pat.manager@example.com\",\n  \"regionId\": \"{{regionId}}\",\n  \"roleIds\": [\n    \"{{pmRoleId}}\"\n  ],\n  \"supervisorId\": \"{{supervisorId}}\",\n  \"lciIds\": [\n    \"{{lciId}}\"\n  ]\n}",
+              "raw": "{\n  \"firstName\": \"Bea\",\n  \"lastName\": \"Associate\",\n  \"email\": \"bea.associate@example.com\",\n  \"roleIds\": [\n    \"{{baRoleId}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"

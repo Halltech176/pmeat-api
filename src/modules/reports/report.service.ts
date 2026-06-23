@@ -173,7 +173,7 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
     insights.push({
       type: 'STRENGTH',
       title: `${item.competencyName} is a demonstrated strength`,
-      narrative: `Available self and stakeholder evidence places ${item.competencyName} among the strongest assessed competencies.`,
+      narrative: `Your self-assessment and stakeholder evidence place ${item.competencyName} among your strongest assessed competencies.`,
       competencyKey: item.competencyKey,
       evidenceRefs: item.evidence.slice(0, 4).map((evidence) => evidence.id),
       confidence: Math.min(95, 60 + item.evidenceCount * 5),
@@ -183,7 +183,7 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
     insights.push({
       type: 'DEVELOPMENT_AREA',
       title: `Prioritize development in ${item.competencyName}`,
-      narrative: `${item.competencyName} has the lowest current combined classification and should be addressed through a specific development action.`,
+      narrative: `${item.competencyName} has your lowest current combined classification and should be addressed through a specific development action.`,
       competencyKey: item.competencyKey,
       evidenceRefs: item.evidence.slice(0, 4).map((evidence) => evidence.id),
       confidence: Math.min(95, 60 + item.evidenceCount * 5),
@@ -193,7 +193,7 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
     insights.push({
       type: 'ALIGNMENT_GAP',
       title: `Perception gap in ${item.competencyName}`,
-      narrative: `Self and stakeholder scores differ by ${item.alignmentGap} percentage points and should be discussed with the supervisor.`,
+      narrative: `Your self and stakeholder scores differ by ${item.alignmentGap} percentage points and should be discussed with your supervisor.`,
       competencyKey: item.competencyKey,
       evidenceRefs: item.evidence.slice(0, 6).map((evidence) => evidence.id),
       confidence: 90,
@@ -205,8 +205,8 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
     .map((item) => ({
       title: `Strengthen ${item.competencyName}`,
       rationale: `This competency is currently classified as ${item.classification.toLowerCase().replace(/_/g, ' ')}.`,
-      action: `Agree one observable behavior for ${item.competencyName}, practice it during the next cycle, and review progress monthly with the supervisor.`,
-      successMeasure: `Demonstrate the agreed behavior in at least three documented partnership interactions.`,
+      action: `Agree one observable behavior for ${item.competencyName}, practice it during your next cycle, and review progress monthly with your supervisor.`,
+      successMeasure: `You demonstrate the agreed behavior in at least three documented partnership interactions.`,
       competencyKey: item.competencyKey,
       priority: (item.combinedScore ?? 100) < 60 ? ('HIGH' as const) : ('MEDIUM' as const),
     }));
@@ -216,9 +216,9 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
       rationale:
         'The available assessment data is insufficient for competency-specific prioritization.',
       action:
-        'Agree measurable development goals with the supervisor and collect evidence during the next cycle.',
+        'Agree measurable development goals with your supervisor and collect evidence during your next cycle.',
       successMeasure:
-        'Complete at least three documented development actions before the next assessment.',
+        'You complete at least three documented development actions before your next assessment.',
       competencyKey: null,
       priority: 'MEDIUM',
     });
@@ -241,13 +241,13 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
     .map((item) => ({
       severity: (item.combinedScore ?? 100) < 35 ? ('HIGH' as const) : ('MEDIUM' as const),
       title: `${item.competencyName} requires attention`,
-      description: `The current score or perception gap indicates a material development concern in ${item.competencyName}.`,
+      description: `Your current score or perception gap indicates a material development concern in ${item.competencyName}.`,
       competencyKey: item.competencyKey,
       evidenceRefs: item.evidence.slice(0, 6).map((evidence) => evidence.id),
     }));
 
   return {
-    executiveSummary: `This report combines the PM self-assessment, submitted stakeholder feedback, and supervisor commentary. ${commentary}`,
+    executiveSummary: `This report combines your self-assessment, submitted stakeholder feedback, and supervisor commentary. ${commentary}`,
     insights,
     recommendations,
     partnershipHealth: {
@@ -258,6 +258,46 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
           : `Partnership health is classified as ${health.toLowerCase().replace(/_/g, ' ')} based on performance, alignment, and submitted evidence.`,
     },
     risks,
+  };
+}
+
+function normalizePmAudienceLanguage(text: string): string {
+  return text
+    .replace(/\bthe PM's\b/gi, 'your')
+    .replace(/\bPM's\b/g, 'your')
+    .replace(/\bthe Partnership Manager's\b/gi, 'your')
+    .replace(/\bPartnership Manager's\b/g, 'your')
+    .replace(/\bthe Partnership Manager\b/gi, 'you')
+    .replace(/\bPartnership Manager\b/g, 'you')
+    .replace(/\bthe PM\b/gi, 'you')
+    .replace(/\bPM self-assessment\b/gi, 'self-assessment');
+}
+
+function normalizeAnalysisAudience(analysis: ReportAiAnalysis): ReportAiAnalysis {
+  return {
+    ...analysis,
+    executiveSummary: normalizePmAudienceLanguage(analysis.executiveSummary),
+    insights: analysis.insights.map((item) => ({
+      ...item,
+      title: normalizePmAudienceLanguage(item.title),
+      narrative: normalizePmAudienceLanguage(item.narrative),
+    })),
+    recommendations: analysis.recommendations.map((item) => ({
+      ...item,
+      title: normalizePmAudienceLanguage(item.title),
+      rationale: normalizePmAudienceLanguage(item.rationale),
+      action: normalizePmAudienceLanguage(item.action),
+      successMeasure: normalizePmAudienceLanguage(item.successMeasure),
+    })),
+    partnershipHealth: {
+      ...analysis.partnershipHealth,
+      narrative: normalizePmAudienceLanguage(analysis.partnershipHealth.narrative),
+    },
+    risks: analysis.risks.map((item) => ({
+      ...item,
+      title: normalizePmAudienceLanguage(item.title),
+      description: normalizePmAudienceLanguage(item.description),
+    })),
   };
 }
 
@@ -436,16 +476,22 @@ export const ReportService = {
       let analysis = fallback;
       let analysisModel = 'deterministic-v1';
       try {
-        analysis = sanitizeAnalysis(
-          await ReportAiService.analyze({
+        analysis = normalizeAnalysisAudience(
+          sanitizeAnalysis(
+            await ReportAiService.analyze({
+              audience: 'PM',
+              voice: 'second_person',
+              wordingRule:
+                'Address the PM directly as "you" and "your". Avoid phrases like "the PM".',
+              competencies,
+              evidence: competencies.flatMap((item) => item.evidence),
+              supervisorCommentary: {
+                id: commentary.id,
+                text: commentary.commentary,
+              },
+            }),
             competencies,
-            evidence: competencies.flatMap((item) => item.evidence),
-            supervisorCommentary: {
-              id: commentary.id,
-              text: commentary.commentary,
-            },
-          }),
-          competencies,
+          ),
         );
         analysisModel = aiConfig.model;
       } catch (error) {

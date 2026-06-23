@@ -18,9 +18,9 @@ type TemplateContext = Record<string, string | undefined>;
 type TemplateVisualTone = 'info' | 'success' | 'warn' | 'alert' | 'neutral';
 
 interface TemplateVisuals {
-  headerDate: string;
-  stripLabel: string;
-  badgeLabel: string;
+  headerDate?: string;
+  stripLabel?: string;
+  badgeLabel?: string;
   badgeTone: TemplateVisualTone;
   title: string;
   footerText: string;
@@ -110,11 +110,8 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
     visual: (data) =>
       data.pmName
         ? {
-            headerDate: 'Feedback Request',
-            stripLabel: 'Assessment',
-            badgeLabel: 'Action Needed',
             badgeTone: 'info',
-            title: `Feedback Requested for ${data.pmName}`,
+            title: `Share Feedback for ${data.pmName}`,
             footerText:
               'Your input helps provide a more balanced view of partnership management and development needs.',
           }
@@ -302,8 +299,8 @@ const baseLayout = `<!doctype html>
       .email-title { color: #0d2b2b; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 1.25; font-weight: 400; margin: 0 0 24px; }
       .email-copy { margin: 0 0 16px; }
       .detail-table { width: 100%; margin: 28px 0; border: 1px solid #d0e6e6; border-radius: 4px; background: #f5fafa; }
-      .detail-label { padding: 14px 16px; color: #5b7676; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-      .detail-value { padding: 14px 16px; color: #0d2b2b; font-size: 13px; text-align: right; }
+      .detail-label { padding: 14px 16px 6px; color: #5b7676; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+      .detail-value { padding: 0 16px 14px; color: #0d2b2b; font-size: 13px; text-align: left; }
       .cta-cell { padding-top: 16px; }
       .cta-btn { display: inline-block; padding: 14px 30px; background: #0d2b2b; color: #ffffff !important; text-decoration: none; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
       .cta-btn-urgent { background: #1b5050; }
@@ -312,7 +309,7 @@ const baseLayout = `<!doctype html>
       @media only screen and (max-width: 680px) {
         .email-shell { padding: 16px 8px !important; }
         .email-header, .email-strip, .email-body, .email-footer { padding-left: 20px !important; padding-right: 20px !important; }
-        .header-stack, .header-right, .detail-stack, .detail-value { display: block !important; width: 100% !important; text-align: left !important; }
+        .header-stack, .header-right { display: block !important; width: 100% !important; text-align: left !important; }
         .email-title { font-size: 24px !important; }
       }
     </style>
@@ -338,20 +335,26 @@ const baseLayout = `<!doctype html>
                       </table>
                     </td>
                     <td class="header-right" align="right" valign="middle" style="vertical-align: middle;">
+                      {{#headerDate}}
                       <div class="header-date" style="color: #5a8888; font-size: 11px; text-align: right;">{{headerDate}}</div>
+                      {{/headerDate}}
                     </td>
                   </tr>
                 </table>
               </td>
             </tr>
+            {{#stripLabel}}
             <tr>
               <td class="email-strip" style="background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px;">
                 <span class="strip-label" style="color: #1a4a4a; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;">{{stripLabel}}</span>
               </td>
             </tr>
+            {{/stripLabel}}
             <tr>
               <td class="email-body" style="padding: 40px 32px 36px; color: #3a5252; font-size: 14px; line-height: 1.8;">
+                {{#badgeLabel}}
                 <div class="badge badge-{{badgeTone}}" style="display: inline-block; padding: 6px 12px; border-radius: 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 20px;">{{badgeLabel}}</div>
+                {{/badgeLabel}}
                 <p class="greeting" style="color: #7a9a9a; font-size: 13px; margin: 0 0 8px;">Hi {{firstName}},</p>
                 <h1 class="email-title" style="color: #0d2b2b; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 1.25; font-weight: 400; margin: 0 0 24px;">{{visualTitle}}</h1>
                 {{{bodyHtml}}}
@@ -423,8 +426,16 @@ const templateBodies: Record<EmailTemplateName, string> = {
     <p class="email-copy">You have been invited to provide feedback for {{pmName}} as part of an ongoing assessment cycle. Your feedback can provide valuable perspectives on partnership management activities and help contribute to a more balanced assessment process.</p>
     <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
       <tr>
-        <td class="detail-label">Feedback Window</td>
-        <td class="detail-value">{{startDate}} to {{endDate}}</td>
+        <td class="detail-label">Feedback opens</td>
+      </tr>
+      <tr>
+        <td class="detail-value">{{startDate}}</td>
+      </tr>
+      <tr>
+        <td class="detail-label">Feedback closes</td>
+      </tr>
+      <tr>
+        <td class="detail-value">{{endDate}}</td>
       </tr>
     </table>
     <p class="email-copy">Participation is voluntary, but your input is highly valued. If you choose to participate, please submit your feedback before the closing date.</p>
@@ -435,8 +446,16 @@ const templateBodies: Record<EmailTemplateName, string> = {
     <p class="email-copy">The assessment contains questions designed to help evaluate your experiences, performance, and development needs. You'll be asked to respond to a series of questions by selecting either a Yes/No response or a rating from A-E, along with a narrative example to support your response.</p>
     <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
       <tr>
-        <td class="detail-label">Assessment Window</td>
-        <td class="detail-value">{{startDate}} to {{endDate}}</td>
+        <td class="detail-label">Assessment opens</td>
+      </tr>
+      <tr>
+        <td class="detail-value">{{startDate}}</td>
+      </tr>
+      <tr>
+        <td class="detail-label">Assessment closes</td>
+      </tr>
+      <tr>
+        <td class="detail-value">{{endDate}}</td>
       </tr>
     </table>
     <p class="email-copy">Please complete and submit your assessment before the submission date.</p>
@@ -461,8 +480,16 @@ const templateBodies: Record<EmailTemplateName, string> = {
     <p class="email-copy">{{pmName}} has started <strong>{{cycleName}}</strong>.</p>
     <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
       <tr>
-        <td class="detail-label">Assessment Window</td>
-        <td class="detail-value">{{startDate}} to {{endDate}}</td>
+        <td class="detail-label">Assessment opens</td>
+      </tr>
+      <tr>
+        <td class="detail-value">{{startDate}}</td>
+      </tr>
+      <tr>
+        <td class="detail-label">Assessment closes</td>
+      </tr>
+      <tr>
+        <td class="detail-value">{{endDate}}</td>
       </tr>
     </table>
     <a href="{{assessmentUrl}}" class="cta-btn">Open Assessment</a>

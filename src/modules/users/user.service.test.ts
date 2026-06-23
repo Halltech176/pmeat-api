@@ -205,7 +205,6 @@ describe('UserService', () => {
         firstName: 'Bea',
         lastName: 'Associate',
         email: 'pm-onboarded-ba@test.com',
-        regionId: defaultRegion.id,
         roleId: baRole.id,
         organizationName: 'Qeola Partners',
         location: 'Lagos',
@@ -228,6 +227,7 @@ describe('UserService', () => {
     expect(ba).toMatchObject({
       email: 'pm-onboarded-ba@test.com',
       roles: [RoleNames.BA],
+      regionId: defaultRegion.id,
       organizationName: 'Qeola Partners',
       location: 'Lagos',
     });
@@ -244,6 +244,70 @@ describe('UserService', () => {
     await expect(UserRepository.findPmAssignment(pm.id, lci.id.toString())).resolves.toMatchObject({
       pmId: pm.id,
       assigneeId: lci.id,
+    });
+  });
+
+  it('allows admins to onboard BA users without a region and assigns the supervisor region automatically', async () => {
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [],
+    });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const defaultRegion = await prisma.region.findFirstOrThrow({ where: { isDefault: true } });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'admin-ba-region@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+    const supervisor = await UserRepository.create({
+      firstName: 'Sara',
+      lastName: 'Supervisor',
+      email: 'supervisor-ba-region@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [supervisorRole.id],
+      regionId: defaultRegion.id,
+    });
+
+    const adminOnboardedBa = await UserService.onboardUser(
+      {
+        firstName: 'No',
+        lastName: 'Region',
+        email: 'admin-no-region-ba@test.com',
+        roleId: baRole.id,
+      } as never,
+      { actorId: admin.id, actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
+    );
+
+    const supervisorOnboardedBa = await UserService.onboardUser(
+      {
+        firstName: 'Scoped',
+        lastName: 'Region',
+        email: 'supervisor-scoped-ba@test.com',
+        roleId: baRole.id,
+      } as never,
+      {
+        actorId: supervisor.id,
+        actorRole: RoleNames.SUPERVISOR,
+        actorRoles: [RoleNames.SUPERVISOR],
+        actorRegionId: defaultRegion.id,
+      },
+    );
+
+    expect(adminOnboardedBa).toMatchObject({
+      email: 'admin-no-region-ba@test.com',
+      regionId: null,
+      roles: [RoleNames.BA],
+    });
+    expect(supervisorOnboardedBa).toMatchObject({
+      email: 'supervisor-scoped-ba@test.com',
+      regionId: defaultRegion.id,
+      region: expect.objectContaining({ id: defaultRegion.id }),
+      roles: [RoleNames.BA],
     });
   });
 

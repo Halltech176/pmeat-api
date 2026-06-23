@@ -382,6 +382,8 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect(201);
 
     expect(generated.body.data.status).toBe('COMPLETED');
+    expect(generated.body.data.executiveSummary).toContain('your self-assessment');
+    expect(generated.body.data.executiveSummary).not.toContain('the PM');
     const events = await prisma.outboxEvent.findMany({
       where: { aggregateId: generated.body.data.id },
       orderBy: { type: 'asc' },

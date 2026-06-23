@@ -554,7 +554,7 @@ describe('User routes supervisor assignment', () => {
 });
 
 describe('User routes onboarding', () => {
-  it('requires an explicit region for every onboarded user', async () => {
+  it('allows BA onboarding without an explicit region', async () => {
     await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);
     const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
@@ -568,19 +568,13 @@ describe('User routes onboarding', () => {
         email: 'missing-region@test.com',
         roleId: baRole.id,
       })
-      .expect(400)
+      .expect(201)
       .expect((res) => {
-        expect(res.body.error).toMatchObject({
-          code: 'VALIDATION_ERROR',
-          message: 'Validation failed',
+        expect(res.body.data).toMatchObject({
+          email: 'missing-region@test.com',
+          roles: [RoleNames.BA],
+          regionId: null,
         });
-        expect(res.body.error.details).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              field: 'regionId',
-            }),
-          ]),
-        );
       });
   });
 

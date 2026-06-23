@@ -12,6 +12,7 @@ type SuperviseeLike = Record<string, unknown> & {
 type AffiliationMode = 'none' | 'counts' | 'details';
 type SerializeUserOptions = {
   affiliations?: AffiliationMode;
+  includeSupervisor?: boolean;
 };
 
 export interface SerializedUser {
@@ -147,22 +148,32 @@ export function serializeUser(user: unknown, options: SerializeUserOptions = {})
   ]) as UserLike;
 
   const supervisor = sanitized.supervisor as Record<string, unknown> | null | undefined;
+  const includeSupervisor = options.includeSupervisor ?? true;
   const base = {
     ...sanitized,
     roles: serializedRoles,
-    supervisor: supervisor
+    ...(includeSupervisor
       ? {
-          id: supervisor.id,
-          firstName: supervisor.firstName,
-          lastName: supervisor.lastName,
-          email: supervisor.email,
-          status: supervisor.status,
-          roles: Array.isArray(supervisor.roles)
-            ? supervisor.roles.map((role) => roleNameFrom(role as RoleLike))
-            : [],
+          supervisor: supervisor
+            ? {
+                id: supervisor.id,
+                firstName: supervisor.firstName,
+                lastName: supervisor.lastName,
+                email: supervisor.email,
+                status: supervisor.status,
+                roles: Array.isArray(supervisor.roles)
+                  ? supervisor.roles.map((role) => roleNameFrom(role as RoleLike))
+                  : [],
+              }
+            : null,
         }
-      : null,
-  };
+      : {}),
+  } as SerializedUser;
+
+  if (!includeSupervisor) {
+    delete (base as Record<string, unknown>).supervisor;
+    delete (base as Record<string, unknown>).supervisorId;
+  }
 
   const affiliationMode = options.affiliations ?? 'counts';
   if (affiliationMode === 'none') return base;

@@ -1,0 +1,15 @@
+---
+title: Assessment Flow Overview
+description: End-to-end request flow for self-assessment and stakeholder feedback.
+---
+
+# Assessment Flow Overview
+
+1. Client lists active cycles through `GET /assessment-cycles/active/me`.
+2. Participant starts or resumes an attempt with `POST /assessment-attempts/start`.
+3. Client fetches detailed state through `GET /assessment-attempts/me/:id` or `GET /assessment-attempts/:id`.
+4. Client saves one answer at a time through `PATCH /assessment-attempts/:id/responses`.
+5. If AI requests clarification, the client answers follow-up prompts through `PATCH /assessment-attempts/:id/follow-up-responses/:followUpId`.
+6. Client submits through `POST /assessment-attempts/:id/submit`.
+7. Supervisors and admins monitor progress through cycle roster, progress, and aggregation endpoints.
+8. Reports are generated after enough submitted evidence exists.

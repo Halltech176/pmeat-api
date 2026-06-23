@@ -39,11 +39,14 @@ type Question = {
   id: string;
   questionText: string;
   questionType: string;
+  scoringMode?: 'NONE' | 'MANUAL';
+  trueOptionValue?: string | null;
   isRequired: boolean;
+  scaleSize?: number | null;
   minScore?: number | null;
   maxScore?: number | null;
   requiresNarrative?: boolean;
-  options?: Array<{ value: string; score?: number | null }>;
+  options?: Array<{ value: string; score?: number | null; order?: number }>;
 };
 
 type CycleWithStructure = {
@@ -126,17 +129,18 @@ function orderedQuestions(
 function providedValues(response: AssessmentResponseValueDto): string[] {
   return [
     response.ratingValue !== undefined ? 'ratingValue' : '',
-    response.textValue !== undefined ? 'textValue' : '',
     response.booleanValue !== undefined ? 'booleanValue' : '',
     response.selectedOptionValue !== undefined ? 'selectedOptionValue' : '',
     response.selectedOptionValues !== undefined ? 'selectedOptionValues' : '',
   ].filter(Boolean);
 }
 
+function canonicalQuestionType(question: Pick<Question, 'questionType'>): string {
+  return question.questionType;
+}
+
 const responseFieldByQuestionType: Record<string, string> = {
   RATING: 'ratingValue',
-  LINEAR_SCALE: 'ratingValue',
-  TEXT: 'textValue',
   BOOLEAN: 'booleanValue',
   SINGLE_CHOICE: 'selectedOptionValue',
   MULTIPLE_CHOICE: 'selectedOptionValues',
@@ -145,16 +149,17 @@ const responseFieldByQuestionType: Record<string, string> = {
 
 function assertExpectedValue(response: AssessmentResponseValueDto, question: Question): void {
   const provided = providedValues(response);
-  const expected = responseFieldByQuestionType[question.questionType];
+  const questionType = canonicalQuestionType(question);
+  const expected = responseFieldByQuestionType[questionType];
   const unexpected = provided.filter((field) => field !== expected);
   if (provided.length === 1 && provided[0] === expected) return;
 
   const message =
     unexpected.length > 0
-      ? `This ${question.questionType} question accepts only ${expected}; remove ${unexpected.join(', ')}.`
-      : `This ${question.questionType} question requires ${expected}.`;
+      ? `This ${questionType} question accepts only ${expected}; remove ${unexpected.join(', ')}.`
+      : `This ${questionType} question requires ${expected}.`;
   throw UnprocessableError(message, {
-    questionType: question.questionType,
+    questionType,
     expectedField: expected,
     providedFields: provided,
     unexpectedFields: unexpected,
@@ -171,14 +176,15 @@ function validateResponseForQuestion(
   response: AssessmentResponseValueDto,
   question: Question,
 ): void {
+  const questionType = canonicalQuestionType(question);
   assertExpectedValue(response, question);
-  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
+  if (questionType === 'RATING') {
     const ratingValue = response.ratingValue;
     if (ratingValue === undefined) {
-      throw UnprocessableError(`This ${question.questionType} question requires ratingValue.`);
+      throw UnprocessableError(`This ${questionType} question requires ratingValue.`);
     }
-    const min = question.minScore ?? Number.MIN_SAFE_INTEGER;
-    const max = question.maxScore ?? Number.MAX_SAFE_INTEGER;
+    const min = 1;
+    const max = question.scaleSize ?? question.options?.length ?? 0;
     if (ratingValue < min || ratingValue > max) {
       throw UnprocessableError('Rating value is outside the allowed range.');
     }
@@ -187,25 +193,16 @@ function validateResponseForQuestion(
     }
     return;
   }
-  if (question.questionType === 'TEXT') {
-    if (!response.textValue?.trim()) {
-      throw UnprocessableError('textValue cannot be empty for a TEXT question.');
-    }
+  if (questionType === 'BOOLEAN') {
     if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
       throw UnprocessableError('Narrative evidence is required for this question.');
     }
     return;
   }
-  if (question.questionType === 'BOOLEAN') {
-    if (question.requiresNarrative && !response.narrativeEvidence?.trim()) {
-      throw UnprocessableError('Narrative evidence is required for this question.');
-    }
-    return;
-  }
-  if (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') {
+  if (questionType === 'SINGLE_CHOICE' || questionType === 'DROPDOWN') {
     if (!response.selectedOptionValue) {
       throw UnprocessableError(
-        `selectedOptionValue cannot be empty for a ${question.questionType} question.`,
+        `selectedOptionValue cannot be empty for a ${questionType} question.`,
       );
     }
     assertOptionExists(question, response.selectedOptionValue);
@@ -214,7 +211,7 @@ function validateResponseForQuestion(
     }
     return;
   }
-  if (question.questionType === 'MULTIPLE_CHOICE') {
+  if (questionType === 'MULTIPLE_CHOICE') {
     if (!response.selectedOptionValues?.length) {
       throw UnprocessableError(
         'selectedOptionValues must contain at least one value for a MULTIPLE_CHOICE question.',
@@ -241,7 +238,6 @@ function ensureQuestionBelongsToCycle(
 function responseToValueDto(response: {
   cycleQuestionId: string;
   ratingValue?: number | null;
-  textValue?: string | null;
   booleanValue?: boolean | null;
   selectedOptionValue?: string | null;
   selectedOptionValues?: string[];
@@ -251,13 +247,6 @@ function responseToValueDto(response: {
     return {
       cycleQuestionId: response.cycleQuestionId,
       ratingValue: response.ratingValue,
-      narrativeEvidence: response.narrativeEvidence ?? undefined,
-    };
-  }
-  if (response.textValue !== null && response.textValue !== undefined) {
-    return {
-      cycleQuestionId: response.cycleQuestionId,
-      textValue: response.textValue,
       narrativeEvidence: response.narrativeEvidence ?? undefined,
     };
   }
@@ -367,17 +356,34 @@ async function assertTargetPmEligible(
   }
 }
 
+function booleanOptionValue(question: Question, value: boolean): string | null {
+  const options = question.options ?? [];
+  const trueOptionValue = question.trueOptionValue;
+  if (!trueOptionValue) return null;
+  if (value) return trueOptionValue;
+  return options.find((option) => option.value !== trueOptionValue)?.value ?? null;
+}
+
+function scoreByOptionValue(question: Question, value: string): number | null {
+  return question.options?.find((option) => option.value === value)?.score ?? null;
+}
+
 function scoreForResponse(response: AssessmentResponseValueDto, question: Question): number | null {
-  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
-    return response.ratingValue ?? null;
-  }
-  if (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') {
+  const questionType = canonicalQuestionType(question);
+  if (question.scoringMode === 'NONE') return null;
+  if (questionType === 'RATING') {
+    if (response.ratingValue === null || response.ratingValue === undefined) return null;
     return (
-      question.options?.find((option) => option.value === response.selectedOptionValue)?.score ??
-      null
+      question.options?.find((option) => option.order === response.ratingValue)?.score ??
+      response.ratingValue
     );
   }
-  if (question.questionType === 'MULTIPLE_CHOICE') {
+  if (questionType === 'SINGLE_CHOICE' || questionType === 'DROPDOWN') {
+    return response.selectedOptionValue
+      ? scoreByOptionValue(question, response.selectedOptionValue)
+      : null;
+  }
+  if (questionType === 'MULTIPLE_CHOICE') {
     const selected = new Set(response.selectedOptionValues ?? []);
     const scores =
       question.options
@@ -385,18 +391,18 @@ function scoreForResponse(response: AssessmentResponseValueDto, question: Questi
         .map((option) => option.score ?? 0) ?? [];
     return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
   }
-  if (question.questionType === 'BOOLEAN') return response.booleanValue ? 1 : 0;
+  if (questionType === 'BOOLEAN' && response.booleanValue !== undefined) {
+    const optionValue = booleanOptionValue(question, response.booleanValue);
+    return optionValue ? scoreByOptionValue(question, optionValue) : null;
+  }
   return null;
 }
 
 function maxScoreForQuestion(question: Question): number {
-  if (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') {
-    return question.maxScore ?? 0;
-  }
+  if (question.scoringMode === 'NONE') return 0;
   if (question.options?.length) {
     return Math.max(...question.options.map((option) => option.score ?? 0));
   }
-  if (question.questionType === 'BOOLEAN') return 1;
   return 0;
 }
 
@@ -410,7 +416,6 @@ function responseValueFromSavedResponse(
   return {
     cycleQuestionId: response.cycleQuestionId,
     ratingValue: response.ratingValue ?? undefined,
-    textValue: response.textValue ?? undefined,
     booleanValue: response.booleanValue ?? undefined,
     selectedOptionValue: response.selectedOptionValue ?? undefined,
     selectedOptionValues: response.selectedOptionValues,

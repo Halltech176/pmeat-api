@@ -1,0 +1,14 @@
+---
+title: Assessment Testing
+description: Assessment-cycle and assessment-attempt QA scenarios.
+---
+
+# Assessment Testing
+
+- Start a PM self-assessment without `targetPmId`
+- Start BA/LCI feedback without `targetPmId` and expect failure
+- Try starting an attempt outside the cycle window
+- Submit an attempt with required answers missing
+- Save a `RATING` answer with `selectedOptionValue` and expect `422`
+- Trigger AI follow-up and answer it
+- Verify supervisors can read cycle progress for their scope

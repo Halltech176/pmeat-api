@@ -1,0 +1,127 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "name": "PMEAT API",
+  "theme": "mint",
+  "favicon": "/favicon.ico",
+  "colors": {
+    "primary": "#173F35",
+    "light": "#C58A35",
+    "dark": "#173F35"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "API Reference",
+        "href": "/api-reference/overview"
+      }
+    ]
+  },
+  "api": {
+    "openapi": "openapi/openapi.yaml",
+    "playground": {
+      "display": "interactive",
+      "proxy": false
+    }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "index",
+              "quickstart",
+              "api-overview",
+              "authentication",
+              "response-format",
+              "roles-and-permissions",
+              "enums-and-statuses",
+              "error-codes"
+            ]
+          },
+          {
+            "group": "Business Rules",
+            "pages": [
+              "business-rules/overview",
+              "business-rules/user-management",
+              "business-rules/assessment-cycles",
+              "business-rules/assessment-attempts",
+              "business-rules/scoring",
+              "business-rules/phi-calculation",
+              "business-rules/ai-validation",
+              "business-rules/reports",
+              "business-rules/notifications"
+            ]
+          },
+          {
+            "group": "Assessment Flow",
+            "pages": [
+              "assessment-flow/overview",
+              "assessment-flow/question-structure",
+              "assessment-flow/option-structure",
+              "assessment-flow/question-types",
+              "assessment-flow/answer-submission",
+              "assessment-flow/ai-follow-up-flow"
+            ]
+          },
+          {
+            "group": "Frontend Integration",
+            "pages": [
+              "frontend-integration/overview",
+              "frontend-integration/auth-flow",
+              "frontend-integration/token-refresh",
+              "frontend-integration/pagination",
+              "frontend-integration/error-handling",
+              "frontend-integration/file-upload",
+              "frontend-integration/assessment-ui-flow"
+            ]
+          },
+          {
+            "group": "Testing Guide",
+            "pages": [
+              "testing-guide/overview",
+              "testing-guide/test-accounts",
+              "testing-guide/auth-testing",
+              "testing-guide/rbac-testing",
+              "testing-guide/validation-testing",
+              "testing-guide/assessment-testing",
+              "testing-guide/scoring-testing",
+              "testing-guide/security-checklist"
+            ]
+          },
+          {
+            "group": "API Reference",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/auth",
+              "api-reference/users-and-access",
+              "api-reference/assessments",
+              "api-reference/reports-and-analytics"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/environment-variables",
+              "deployment/local-setup",
+              "deployment/docker",
+              "deployment/production-notes"
+            ]
+          },
+          {
+            "group": "Project History",
+            "pages": [
+              "changelog"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "openapi": "openapi/openapi.yaml"
+      }
+    ]
+  }
+}

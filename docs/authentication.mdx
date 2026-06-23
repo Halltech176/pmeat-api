@@ -1,0 +1,111 @@
+---
+title: Authentication
+description: Login, refresh, logout, invite, and password reset flows implemented by PMEAT.
+---
+
+# Authentication
+
+## Implemented endpoints
+
+| Endpoint | Auth | Notes |
+| --- | --- | --- |
+| `POST /auth/login` | Public | Email/password login |
+| `POST /auth/login/social` | Public | Google or LinkedIn social login |
+| `POST /auth/logout` | Protected | Deletes the submitted refresh token |
+| `POST /auth/refresh-token` | Public | Rotates the refresh token |
+| `POST /auth/forgot-password` | Public | Silent response to avoid account enumeration |
+| `POST /auth/request-invite-link` | Public | Silent resend for pending invites |
+| `GET /auth/invite-status/:token` | Public | Invite validity probe |
+| `POST /auth/reset-password` | Public | Consumes reset token |
+| `POST /auth/accept-invite` | Public | Password-based invite acceptance |
+| `POST /auth/accept-invite/social` | Public | Social invite acceptance |
+| `GET /auth/me` | Protected | Current authenticated profile |
+
+## Login
+
+Request:
+
+```json
+{
+  "email": "admin@pmeat.org",
+  "password": "Admin@PMEAT2026!"
+}
+```
+
+Validation rules:
+
+- `email` must be a valid email and is normalized to lowercase
+- `password` must be a non-empty string
+
+Behavior:
+
+- Pending users cannot log in before invite acceptance
+- Locked users receive a temporary lockout message
+- Inactive and suspended accounts are rejected
+- Successful login emits a background `USER_LOGGED_IN` event
+
+## Token model
+
+- Access tokens are bearer JWTs signed with `JWT_ACCESS_SECRET`
+- Refresh tokens are signed with `JWT_REFRESH_SECRET`
+- Refresh tokens are stored server-side by hash in `refresh_tokens`
+- `logout` deletes the submitted refresh token
+- `refresh-token` deletes the old refresh token and issues a new pair
+
+## Password rules
+
+Whenever a password is accepted, it must:
+
+- be at least 8 characters
+- contain a lowercase letter
+- contain an uppercase letter
+- contain a number
+- contain a special character
+
+## Password reset flow
+
+1. `POST /auth/forgot-password`
+2. Backend stores a hashed reset token for non-admin users only
+3. Background job emits `PASSWORD_RESET_REQUESTED`
+4. `POST /auth/reset-password` validates the token and clears lockout counters
+5. Backend emits `PASSWORD_RESET_COMPLETED`
+
+If the email does not exist, the response is still success-shaped.
+
+## Invitation flow
+
+1. Users are typically created or onboarded in `pending` status
+2. An invite token is hashed and stored on the user record
+3. The frontend can inspect token state through `GET /auth/invite-status/:token`
+4. Invite acceptance activates the account and clears the token
+5. Successful acceptance also issues access and refresh tokens immediately
+
+`POST /auth/request-invite-link` only resends for pending non-admin users.
+
+## Social auth
+
+Supported providers:
+
+- `GOOGLE`
+- `LINKEDIN`
+
+Social login and social invite acceptance require:
+
+- a provider enum
+- an `idToken` with minimum length 20
+- a verified provider email
+- a provider/client-ID match configured in environment variables
+
+## Frontend guidance
+
+- Store the access token in memory when possible
+- Treat refresh tokens as high-sensitivity secrets
+- On `401 TOKEN_EXPIRED`, attempt one refresh flow, then retry the original request once
+- On refresh failure, clear session state and return the user to login
+- Use `GET /auth/me` as the canonical post-login bootstrap endpoint
+
+## TODOs requiring verification
+
+- Exact JWT claims beyond `sub`, `role`, and `jti`
+- Exact invite and password-reset email subject lines from mail templates
+- Preferred frontend storage strategy approved by the security team

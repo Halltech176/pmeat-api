@@ -1,0 +1,13 @@
+---
+title: Scoring Testing
+description: Score-normalization and report-classification test cases.
+---
+
+# Scoring Testing
+
+- Verify rating option scores normalize to percentages
+- Verify boolean scoring uses `trueOptionValue`
+- Verify multi-select uses the average selected option score
+- Verify `NONE` scoring mode contributes no score
+- Verify combined competency scoring prefers `self * 0.4 + stakeholder * 0.6` when both exist
+- Verify fallback thresholds classify null scores as `INSUFFICIENT_DATA`

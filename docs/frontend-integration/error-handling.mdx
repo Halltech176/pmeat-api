@@ -1,0 +1,13 @@
+---
+title: Error Handling
+description: UI handling guidance for validation, auth, and business-rule failures.
+---
+
+# Error Handling
+
+- Show `error.message` in a toast or page-level alert
+- Map `error.details[].field` to field-level UI messages
+- Treat `401` as session problems
+- Treat `403` as access denial, not missing data
+- Treat `404` as hidden-or-missing resources
+- Treat `422` as business-rule feedback that users may be able to fix

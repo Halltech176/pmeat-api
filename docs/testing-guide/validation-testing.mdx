@@ -1,0 +1,14 @@
+---
+title: Validation Testing
+description: Request-validation checks that should be exercised across modules.
+---
+
+# Validation Testing
+
+- Omit required fields on create and action endpoints
+- Use invalid UUIDs in path and body IDs
+- Send enum values with wrong casing where normalization is not implemented
+- Break password complexity rules
+- Use non-sequential section or question order values
+- Send PHI allocations that do not sum to `100`
+- Submit option values not present on the target question

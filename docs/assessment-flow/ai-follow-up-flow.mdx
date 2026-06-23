@@ -1,0 +1,29 @@
+---
+title: AI Follow-Up Flow
+description: How follow-up questions are created, answered, and closed.
+---
+
+# AI Follow-Up Flow
+
+## Response shape
+
+AI-generated follow-ups contain:
+
+- `id`
+- `source: "AI"`
+- `parentCycleQuestionId`
+- `questionText`
+- `questionType: "TEXT"`
+- `status`
+- `textValue`
+- timestamps
+
+## Submission
+
+```json
+{
+  "textValue": "Detailed clarifying evidence."
+}
+```
+
+The value must be between 10 and 5000 characters.

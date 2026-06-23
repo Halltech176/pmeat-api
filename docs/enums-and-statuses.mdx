@@ -1,0 +1,79 @@
+---
+title: Enums and Statuses
+description: Exact enum values, defaults, and lifecycle expectations observed in Prisma and DTO code.
+---
+
+# Enums and Statuses
+
+This page documents the exact enum values currently defined in `prisma/enums.prisma` and the validation rules enforced by the service layer.
+
+## Roles
+
+| Enum | Values | Notes |
+| --- | --- | --- |
+| `RoleName` | `ADMIN`, `SUPERVISOR`, `PM`, `BA`, `LCI` | These are the only role names seeded by default. |
+
+## User and region status
+
+| Enum | Values | Notes |
+| --- | --- | --- |
+| `UserStatus` | `active`, `pending`, `inactive`, `suspended`, `deleted` | `pending` is used for invited users before invite acceptance. Protected routes reject `inactive` and `suspended`. |
+| `RegionStatus` | `active`, `inactive` | Admin seeding expects an active `AFRICA` region. |
+
+## Assessment lifecycle
+
+| Enum | Values | Notes |
+| --- | --- | --- |
+| `CycleFrequency` | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, `AD_HOC` | The create/update DTO uses these exact values. |
+| `CycleCreationMode` | `TEMPLATE_BASED`, `CUSTOM` | Template-based cycles inherit thresholds, PHI allocation, and grade bands from templates. |
+| `CycleStatus` | `DRAFT`, `SCHEDULED`, `ACTIVE`, `UNDER_REVIEW`, `COMPLETED`, `CANCELLED` | Draft is the only status that allows structural edits and deletion. |
+| `AssessmentTemplateStatus` | `DRAFT`, `ACTIVE` | Seeded templates are promoted to `ACTIVE`. |
+| `AssessmentAudience` | `SELF`, `STAKEHOLDER` | PM self-assessments use `SELF`; BA/LCI feedback uses `STAKEHOLDER`. |
+| `ParticipantStatus` | `PENDING`, `IN_PROGRESS`, `SUBMITTED` | Used in analytics and cycle progress views. |
+| `AssessmentAttemptStatus` | `IN_PROGRESS`, `SUBMITTED` | Attempts remain mutable until submit succeeds. |
+
+## Question and scoring enums
+
+| Enum | Values | Notes |
+| --- | --- | --- |
+| `AssessmentQuestionType` | `RATING`, `BOOLEAN`, `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `DROPDOWN` | The DTO layer rejects any other question type. |
+| `AssessmentQuestionScoringMode` | `NONE`, `MANUAL` | Current codebase no longer exposes position- or order-based auto scoring in DTO validation. |
+| `AiValidationStatus` | `NOT_RUN`, `PASSED`, `NEEDS_FOLLOW_UP`, `EXHAUSTED_REVIEW_REQUIRED`, `FAILED` | `FAILED` is handled as a graceful frontend state, not a success path. |
+
+## Reporting enums
+
+| Enum | Values | Notes |
+| --- | --- | --- |
+| `CommentaryStatus` | `PENDING`, `SUBMITTED` | Supervisors can save draft commentary or submit it. |
+| `ReportGenerationStatus` | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED` | Used for report generation and listing. |
+| `ResultClassification` | `EXCEPTIONAL`, `STRONG`, `DEVELOPING`, `NEEDS_SUPPORT`, `INSUFFICIENT_DATA` | Templates and cycles define thresholds for the first four; `INSUFFICIENT_DATA` is a runtime fallback. |
+| `InsightType` | `STRENGTH`, `DEVELOPMENT_AREA`, `ALIGNMENT_GAP`, `FEEDBACK_THEME`, `RISK` | Used in generated report insights. |
+| `RiskSeverity` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` | Returned in risk alerts. |
+| `RecommendationPriority` | `LOW`, `MEDIUM`, `HIGH` | Used for report recommendations. |
+| `PartnershipHealthClassification` | `THRIVING`, `STABLE`, `WATCH`, `AT_RISK`, `INSUFFICIENT_DATA` | Derived during report generation. |
+| `ExportFormat` | `JSON`, `CSV`, `XLSX`, `PDF` | Accepted by `/report-exports`. |
+| `ExportStatus` | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED` | Used for export tracking. |
+
+## Default thresholds and score bands
+
+The backend falls back to these defaults when stored JSON configuration is missing or malformed:
+
+| Setting | Default |
+| --- | --- |
+| Classification thresholds | `EXCEPTIONAL >= 90`, `STRONG >= 75`, `DEVELOPING >= 60`, `NEEDS_SUPPORT >= 0` |
+| PHI allocation | `LCI 40`, `BA 30`, `PM 30` |
+| Grade bands | `A 90-100`, `B 80-89.99`, `C 70-79.99`, `D 60-69.99`, `E 0-59.99` |
+
+## Important transitions
+
+| Entity | Transition | Rule |
+| --- | --- | --- |
+| Assessment template | `DRAFT -> ACTIVE` | Template must be internally valid and activatable by an admin. |
+| Assessment cycle | `DRAFT -> SCHEDULED` or `ACTIVE` | Publish validates structure, thresholds, PHI allocation, dates, and overlap constraints. |
+| Assessment cycle | `ACTIVE -> UNDER_REVIEW` | Admin-only review transition. |
+| Assessment cycle | `ACTIVE` or `UNDER_REVIEW` -> `COMPLETED` | Completion is explicit or driven by synchronization logic. |
+| Assessment cycle | `DRAFT`, `SCHEDULED`, or `ACTIVE` -> `CANCELLED` | Cancel retains the cycle and stores an optional cancellation reason. |
+| Assessment attempt | `IN_PROGRESS -> SUBMITTED` | All required responses must be present and valid. |
+| User | `pending -> active` | Invite acceptance or social invite acceptance activates the account. |
+
+Any lifecycle not directly enforced in code should be treated as `TODO: Verify with backend team`.

@@ -8,7 +8,18 @@ export type UserAccessScope = {
 };
 
 type RoleLike = string | { name?: string } | { role?: { name?: string } };
-type UserWithRoles = { id: string; roles?: unknown[]; supervisorId?: string | null };
+type RelatedAssignmentLike = {
+  assignee?: { id?: string | null } | null;
+  pm?: { id?: string | null } | null;
+};
+type UserWithRoles = {
+  id: string;
+  roles?: unknown[];
+  supervisorId?: string | null;
+  onboardedById?: string | null;
+  pmAssignments?: unknown[];
+  assignedPmAssignments?: unknown[];
+};
 
 const supervisorAssignableRoles = new Set<string>([RoleNames.PM]);
 const pmAssignableRoles = new Set<string>([RoleNames.BA, RoleNames.LCI]);
@@ -62,13 +73,8 @@ export const UserPolicy = {
 
   scopeUserQuery(
     params: Record<string, unknown>,
-    scope?: UserAccessScope,
+    _scope?: UserAccessScope,
   ): Record<string, unknown> {
-    if (this.isAdmin(scope)) return params;
-    if (this.isSupervisor(scope) && scope?.actorId) {
-      return { ...params, supervisorId: scope.actorId };
-    }
-    if (scope?.actorId) return { ...params, id: scope.actorId };
     return params;
   },
 
@@ -77,17 +83,34 @@ export const UserPolicy = {
   },
 
   canReadUser(
-    user: { id: string; supervisorId?: string | null },
+    user: UserWithRoles,
     scope?: UserAccessScope,
   ): boolean {
     if (this.isAdmin(scope)) return true;
     if (scope?.actorId === user.id) return true;
     const actorId = scope?.actorId;
-    return this.isSupervisor(scope) && Boolean(actorId) && user.supervisorId === actorId;
+    if (!actorId) return false;
+
+    if (this.isSupervisor(scope)) {
+      return user.supervisorId === actorId || user.onboardedById === actorId;
+    }
+
+    if (this.isPm(scope)) {
+      return (
+        user.onboardedById === actorId ||
+        (user.assignedPmAssignments ?? []).some(
+          (assignment) => (assignment as RelatedAssignmentLike).pm?.id === actorId,
+        )
+      );
+    }
+
+    return (user.pmAssignments ?? []).some(
+      (assignment) => (assignment as RelatedAssignmentLike).assignee?.id === actorId,
+    );
   },
 
   assertCanReadUser(
-    user: { id: string; supervisorId?: string | null },
+    user: UserWithRoles,
     scope?: UserAccessScope,
   ): void {
     if (!this.canReadUser(user, scope)) throw NotFoundError('User not found');

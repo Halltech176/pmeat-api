@@ -1,0 +1,63 @@
+---
+title: Environment Variables
+description: Environment variables required or supported by PMEAT according to src/config.ts.
+---
+
+# Environment Variables
+
+## Core app
+
+| Variable | Required | Default |
+| --- | --- | --- |
+| `APP_NAME` | Yes | None |
+| `APP_PORT` | No | `3000` |
+| `APP_VERSION` | No | `1.0.0` |
+| `API_PREFIX` | No | `/api/v1` |
+| `APP_BASE_URL` | Yes | None |
+| `FRONTEND_URL` | Yes | None |
+| `ALLOWED_ORIGINS` | Yes | None |
+
+## Database and cache
+
+| Variable | Required | Default |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | None |
+| `REDIS_URL` | Yes | None |
+
+## Auth
+
+| Variable | Required | Default |
+| --- | --- | --- |
+| `JWT_ACCESS_SECRET` | Yes | None |
+| `JWT_REFRESH_SECRET` | Yes | None |
+| `JWT_ACCESS_EXPIRES_IN` | No | `3d` |
+| `JWT_REFRESH_EXPIRES_IN` | No | `7d` |
+| `PASSWORD_RESET_TOKEN_EXPIRES_IN` | No | `1h` |
+| `INVITE_TOKEN_EXPIRES_IN` | No | `72h` |
+| `MAX_FAILED_LOGIN_ATTEMPTS` | No | `5` |
+| `LOGIN_LOCKOUT_MINUTES` | No | `15` |
+
+## Email
+
+| Variable | Required | Default |
+| --- | --- | --- |
+| `EMAIL_PROVIDER` | No | `zepto` |
+| `EMAIL_FROM` | Yes | None |
+| `EMAIL_FROM_NAME` | No | None |
+| `EMAIL_REPLY_TO` | No | None |
+| `ZEPTO_API_KEY` | Required when provider is `zepto` | None |
+| `MAILTRAP_*` | Required when provider is `mailtrap` | Provider-specific |
+| `GMAIL_USER`, `GMAIL_PASS` | Required when provider is `gmail` | Provider-specific |
+
+## AI
+
+| Variable | Required | Default |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Conditionally | None |
+| `AI_GATEWAY_API_KEY` or `AI_API_GATEWAY_KEY` | Conditionally | None |
+| `AI_MODEL` | No | `openai/gpt-4.1-mini` |
+| `AI_MAX_FOLLOW_UPS` | No | `1` |
+
+## Rate limiting and logging
+
+See `src/config.ts` for the full logging matrix and Better Stack requirements.

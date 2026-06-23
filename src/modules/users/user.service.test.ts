@@ -59,6 +59,7 @@ describe('UserService', () => {
           email: 'b@test.com',
           regionId,
           roleId: role.id.toString(),
+          organizationName: 'Ben Community',
         },
         { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
       ),
@@ -83,6 +84,7 @@ describe('UserService', () => {
         email: 'd@test.com',
         regionId,
         roleId: role.id.toString(),
+        organizationName: 'Dee Community',
         frontendUrl: 'https://portal.example.com/app/accept-invite',
       },
       { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
@@ -109,6 +111,7 @@ describe('UserService', () => {
           email: 'c@test.com',
           regionId,
           roleId: role.id.toString(),
+          organizationName: 'Cal Community',
         },
         { actorId: actor.id.toString(), actorRole: RoleNames.BA, actorRoles: [RoleNames.BA] },
       ),
@@ -131,6 +134,7 @@ describe('UserService', () => {
       lastName: 'User',
       email: 'legacy-roleids-service@test.com',
       regionId,
+      organizationName: 'Legacy Community',
       roleIds: [role.id],
     };
 
@@ -240,6 +244,48 @@ describe('UserService', () => {
     await expect(UserRepository.findPmAssignment(pm.id, lci.id.toString())).resolves.toMatchObject({
       pmId: pm.id,
       assigneeId: lci.id,
+    });
+  });
+
+  it('requires organizationName for LCI onboarding but allows missing first and last names', async () => {
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const actor = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'lci-org-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+
+    await expect(
+      UserService.onboardUser(
+        {
+          email: 'missing-lci-org@test.com',
+          regionId,
+          roleId: lciRole.id,
+        } as never,
+        { actorId: actor.id, actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
+      ),
+    ).rejects.toThrow('organizationName is required when onboarding an LCI');
+
+    const onboarded = await UserService.onboardUser(
+      {
+        email: 'org-only-lci@test.com',
+        regionId,
+        roleId: lciRole.id,
+        organizationName: 'Org Only LCI',
+      } as never,
+      { actorId: actor.id, actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
+    );
+
+    expect(onboarded).toMatchObject({
+      email: 'org-only-lci@test.com',
+      organizationName: 'Org Only LCI',
+      firstName: 'Org Only LCI',
+      lastName: 'LCI',
+      roles: [RoleNames.LCI],
     });
   });
 

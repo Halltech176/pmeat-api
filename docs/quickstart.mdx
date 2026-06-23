@@ -1,0 +1,68 @@
+---
+title: Quickstart
+description: Fast local setup and first API calls for PMEAT.
+---
+
+# Quickstart
+
+## Prerequisites
+
+- Node.js and npm
+- PostgreSQL
+- Redis
+- A populated `.env` file matching `src/config.ts`
+
+## Local boot sequence
+
+```bash
+npm install
+npm run db:generate
+npm run db:migrate
+npm run seed
+npm run dev
+```
+
+If workers are not started with the API process, run them separately when testing queued notifications, email, exports, or audit side effects.
+
+## Verify the service
+
+```bash
+curl http://localhost:3000/health
+```
+
+Expected response:
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "name": "PMEAT",
+    "version": "1.0.0",
+    "env": "development"
+  }
+}
+```
+
+## Seeded local admin
+
+The only committed safe credential reference is the README example:
+
+```env
+SEED_ADMIN_EMAIL=admin@pmeat.org
+SEED_ADMIN_PASSWORD=Admin@PMEAT2026!
+```
+
+Treat that as local-development-only and rotate it outside disposable environments.
+
+## First authenticated call
+
+1. `POST /api/v1/auth/login`
+2. Copy the returned `accessToken`
+3. Call `GET /api/v1/auth/me` with `Authorization: Bearer <accessToken>`
+
+## Useful next steps
+
+- Read [API Overview](/api-overview) for shared behavior
+- Read [Authentication](/authentication) before building token storage and refresh logic
+- Use [Testing Guide Overview](/testing-guide/overview) before writing API tests

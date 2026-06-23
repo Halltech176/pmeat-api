@@ -19,7 +19,10 @@ import {
   UpdateAssessmentCycleSectionDto,
   UpdateAssessmentCycleDto,
 } from './assessment-cycles.dto';
-import { QuestionType } from '../assessment-templates/assessment-template.dto';
+import {
+  normalizeQuestionForPersistence,
+  QuestionType,
+} from '../assessment-templates/assessment-template.dto';
 import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
 type CreateCycleData = CreateAssessmentCycleDto & { createdById: string };
@@ -113,14 +116,15 @@ function questionCreateData(
     narrativePrompt?: string | null;
     requiresNarrative?: boolean;
     questionType: QuestionType;
+    scoringMode?: 'NONE' | 'MANUAL';
+    trueOptionValue?: string;
     isRequired?: boolean;
     order: number;
+    scaleSize?: number | null;
     minScore?: number | null;
     maxScore?: number | null;
     minLabel?: string | null;
     maxLabel?: string | null;
-    trueScore?: number | null;
-    falseScore?: number | null;
     options?: Array<{
       id?: string;
       label: string;
@@ -131,32 +135,37 @@ function questionCreateData(
   },
   isCustom: boolean,
 ) {
+  const normalized = normalizeQuestionForPersistence({
+    ...question,
+    options: question.options ?? [],
+  });
   return {
     sourceQuestionId: isCustom ? undefined : question.id,
-    questionText: question.questionText,
-    description: question.description,
-    helpText: question.helpText,
+    questionText: normalized.questionText,
+    description: normalized.description,
+    helpText: normalized.helpText,
     narrativePrompt:
-      question.requiresNarrative !== false
-        ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
-        : question.narrativePrompt,
-    requiresNarrative: question.requiresNarrative ?? true,
-    questionType: question.questionType,
-    isRequired: question.isRequired ?? true,
-    order: question.order,
-    minScore: question.minScore,
-    maxScore: question.maxScore,
-    minLabel: question.minLabel,
-    maxLabel: question.maxLabel,
-    trueScore: question.trueScore,
-    falseScore: question.falseScore,
+      normalized.requiresNarrative !== false
+        ? (normalized.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+        : normalized.narrativePrompt,
+    requiresNarrative: normalized.requiresNarrative ?? true,
+    questionType: normalized.questionType,
+    scoringMode: normalized.scoringMode,
+    trueOptionValue: normalized.trueOptionValue,
+    isRequired: normalized.isRequired ?? true,
+    order: normalized.order,
+    scaleSize: normalized.scaleSize,
+    minScore: null,
+    maxScore: null,
+    minLabel: null,
+    maxLabel: null,
     isCustom,
-    options: question.options?.length
+    options: normalized.options.length
       ? {
-          create: question.options.map((option) => ({
+          create: normalized.options.map((option) => ({
             sourceOptionId: isCustom ? undefined : option.id,
             label: option.label,
-            value: option.value,
+            value: option.value!,
             score: option.score,
             order: option.order,
           })),
@@ -209,7 +218,7 @@ function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto[
       (section as typeof section & { targetRole?: RoleName }).targetRole ??
       (section.audience === 'SELF' ? 'PM' : null),
     questions: {
-      create: section.questions.map((question) =>
+      create: (section.questions ?? []).map((question) =>
         questionCreateData(
           {
             ...question,
@@ -461,6 +470,8 @@ export const AssessmentCycleRepository = {
       sections,
       regionIds,
       classificationThresholds,
+      phiAllocation,
+      gradeBands,
       roleTemplateIds: requestedRoleTemplateIds,
       ...cycleData
     } = data;
@@ -473,6 +484,8 @@ export const AssessmentCycleRepository = {
             ...cycleData,
             roleTemplateIds: {},
             classificationThresholds: classificationThresholds as Prisma.InputJsonValue | undefined,
+            phiAllocation: phiAllocation as Prisma.InputJsonValue | undefined,
+            gradeBands: gradeBands as Prisma.InputJsonValue | undefined,
             status,
             regions: regions.length ? { create: regions } : undefined,
             sections: sections?.length ? { create: customSectionCreateData(sections) } : undefined,
@@ -530,6 +543,8 @@ export const AssessmentCycleRepository = {
                 roleTemplateIds: roleTemplateIds as Prisma.InputJsonValue,
                 classificationThresholds:
                   thresholdTemplate.classificationThresholds as Prisma.InputJsonValue,
+                phiAllocation: thresholdTemplate.phiAllocation as Prisma.InputJsonValue,
+                gradeBands: thresholdTemplate.gradeBands as Prisma.InputJsonValue,
                 status,
                 regions: regions.length ? { create: regions } : undefined,
                 sections: { create: copiedSections },
@@ -540,6 +555,8 @@ export const AssessmentCycleRepository = {
                 classificationThresholds: classificationThresholds as
                   | Prisma.InputJsonValue
                   | undefined,
+                phiAllocation: phiAllocation as Prisma.InputJsonValue | undefined,
+                gradeBands: gradeBands as Prisma.InputJsonValue | undefined,
                 status,
                 regions: regions.length ? { create: regions } : undefined,
               },
@@ -557,7 +574,7 @@ export const AssessmentCycleRepository = {
       select: { id: true },
     });
     if (!existing) return null;
-    const { regionIds, ...cycleData } = data;
+    const { regionIds, updatedById, ...cycleData } = data;
     return prisma.$transaction(async (tx) => {
       if (regionIds) {
         await tx.assessmentCycleRegion.deleteMany({ where: { assessmentCycleId: id } });
@@ -566,8 +583,9 @@ export const AssessmentCycleRepository = {
         where: { id },
         data: {
           ...cycleData,
+          updatedBy: updatedById ? { connect: { id: updatedById } } : undefined,
           regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
-        },
+        } as Prisma.AssessmentCycleUpdateInput,
         include: cycleStructureInclude,
       })) as IAssessmentCycle;
     });
@@ -883,7 +901,10 @@ export const AssessmentCycleRepository = {
   findQuestionById(id: string) {
     return prisma.assessmentCycleQuestion.findUnique({
       where: { id },
-      include: { cycleSection: { include: { cycle: true } } },
+      include: {
+        cycleSection: { include: { cycle: true } },
+        options: { orderBy: { order: 'asc' } },
+      },
     });
   },
 
@@ -899,9 +920,9 @@ export const AssessmentCycleRepository = {
             order: dto.order,
             audience: dto.audience,
             targetRole: dto.targetRole,
-            questions: dto.questions.length
+            questions: (dto.questions ?? []).length
               ? {
-                  create: dto.questions.map((question) =>
+                  create: (dto.questions ?? []).map((question) =>
                     questionCreateData(question as never, true),
                   ),
                 }
@@ -951,27 +972,29 @@ export const AssessmentCycleRepository = {
       : section.audience === 'SELF';
     await prisma.$transaction(async (tx) => {
       for (const question of questions) {
+        const normalizedQuestion = normalizeQuestionForPersistence(question);
         await tx.assessmentCycleQuestion.create({
           data: {
             cycleSectionId: sectionId,
-            questionText: question.questionText,
-            description: question.description,
-            helpText: question.helpText,
+            questionText: normalizedQuestion.questionText,
+            description: normalizedQuestion.description,
+            helpText: normalizedQuestion.helpText,
             narrativePrompt:
-              (question.requiresNarrative ?? defaultRequiresNarrative)
-                ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
-                : question.narrativePrompt,
-            requiresNarrative: question.requiresNarrative ?? defaultRequiresNarrative,
-            questionType: question.questionType,
-            isRequired: question.isRequired,
-            order: question.order,
-            minScore: question.minScore,
-            maxScore: question.maxScore,
-            trueScore: question.trueScore,
-            falseScore: question.falseScore,
+              (normalizedQuestion.requiresNarrative ?? defaultRequiresNarrative)
+                ? (normalizedQuestion.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+                : normalizedQuestion.narrativePrompt,
+            requiresNarrative: normalizedQuestion.requiresNarrative ?? defaultRequiresNarrative,
+            questionType: normalizedQuestion.questionType,
+            scoringMode: normalizedQuestion.scoringMode,
+            trueOptionValue: normalizedQuestion.trueOptionValue,
+            isRequired: normalizedQuestion.isRequired,
+            order: normalizedQuestion.order,
+            scaleSize: normalizedQuestion.scaleSize,
+            minScore: null,
+            maxScore: null,
             isCustom: true,
             options: {
-              create: question.options.map((option) => ({
+              create: normalizedQuestion.options.map((option) => ({
                 label: option.label,
                 value: option.value,
                 score: option.score,
@@ -992,19 +1015,46 @@ export const AssessmentCycleRepository = {
   async updateQuestion(questionId: string, dto: UpdateAssessmentCycleQuestionDto, actorId: string) {
     const existing = await this.findQuestionById(questionId);
     if (!existing) return null;
-    const { options, ...questionData } = dto;
+    const normalizedQuestion = normalizeQuestionForPersistence({
+      questionType: dto.questionType ?? existing.questionType,
+      scoringMode: dto.scoringMode ?? existing.scoringMode,
+      questionText: dto.questionText ?? existing.questionText,
+      description: dto.description ?? existing.description,
+      helpText: dto.helpText ?? existing.helpText,
+      narrativePrompt: dto.narrativePrompt ?? existing.narrativePrompt,
+      requiresNarrative: dto.requiresNarrative ?? existing.requiresNarrative,
+      isRequired: dto.isRequired ?? existing.isRequired,
+      trueOptionValue: dto.trueOptionValue ?? existing.trueOptionValue ?? undefined,
+      order: dto.order ?? existing.order,
+      scaleSize: dto.scaleSize ?? existing.scaleSize ?? undefined,
+      options: dto.options ?? existing.options,
+    });
     await prisma.$transaction(async (tx) => {
       await tx.assessmentCycleQuestion.update({
         where: { id: questionId },
-        data: questionData,
+        data: {
+          questionText: normalizedQuestion.questionText,
+          description: normalizedQuestion.description,
+          helpText: normalizedQuestion.helpText,
+          narrativePrompt: normalizedQuestion.narrativePrompt,
+          requiresNarrative: normalizedQuestion.requiresNarrative,
+          questionType: normalizedQuestion.questionType,
+          scoringMode: normalizedQuestion.scoringMode,
+          trueOptionValue: normalizedQuestion.trueOptionValue,
+          isRequired: normalizedQuestion.isRequired,
+          order: normalizedQuestion.order,
+          scaleSize: normalizedQuestion.scaleSize,
+          minScore: null,
+          maxScore: null,
+        },
       });
-      if (options) {
+      if (dto.options) {
         await tx.assessmentCycleQuestionOption.deleteMany({
           where: { cycleQuestionId: questionId },
         });
-        if (options.length > 0) {
+        if (normalizedQuestion.options.length > 0) {
           await tx.assessmentCycleQuestionOption.createMany({
-            data: options.map((option) => ({
+            data: normalizedQuestion.options.map((option) => ({
               cycleQuestionId: questionId,
               label: option.label,
               value: option.value,

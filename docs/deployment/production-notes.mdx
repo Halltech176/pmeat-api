@@ -1,0 +1,13 @@
+---
+title: Production Notes
+description: Deployment and operations notes inferred from the current backend structure.
+---
+
+# Production Notes
+
+- Run migrations before or during deployment according to your release process.
+- Keep API and worker deployments aligned when background side effects are required.
+- Redis is required for queue-backed notifications, email, and export flows.
+- AI features require either `OPENAI_API_KEY` or an AI gateway key outside test mode.
+- Health check endpoint: `GET /health`
+- Logging supports console, file, and Better Stack transports

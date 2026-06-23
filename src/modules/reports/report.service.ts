@@ -23,8 +23,11 @@ import {
   averageScores,
   classifyScore,
   competencyKey,
+  gradeForScore,
   normalizeResponseScore,
   parseClassificationThresholds,
+  parseGradeBands,
+  parsePhiAllocation,
   roundScore,
 } from '../assessment-scoring/assessment-scoring';
 import {
@@ -74,6 +77,10 @@ function round(value: number): number {
 
 function average(values: Array<number | null>): number | null {
   return averageScores(values);
+}
+
+function hasScore(value: number | null): value is number {
+  return value !== null;
 }
 
 function responseScore(response: Response): number | null {
@@ -381,18 +388,6 @@ export const ReportService = {
     try {
       const competencies = competencyResults(bundle);
       const fallback = fallbackAnalysis(competencies, commentary.commentary);
-      const sourceSnapshot = {
-        assessmentCycleId: bundle.id,
-        pmId: dto.pmId,
-        generatedFrom: bundle.attempts.map((attempt) => ({
-          attemptId: attempt.id,
-          audience: attempt.audience,
-          submittedAt: attempt.submittedAt,
-          respondentRole: attempt.user.roles[0]?.role.name,
-          responseIds: attempt.responses.map((response) => response.id),
-        })),
-        supervisorCommentaryId: commentary.id,
-      };
       let analysis = fallback;
       let analysisModel = 'deterministic-v1';
       try {
@@ -417,8 +412,51 @@ export const ReportService = {
 
       const resources = await ReportRepository.activeResources();
       const evidence = evidenceById(competencies);
-      const overallScore = average(competencies.map((item) => item.combinedScore));
       const thresholds = parseClassificationThresholds(bundle.classificationThresholds);
+      const phiAllocation = parsePhiAllocation(bundle.phiAllocation);
+      const gradeBands = parseGradeBands(bundle.gradeBands);
+      const attemptAverageByRole = (role: RoleName) =>
+        average(
+          bundle.attempts
+            .filter((attempt) => attempt.respondentRole === role)
+            .map((attempt) => attempt.averageScore ?? null),
+        );
+      const lciAverageScore = attemptAverageByRole(RoleNames.LCI);
+      const baAverageScore = attemptAverageByRole(RoleNames.BA);
+      const pmSelfAssessmentScore = attemptAverageByRole(RoleNames.PM);
+      const availableCoverageWeight =
+        (hasScore(lciAverageScore) ? phiAllocation.LCI : 0) +
+        (hasScore(baAverageScore) ? phiAllocation.BA : 0) +
+        (hasScore(pmSelfAssessmentScore) ? phiAllocation.PM : 0);
+      const weightedContributionTotal =
+        (lciAverageScore ?? 0) * (phiAllocation.LCI / 100) +
+        (baAverageScore ?? 0) * (phiAllocation.BA / 100) +
+        (pmSelfAssessmentScore ?? 0) * (phiAllocation.PM / 100);
+      const finalPhiScore =
+        availableCoverageWeight < 40
+          ? null
+          : round(weightedContributionTotal / (availableCoverageWeight / 100));
+      const finalGrade = gradeForScore(finalPhiScore, gradeBands);
+      const overallScore = finalPhiScore;
+      const sourceSnapshot = {
+        assessmentCycleId: bundle.id,
+        pmId: dto.pmId,
+        generatedFrom: bundle.attempts.map((attempt) => ({
+          attemptId: attempt.id,
+          audience: attempt.audience,
+          submittedAt: attempt.submittedAt,
+          respondentRole: attempt.user.roles[0]?.role.name,
+          responseIds: attempt.responses.map((response) => response.id),
+        })),
+        dataCoverage: {
+          availableCoverageWeight,
+          minimumCoverageWeight: 40,
+          lciAverageScore,
+          baAverageScore,
+          pmSelfAssessmentScore,
+        },
+        supervisorCommentaryId: commentary.id,
+      };
       const alignmentScore = average(
         competencies.map((item) =>
           item.alignmentGap === null ? null : Math.max(0, 100 - item.alignmentGap),
@@ -433,6 +471,12 @@ export const ReportService = {
       const result = await ReportRepository.replaceGenerated(pending.id, {
         overallScore,
         overallClassification: classifyScore(overallScore, thresholds),
+        lciAverageScore,
+        baAverageScore,
+        pmSelfAssessmentScore,
+        finalPhiScore,
+        finalGrade: finalGrade?.grade ?? null,
+        finalGradeLabel: finalGrade?.label ?? null,
         responseCount: bundle.attempts.reduce((sum, attempt) => sum + attempt.responses.length, 0),
         stakeholderCount,
         sourceSnapshot,

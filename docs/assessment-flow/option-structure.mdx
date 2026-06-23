@@ -1,0 +1,19 @@
+---
+title: Option Structure
+description: Option field rules used by scoring question types.
+---
+
+# Option Structure
+
+Each option includes:
+
+- `label`
+- `value`
+- `score`
+- `order`
+
+Rules:
+
+- `value` must match `^[A-Za-z0-9][A-Za-z0-9_.-]*$`
+- `order` must be unique and sequential within the question
+- `value` must be unique within the question

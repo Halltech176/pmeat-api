@@ -20,12 +20,11 @@ function serializeQuestion(question: Record<string, unknown>) {
       : question.narrativePrompt,
     requiresNarrative: question.requiresNarrative,
     questionType: question.questionType,
+    scoringMode: question.scoringMode,
+    trueOptionValue: question.trueOptionValue,
     isRequired: question.isRequired,
     order: question.order,
-    minScore: question.minScore,
-    maxScore: question.maxScore,
-    minLabel: question.minLabel,
-    maxLabel: question.maxLabel,
+    scaleSize: question.scaleSize,
     options: Array.isArray(question.options)
       ? question.options.map((option) => {
           const safeOption = option as Record<string, unknown>;

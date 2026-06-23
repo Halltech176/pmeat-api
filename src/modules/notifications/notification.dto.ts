@@ -19,9 +19,20 @@ export const notificationQuerySchema = z
   })
   .passthrough();
 
+export const notificationSummaryQuerySchema = z
+  .object({
+    userId: uuidSchema.optional(),
+  })
+  .passthrough();
+
 export const notificationIdsSchema = z.object({
   ids: z.array(uuidSchema).min(1).max(100),
 });
+
+export interface NotificationSummary {
+  totalCount: number;
+  unreadCount: number;
+}
 
 export interface INotification {
   id: string;
@@ -40,3 +51,4 @@ export interface INotification {
 }
 
 export type NotificationQueryDto = z.infer<typeof notificationQuerySchema>;
+export type NotificationSummaryQueryDto = z.infer<typeof notificationSummaryQuerySchema>;

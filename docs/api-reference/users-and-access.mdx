@@ -1,0 +1,48 @@
+---
+title: Users and Access Reference
+description: User, role, permission, region, and audit-log route summary.
+---
+
+# Users and Access Reference
+
+## Users
+
+- `GET /users/me`
+- `GET /users`
+- `GET /users/scoped`
+- `GET /users/stakeholders`
+- `GET /users/:id`
+- `POST /users`
+- `POST /users/onboard`
+- `POST /users/:id/resend-invite`
+- `PATCH /users/:id`
+- `PATCH /users/:id/suspend`
+- `PATCH /users/:id/reactivate`
+- `DELETE /users/:id`
+- `POST /users/pm-assignments`
+- `DELETE /users/pm-assignments`
+- `GET /users/:id/assigned-users`
+- `GET /users/:id/assigned-pms`
+- `POST /users/:id/roles`
+- `PATCH /users/:id/supervisor`
+- `DELETE /users/:id/supervisor`
+
+## Roles and permissions
+
+- `GET /roles`
+- `GET /roles/:id`
+- `POST /roles`
+- `PATCH /roles/:id`
+- `POST /roles/:id/permissions`
+- `DELETE /roles/:id/permissions`
+- `GET /permissions`
+- `POST /permissions`
+- `GET /permissions/:id`
+
+## Regions and audit logs
+
+- `GET /regions`
+- `GET /regions/:id`
+- `POST /regions`
+- `PATCH /regions/:id`
+- `GET /audit-logs`

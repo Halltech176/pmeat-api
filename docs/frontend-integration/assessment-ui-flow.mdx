@@ -1,0 +1,14 @@
+---
+title: Assessment UI Flow
+description: Screen and state expectations for assessment-taking frontend experiences.
+---
+
+# Assessment UI Flow
+
+- Show only active cycles relevant to the signed-in role
+- Start attempts lazily when the user enters the assessment
+- Save every answer incrementally
+- Surface narrative-required validation before moving on
+- Render AI follow-up prompts inline after answer save
+- Keep a submit button disabled until required answers are complete
+- After submit, redirect to attempt summary or workspace

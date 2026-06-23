@@ -1,0 +1,26 @@
+---
+title: PHI Calculation
+description: Default and custom PHI weighting used by templates and cycles.
+---
+
+# PHI Calculation
+
+PMEAT stores PHI allocation as JSON on templates and cycles.
+
+## Default allocation
+
+| Role | Weight |
+| --- | --- |
+| `LCI` | `40` |
+| `BA` | `30` |
+| `PM` | `30` |
+
+## Validation
+
+- Each value must be between `0` and `100`
+- The total must equal exactly `100`
+- Template-based cycles inherit PHI allocation from their source template
+
+## TODO
+
+The repository exposes PHI configuration and validation, but the exact product-facing acronym expansion for `PHI` is `TODO: Verify with backend team`.

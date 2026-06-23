@@ -27,8 +27,15 @@ async function authContext() {
           questions: {
             create: {
               questionText: 'Route cycle question',
-              questionType: 'TEXT',
+              questionType: 'BOOLEAN',
+              trueOptionValue: 'true',
               order: 1,
+              options: {
+                create: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
             },
           },
         },
@@ -58,6 +65,38 @@ describe('AssessmentCycle routes', () => {
       .post('/api/v1/assessment-cycles')
       .set('Authorization', `Bearer ${token}`)
       .send({ ...payload(template.id), submissionStartDate: '2026-01-01T00:00:00.000Z' })
+      .expect(400);
+
+    await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...payload(template.id),
+        creationMode: 'CUSTOM',
+        roleTemplateIds: undefined,
+        sections: [
+          {
+            title: 'Legacy',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Legacy scale',
+                questionType: 'BEHAVIORAL_SCALE',
+                order: 1,
+                scaleSize: 5,
+                options: [
+                  { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+                  { label: 'Poor', value: 'poor', score: 2, order: 2 },
+                  { label: 'Average', value: 'average', score: 3, order: 3 },
+                  { label: 'Good', value: 'good', score: 4, order: 4 },
+                  { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
       .expect(400);
 
     await request(app)
@@ -120,7 +159,10 @@ describe('AssessmentCycle routes', () => {
       .get(`/api/v1/assessment-cycles/${id}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect((res) => expect(res.body.data.id).toBe(id));
+      .expect((res) => {
+        expect(res.body.data.id).toBe(id);
+        expect(res.body.data.sections[0].questions[0].options[0].score).toBeUndefined();
+      });
 
     await request(app)
       .patch(`/api/v1/assessment-cycles/${id}`)
@@ -303,8 +345,14 @@ describe('AssessmentCycle routes', () => {
                 questionText: 'How would you rate delivery consistency?',
                 questionType: 'RATING',
                 order: 1,
-                minScore: 1,
-                maxScore: 5,
+                scaleSize: 5,
+                options: [
+                  { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+                  { label: 'Poor', value: 'poor', score: 2, order: 2 },
+                  { label: 'Average', value: 'average', score: 3, order: 3 },
+                  { label: 'Good', value: 'good', score: 4, order: 4 },
+                  { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+                ],
               },
             ],
           },
@@ -353,7 +401,12 @@ describe('AssessmentCycle routes', () => {
           {
             questionText: 'What outcome did you deliver?',
             questionType: 'BOOLEAN',
+            trueOptionValue: 'true',
             order: 1,
+            options: [
+              { label: 'No', value: 'false', score: 0, order: 1 },
+              { label: 'Yes', value: 'true', score: 1, order: 2 },
+            ],
           },
         ],
       })

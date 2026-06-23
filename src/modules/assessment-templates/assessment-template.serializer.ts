@@ -24,7 +24,6 @@ export function serializeAssessmentTemplate(
   if (!options.includeStructure) return summary;
   return {
     ...summary,
-    classificationThresholds: template.classificationThresholds,
     sections: template.sections.map((section) => ({
       id: section.id,
       templateId: section.templateId,
@@ -44,12 +43,11 @@ export function serializeAssessmentTemplate(
           : question.narrativePrompt,
         requiresNarrative: question.requiresNarrative,
         questionType: question.questionType,
+        scoringMode: question.scoringMode,
+        trueOptionValue: question.trueOptionValue,
         isRequired: question.isRequired,
         order: question.order,
-        minScore: question.minScore,
-        maxScore: question.maxScore,
-        minLabel: question.minLabel,
-        maxLabel: question.maxLabel,
+        scaleSize: question.scaleSize,
         options: question.options.map((option) => ({
           id: option.id,
           questionId: option.questionId,

@@ -1,0 +1,14 @@
+---
+title: Auth Flow
+description: How frontend clients should implement login, bootstrap, and logout.
+---
+
+# Auth Flow
+
+## Suggested sequence
+
+1. `POST /auth/login`
+2. Store `accessToken` and `refreshToken`
+3. Call `GET /auth/me`
+4. Use returned role context to shape navigation
+5. On logout, call `POST /auth/logout` with the refresh token, then clear local session state

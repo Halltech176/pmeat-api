@@ -6,6 +6,19 @@ export type ClassificationThreshold = {
   minPercent: number;
 };
 
+export type PhiAllocation = {
+  LCI: number;
+  BA: number;
+  PM: number;
+};
+
+export type GradeBand = {
+  minScore: number;
+  maxScore: number;
+  grade: string;
+  label: string;
+};
+
 export type ScorableResponse = {
   ratingValue: number | null;
   booleanValue: boolean | null;
@@ -13,11 +26,12 @@ export type ScorableResponse = {
   selectedOptionValues: string[];
   question: {
     questionType: string;
+    scoringMode?: 'NONE' | 'MANUAL' | null;
+    trueOptionValue?: string | null;
+    scaleSize?: number | null;
     minScore: number | null;
     maxScore: number | null;
-    trueScore?: number | null;
-    falseScore?: number | null;
-    options: Array<{ value: string; score: number }>;
+    options: Array<{ value: string; score: number; order?: number }>;
   };
 };
 
@@ -26,6 +40,20 @@ export const DEFAULT_CLASSIFICATION_THRESHOLDS: ClassificationThreshold[] = [
   { classification: 'STRONG', minPercent: 75 },
   { classification: 'DEVELOPING', minPercent: 60 },
   { classification: 'NEEDS_SUPPORT', minPercent: 0 },
+];
+
+export const DEFAULT_PHI_ALLOCATION: PhiAllocation = {
+  LCI: 40,
+  BA: 30,
+  PM: 30,
+};
+
+export const DEFAULT_GRADE_BANDS: GradeBand[] = [
+  { minScore: 90, maxScore: 100, grade: 'A', label: 'Excellent' },
+  { minScore: 80, maxScore: 89.99, grade: 'B', label: 'Very Good' },
+  { minScore: 70, maxScore: 79.99, grade: 'C', label: 'Good' },
+  { minScore: 60, maxScore: 69.99, grade: 'D', label: 'Fair' },
+  { minScore: 0, maxScore: 59.99, grade: 'E', label: 'Needs Improvement' },
 ];
 
 export function roundScore(value: number): number {
@@ -49,20 +77,27 @@ export function competencyKey(value: string): string {
 
 export function normalizeResponseScore(response: ScorableResponse): number | null {
   const question = response.question;
+  if (question.scoringMode === 'NONE') return null;
   if (
-    (question.questionType === 'RATING' || question.questionType === 'LINEAR_SCALE') &&
+    question.questionType === 'RATING' &&
     response.ratingValue !== null
   ) {
-    const min = question.minScore ?? 0;
-    const max = question.maxScore ?? 0;
-    return max > min ? roundScore(((response.ratingValue - min) / (max - min)) * 100) : null;
+    const selected = question.options.find((option) => option.order === response.ratingValue);
+    const max = Math.max(...question.options.map((option) => option.score), 0);
+    return selected && max > 0 ? roundScore((selected.score / max) * 100) : null;
   }
   if (question.questionType === 'BOOLEAN' && response.booleanValue !== null) {
-    const trueScore = question.trueScore ?? 100;
-    const falseScore = question.falseScore ?? 0;
-    const max = Math.max(trueScore, falseScore);
-    const selectedScore = response.booleanValue ? trueScore : falseScore;
-    return max > 0 ? roundScore((selectedScore / max) * 100) : null;
+    const trueOptionValue = question.trueOptionValue;
+    const selected = question.options.find(
+      (option) =>
+        option.value ===
+        (response.booleanValue
+          ? trueOptionValue
+          : question.options.find((item) => item.value !== trueOptionValue)?.value),
+    );
+    const max = Math.max(...question.options.map((option) => option.score), 0);
+    const selectedScore = selected?.score ?? null;
+    return selectedScore !== null && max > 0 ? roundScore((selectedScore / max) * 100) : null;
   }
   if (
     (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') &&
@@ -111,6 +146,53 @@ export function parseClassificationThresholds(value: unknown): ClassificationThr
     .filter((item): item is ClassificationThreshold => Boolean(item))
     .sort((left, right) => right.minPercent - left.minPercent);
   return parsed.length ? parsed : [...DEFAULT_CLASSIFICATION_THRESHOLDS];
+}
+
+export function parsePhiAllocation(value: unknown): PhiAllocation {
+  if (!value || typeof value !== 'object') return { ...DEFAULT_PHI_ALLOCATION };
+  const source = value as Record<string, unknown>;
+  const allocation = {
+    LCI: typeof source.LCI === 'number' ? source.LCI : DEFAULT_PHI_ALLOCATION.LCI,
+    BA: typeof source.BA === 'number' ? source.BA : DEFAULT_PHI_ALLOCATION.BA,
+    PM: typeof source.PM === 'number' ? source.PM : DEFAULT_PHI_ALLOCATION.PM,
+  };
+  return allocation.LCI + allocation.BA + allocation.PM === 100
+    ? allocation
+    : { ...DEFAULT_PHI_ALLOCATION };
+}
+
+export function parseGradeBands(value: unknown): GradeBand[] {
+  if (!Array.isArray(value)) return [...DEFAULT_GRADE_BANDS];
+  const parsed = value
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const source = item as Record<string, unknown>;
+      if (
+        typeof source.minScore !== 'number' ||
+        typeof source.maxScore !== 'number' ||
+        typeof source.grade !== 'string' ||
+        typeof source.label !== 'string'
+      ) {
+        return null;
+      }
+      return {
+        minScore: source.minScore,
+        maxScore: source.maxScore,
+        grade: source.grade,
+        label: source.label,
+      };
+    })
+    .filter((item): item is GradeBand => Boolean(item))
+    .sort((left, right) => right.maxScore - left.maxScore);
+  return parsed.length ? parsed : [...DEFAULT_GRADE_BANDS];
+}
+
+export function gradeForScore(
+  score: number | null,
+  bands: GradeBand[],
+): { grade: string; label: string } | null {
+  if (score === null) return null;
+  return bands.find((band) => score >= band.minScore && score <= band.maxScore) ?? null;
 }
 
 export function classifyScore(

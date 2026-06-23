@@ -1,0 +1,34 @@
+---
+title: Scoring
+description: How PMEAT normalizes response scores, averages competencies, and classifies results.
+---
+
+# Scoring
+
+## Normalization
+
+The backend converts question answers into percentage scores.
+
+- `RATING`: selected option score divided by max option score
+- `BOOLEAN`: selected true/false option score divided by max option score
+- `SINGLE_CHOICE` and `DROPDOWN`: selected option score divided by max option score
+- `MULTIPLE_CHOICE`: average selected option score divided by max option score
+- `NONE` scoring mode: excluded from scoring
+
+## Aggregation
+
+- Question scores roll up into competency or section groupings
+- Self and stakeholder averages are calculated separately
+- Combined competency score is `self * 0.4 + stakeholder * 0.6` when both exist
+- If only one side exists, that score becomes the combined score
+- Scores are rounded to two decimals
+
+## Classification
+
+The default fallback thresholds are:
+
+- `EXCEPTIONAL`: `>= 90`
+- `STRONG`: `>= 75`
+- `DEVELOPING`: `>= 60`
+- `NEEDS_SUPPORT`: `>= 0`
+- `INSUFFICIENT_DATA`: when no score exists

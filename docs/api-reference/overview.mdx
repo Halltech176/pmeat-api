@@ -1,0 +1,54 @@
+---
+title: API Reference Overview
+description: Module-level route inventory for the currently registered PMEAT API surface.
+---
+
+# API Reference Overview
+
+The backend currently exposes the following route groups under `/api/v1`.
+
+## Public infrastructure
+
+- `GET /health`
+- `GET /`
+- `GET /api/v1`
+
+## Auth
+
+- `POST /auth/login`
+- `POST /auth/login/social`
+- `POST /auth/logout`
+- `POST /auth/refresh-token`
+- `POST /auth/forgot-password`
+- `POST /auth/request-invite-link`
+- `GET /auth/invite-status/:token`
+- `POST /auth/reset-password`
+- `POST /auth/accept-invite`
+- `POST /auth/accept-invite/social`
+- `GET /auth/me`
+
+## User and access modules
+
+- Users
+- Roles
+- Permissions
+- Regions
+- Audit logs
+
+## Assessment modules
+
+- Assessment templates
+- Assessment cycles
+- Public cycle preview
+- Assessment attempts
+
+## Delivery modules
+
+- Notifications
+- Reports
+- Learning resources
+- Report exports
+- Workspaces
+- Analytics
+
+Use the pages in this section for module summaries and the `OpenAPI` tab for executable path details.

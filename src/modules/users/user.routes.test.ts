@@ -151,6 +151,120 @@ describe('User routes supervisor assignment', () => {
       });
   });
 
+  it('returns onboarded users for supervisors, stakeholders for PMs, and PMs for BA users', async () => {
+    const usersRead = await PermissionRepository.create({
+      action: 'users.read',
+      module: 'users',
+      description: 'Read users',
+    });
+    const adminRole = await RoleRepository.create({
+      name: RoleNames.ADMIN,
+      permissions: [usersRead.id],
+    });
+    const supervisorRole = await RoleRepository.create({
+      name: RoleNames.SUPERVISOR,
+      permissions: [usersRead.id],
+    });
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [usersRead.id] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [usersRead.id] });
+    const lciRole = await RoleRepository.create({
+      name: RoleNames.LCI,
+      permissions: [usersRead.id],
+    });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'Scoped',
+      email: 'scoped-admin@test.com',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+    const supervisor = await UserRepository.create({
+      firstName: 'Supervisor',
+      lastName: 'Scoped',
+      email: 'scoped-supervisor@test.com',
+      status: 'active',
+      roles: [supervisorRole.id],
+    });
+    const pm = await UserRepository.create({
+      firstName: 'Pat',
+      lastName: 'Manager',
+      email: 'scoped-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Bea',
+      lastName: 'Analyst',
+      email: 'scoped-ba@test.com',
+      status: 'active',
+      roles: [baRole.id],
+    });
+
+    await prisma.user.update({
+      where: { id: pm.id },
+      data: { supervisorId: supervisor.id },
+    });
+    await prisma.user.update({
+      where: { id: ba.id },
+      data: { onboardedById: supervisor.id, onboardedByRole: RoleNames.SUPERVISOR },
+    });
+
+    const lci = await UserRepository.create({
+      firstName: 'Portia',
+      lastName: 'Stakeholder',
+      email: 'pm-portfolio-lci@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+      onboardedBy: pm.id,
+      onboardedByRole: RoleNames.PM,
+    });
+    await UserRepository.createPmAssignment(pm.id, ba.id, supervisor.id);
+    await UserRepository.createPmAssignment(pm.id, lci.id, pm.id);
+
+    await request(app)
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email).sort()).toEqual(
+          ['scoped-pm@test.com', 'scoped-ba@test.com'].sort(),
+        );
+      });
+
+    await request(app)
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<{ email: string }>;
+        expect(users.map((user) => user.email).sort()).toEqual(
+          ['scoped-ba@test.com', 'pm-portfolio-lci@test.com'].sort(),
+        );
+      });
+
+    await request(app)
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${getAuthToken(ba.id, RoleNames.BA)}`)
+      .expect(200)
+      .expect((res) => {
+        const users = res.body.data as Array<Record<string, unknown>>;
+        expect(users).toEqual([
+          expect.objectContaining({
+            email: 'scoped-pm@test.com',
+            roles: [RoleNames.PM],
+          }),
+        ]);
+        expect(users[0]).not.toHaveProperty('supervisor');
+        expect(users[0]).not.toHaveProperty('supervisorId');
+      });
+
+    await request(app)
+      .get('/api/v1/users/scoped')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200);
+  });
+
   it('lists supervisor stakeholders through the dedicated endpoint, including unassigned onboarded users', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);

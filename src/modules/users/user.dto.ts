@@ -39,11 +39,16 @@ export const updateUserSchema = z.object({
   avatar: urlSchema.optional(),
 });
 
-const onboardUserBaseSchema = createUserSchema.omit({
-  password: true,
-  roles: true,
-  status: true,
-});
+const onboardUserBaseSchema = createUserSchema
+  .omit({
+    password: true,
+    roles: true,
+    status: true,
+  })
+  .extend({
+    firstName: personNameSchema.optional(),
+    lastName: personNameSchema.optional(),
+  });
 
 const onboardUserInputSchema = onboardUserBaseSchema.extend({
   roleId: uuidSchema.optional(),

@@ -98,15 +98,30 @@ async function context() {
                 questionText: 'Rate your follow-up',
                 questionType: 'RATING',
                 isRequired: true,
-                minScore: 1,
-                maxScore: 5,
+                scaleSize: 5,
                 order: 1,
+                options: {
+                  create: [
+                    { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+                    { label: 'Poor', value: 'poor', score: 2, order: 2 },
+                    { label: 'Average', value: 'average', score: 3, order: 3 },
+                    { label: 'Good', value: 'good', score: 4, order: 4 },
+                    { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+                  ],
+                },
               },
               {
-                questionText: 'Give an example',
-                questionType: 'TEXT',
+                questionText: 'Did you provide a concrete example?',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
                 isRequired: true,
                 order: 2,
+                options: {
+                  create: [
+                    { label: 'No', value: 'false', score: 0, order: 1 },
+                    { label: 'Yes', value: 'true', score: 1, order: 2 },
+                  ],
+                },
               },
               {
                 questionText: 'Choose maturity',
@@ -208,7 +223,11 @@ describe('AssessmentAttempt routes', () => {
     const attemptId = started.body.data.id;
     expect(started.body.data.status).toBe('IN_PROGRESS');
     const startedData = started.body.data as FullAttemptResponseBody;
-    expect(choiceQuestionOptions(startedData).every((option) => !('score' in option))).toBe(true);
+    expect(
+      choiceQuestionOptions(startedData).every(
+        (option) => typeof option.score === 'number' && Number.isFinite(option.score),
+      ),
+    ).toBe(true);
     expect(
       startedData.assessmentCycle.sections[0].questions.every(
         (question) => !question.requiresNarrative || Boolean(question.narrativePrompt),
@@ -276,7 +295,7 @@ describe('AssessmentAttempt routes', () => {
       .send({
         response: {
           cycleQuestionId: questions[1].id,
-          textValue: 'I followed up after review meetings.',
+          booleanValue: true,
           narrativeEvidence:
             'The response references the review meeting follow-up and action ownership.',
         },
@@ -414,17 +433,16 @@ describe('AssessmentAttempt routes', () => {
       .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
       .set('Authorization', `Bearer ${pmToken}`)
       .send({ responses: [{ cycleQuestionId: questions[0].id, textValue: 'Wrong type' }] })
-      .expect(422)
+      .expect(400)
       .expect((res) => {
-        expect(res.body.error.message).toBe(
-          'This RATING question accepts only ratingValue; remove textValue.',
+        expect(res.body.error.message).toBe('Validation failed');
+        expect(res.body.error.details).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              message: expect.stringContaining('Unrecognized key'),
+            }),
+          ]),
         );
-        expect(res.body.error.details).toMatchObject({
-          questionType: 'RATING',
-          expectedField: 'ratingValue',
-          providedFields: ['textValue'],
-          unexpectedFields: ['textValue'],
-        });
       });
 
     await request(app)
@@ -506,7 +524,7 @@ describe('AssessmentAttempt routes', () => {
       .send({
         response: {
           cycleQuestionId: questions[1].id,
-          textValue: 'Trying to skip ahead.',
+          booleanValue: true,
           narrativeEvidence: 'Trying to skip ahead without answering AI follow-up.',
         },
       })
@@ -750,7 +768,7 @@ describe('AssessmentAttempt routes', () => {
       .send({
         response: {
           cycleQuestionId: questions[1].id,
-          textValue: 'I followed up after review meetings.',
+          booleanValue: true,
           narrativeEvidence:
             'The response references the review meeting follow-up and action ownership.',
         },
@@ -818,14 +836,20 @@ describe('AssessmentAttempt routes', () => {
               create: [
                 {
                   questionText: 'How consistent is follow-up?',
-                  questionType: 'LINEAR_SCALE',
+                  questionType: 'RATING',
                   isRequired: true,
                   requiresNarrative: true,
-                  minScore: 1,
-                  maxScore: 5,
-                  minLabel: 'Rarely',
-                  maxLabel: 'Always',
+                  scaleSize: 5,
                   order: 1,
+                  options: {
+                    create: [
+                      { label: 'Rarely', value: 'rarely', score: 1, order: 1 },
+                      { label: 'Sometimes', value: 'sometimes', score: 2, order: 2 },
+                      { label: 'Usually', value: 'usually', score: 3, order: 3 },
+                      { label: 'Often', value: 'often', score: 4, order: 4 },
+                      { label: 'Always', value: 'always', score: 5, order: 5 },
+                    ],
+                  },
                 },
                 {
                   questionText: 'Choose the maturity band',
@@ -843,11 +867,16 @@ describe('AssessmentAttempt routes', () => {
                 {
                   questionText: 'Does the PM close feedback loops?',
                   questionType: 'BOOLEAN',
+                  trueOptionValue: 'true',
                   isRequired: true,
                   requiresNarrative: true,
-                  trueScore: 1,
-                  falseScore: 0,
                   order: 3,
+                  options: {
+                    create: [
+                      { label: 'No', value: 'false', score: 0, order: 1 },
+                      { label: 'Yes', value: 'true', score: 1, order: 2 },
+                    ],
+                  },
                 },
               ],
             },
@@ -880,10 +909,13 @@ describe('AssessmentAttempt routes', () => {
       .expect(201);
 
     expect(started.body.data.assessmentCycle.sections[0].questions[0]).toMatchObject({
-      questionType: 'LINEAR_SCALE',
-      minLabel: 'Rarely',
-      maxLabel: 'Always',
+      questionType: 'RATING',
+      scaleSize: 5,
     });
+    expect(started.body.data.assessmentCycle.sections[0].questions[0].minScore).toBeUndefined();
+    expect(started.body.data.assessmentCycle.sections[0].questions[0].maxScore).toBeUndefined();
+    expect(started.body.data.assessmentCycle.sections[0].questions[0].minLabel).toBeUndefined();
+    expect(started.body.data.assessmentCycle.sections[0].questions[0].maxLabel).toBeUndefined();
     expect(started.body.data.assessmentCycle.sections[0].questions[1]).toMatchObject({
       questionType: 'DROPDOWN',
       options: [

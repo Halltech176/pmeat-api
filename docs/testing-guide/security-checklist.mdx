@@ -1,0 +1,17 @@
+---
+title: Security Checklist
+description: Practical security review checklist for PMEAT endpoints and workflows.
+---
+
+# Security Checklist
+
+- [ ] Missing `Authorization` header returns `401`, not `500`
+- [ ] Malformed bearer token returns `401`
+- [ ] Expired access token returns `TOKEN_EXPIRED`
+- [ ] Revoked refresh token cannot be reused
+- [ ] PM cannot access admin or supervisor-only analytics
+- [ ] Stakeholder cannot submit feedback for an unassigned PM
+- [ ] Supervisor cannot manage PM assignments outside their supervision scope
+- [ ] Global and auth-specific rate limits return `429`
+- [ ] Validation errors do not leak stack traces
+- [ ] Error payloads do not expose secrets or internal tokens

@@ -1,0 +1,15 @@
+---
+title: Auth Testing
+description: Concrete authentication and session test cases for PMEAT.
+---
+
+# Auth Testing
+
+- Valid login returns `200` and both tokens
+- Wrong password returns `401`
+- Pending invite user returns `401` with invite-acceptance guidance
+- Locked user returns `401`
+- Expired access token returns `401 TOKEN_EXPIRED`
+- Revoked refresh token returns `401`
+- Invalid social provider token returns `401`
+- Reset-password request does not reveal whether the email exists

@@ -1,0 +1,125 @@
+---
+title: API Overview
+description: Shared transport, auth, pagination, filtering, and platform conventions across PMEAT endpoints.
+---
+
+# API Overview
+
+## Base URLs
+
+| Environment | URL | Source |
+| --- | --- | --- |
+| Local | `http://localhost:3000/api/v1` | README and server defaults |
+| Staging | `https://staging-api.example.com/api/v1` | Placeholder only |
+| Production | `https://api.example.com/api/v1` | Placeholder only |
+
+No safe committed staging or production hostname was found in the repository.
+
+## Versioning
+
+All business routes are mounted beneath `appConfig.apiPrefix`, which defaults to `/api/v1`.
+
+## Authentication
+
+- Header format: `Authorization: Bearer <accessToken>`
+- Access token expiry default: `3d`
+- Refresh token expiry default: `7d`
+- Password reset token expiry default: `1h`
+- Invite token expiry default: `72h`
+
+Tokens are issued by `POST /auth/login`, `POST /auth/login/social`, and successful invite acceptance flows.
+
+## Request formats
+
+| Concern | Behavior |
+| --- | --- |
+| JSON content type | `application/json` |
+| Multipart upload | Not currently used by registered routes |
+| Date parsing in DTOs | Mostly ISO 8601 date-time strings for query filters and cycle dates |
+| Boolean query values | Several endpoints expect literal strings such as `true` or `false` |
+| Idempotent writes | Some create/generate endpoints also pass through `Idempotency-Key` middleware |
+
+## Response envelope
+
+Success:
+
+```json
+{
+  "success": true,
+  "message": "Users retrieved successfully.",
+  "data": [],
+  "meta": {
+    "page": 1,
+    "limit": 20
+  }
+}
+```
+
+Error:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Validation failed",
+    "statusCode": 400,
+    "details": [
+      { "field": "email", "message": "Invalid email" }
+    ],
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "timestamp": "2026-06-22T00:00:00.000Z",
+    "correlationId": "uuid"
+  }
+}
+```
+
+## Common query parameters
+
+Only include these when the specific endpoint supports them.
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `page` | stringified integer | List pagination |
+| `limit` | stringified integer | List page size |
+| `search` | string | Full-text style filtering on selected modules |
+| `sortBy` | string | Supported fields are module-specific |
+| `sortOrder` or `order` | `asc` or `desc` | Both patterns exist in the codebase |
+| `status` | enum | Used in users, cycles, attempts, reports, exports, and commentary lists |
+| `role` | enum/string | Used in users and analytics |
+| `regionId` | UUID | Users, cycles, analytics |
+| `assessmentCycleId` | UUID | Attempts and reports |
+| `pmId` | UUID | Stakeholder, reports, commentary |
+| `from` / `to` | ISO 8601 | Analytics and notifications date range |
+| `startDateFrom` / `startDateTo` | ISO 8601 | Cycle list filtering |
+| `endDateFrom` / `endDateTo` | ISO 8601 | Cycle list filtering |
+
+## HTTP status usage
+
+| Code | Meaning in this API |
+| --- | --- |
+| `200` | Standard successful read, patch, and most action endpoints |
+| `201` | Resource or workflow created, including attempt start and report generation |
+| `204` | Successful delete without body, for example learning resource deletion |
+| `400` | Validation or malformed request |
+| `401` | Missing, invalid, expired, or revoked auth credentials |
+| `403` | Permission, role, or policy denial |
+| `404` | Resource hidden or absent |
+| `409` | Duplicate resource, overlap, or idempotency conflict |
+| `422` | Lifecycle or business rule violation |
+| `429` | Rate limit exceeded |
+| `500` | Unexpected server failure |
+
+## CORS and security middleware
+
+- `helmet()` is enabled globally
+- `cors()` currently uses `origin: true`
+- `credentials: true` is enabled
+- Allowed headers include `Content-Type`, `Authorization`, `X-Correlation-Id`, and `Idempotency-Key`
+
+## Rate limiting
+
+- Global limiter uses `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX`
+- Auth routes additionally use `AUTH_RATE_LIMIT_MAX`
+- The limiter returns standard headers and a JSON body with code `RATE_LIMITED`

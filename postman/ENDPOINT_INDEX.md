@@ -94,6 +94,7 @@ Generated from Express routers. Total: **119**.
 - `GET /api/v1/assessment-attempts` - Retrieve /assessment-attempts. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-attempts/:id` - Retrieve /assessment-attempts/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/notifications` - Retrieve /notifications. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `GET /api/v1/notifications/summary` - Retrieve total and unread notification counts for the current user.
 - `PATCH /api/v1/notifications/read` - Update /notifications/read. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `PATCH /api/v1/notifications/read-all` - Update /notifications/read-all. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/notifications/:id` - Delete /notifications/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.

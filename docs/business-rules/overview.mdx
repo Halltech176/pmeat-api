@@ -1,0 +1,30 @@
+---
+title: Business Rules Overview
+description: High-level product logic that connects onboarding, cycles, attempts, reports, and notifications.
+---
+
+# Business Rules Overview
+
+PMEAT evaluates Partnership Managers through structured self-assessment and stakeholder feedback, then turns that evidence into supervisor review, AI-assisted insights, reports, and learning recommendations.
+
+## Core lifecycle
+
+1. Admins create or publish assessment templates.
+2. Admins create cycles either from templates or fully custom structure.
+3. Cycles target one or more respondent roles, but `PM` must always be included.
+4. PMs complete self-assessments.
+5. BA and LCI participants submit stakeholder feedback for assigned PMs.
+6. AI validation may ask follow-up questions when narrative evidence is weak or mismatched.
+7. Supervisors review progress and can submit commentary.
+8. Admins or supervisors generate reports and exports.
+
+## Hard business constraints
+
+- Draft is the only cycle state that allows structural edits or deletion.
+- Template-based cycles inherit thresholds, grade bands, and PHI allocation from templates.
+- Custom cycles cannot reference templates.
+- Region scoping is optional, but referenced region IDs must be active.
+- BA and LCI feedback requires `targetPmId` and assignment to that PM.
+- PM self-assessments do not use `targetPmId`.
+
+Read the pages in this section for rule-by-rule detail.

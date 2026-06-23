@@ -1,0 +1,36 @@
+---
+title: User Management
+description: User onboarding, invitation, role assignment, supervisor assignment, and PM assignment rules.
+---
+
+# User Management
+
+## Overview
+
+Users can be created directly or onboarded through invite-driven flows. Onboarding is role-sensitive and intentionally restrictive for supervisors and PMs.
+
+## Key rules
+
+- Admins can onboard broadly, except admin self-invite paths are blocked.
+- Supervisors can onboard only PM, BA, or LCI users, and only inside their region.
+- PMs can onboard only BA or LCI stakeholders, and only inside their region.
+- LCI onboarding requires `organizationName`.
+- Non-LCI onboarding requires `firstName` and `lastName`.
+- Duplicate onboarding emails in the same payload are rejected.
+- Existing registered emails cause a `409 Conflict`.
+
+## Relationship rules
+
+- Only PM users can be assigned to a supervisor.
+- `supervisorId` must belong to a `SUPERVISOR`.
+- PM assignment links one PM to one BA or LCI assignee.
+- A PM cannot be assigned to themselves.
+- Supervisors can only manage PM assignments for PMs they supervise.
+
+## Lifecycle
+
+- Invited users start as `pending`.
+- Accepting an invite activates the account.
+- Suspension marks access inactive.
+- Reactivation restores access.
+- Soft delete preserves the record but removes it from normal use.

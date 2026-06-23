@@ -83,4 +83,62 @@ describe('assessment attempt serializer', () => {
     expect(serialized.nextAction).toBe('SUBMIT');
     expect(serialized.nextQuestion).toBeNull();
   });
+
+  it('does not expose option scores in serialized cycle questions', () => {
+    const serialized = serializeAssessmentAttempt(
+      {
+        id: 'attempt-id',
+        assessmentCycleId: 'cycle-id',
+        userId: 'pm-id',
+        targetPmId: null,
+        audience: 'SELF',
+        respondentRole: 'PM',
+        status: 'IN_PROGRESS',
+        startedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        responses: [],
+        assessmentCycle: {
+          id: 'cycle-id',
+          name: 'Cycle',
+          status: 'ACTIVE',
+          startDate: new Date(),
+          endDate: new Date(),
+          targetRoles: ['PM'],
+          sections: [
+            {
+              id: 'pm-section',
+              audience: 'SELF',
+              targetRole: 'PM',
+              questions: [
+                {
+                  id: 'pm-question',
+                  questionText: 'PM question',
+                  questionType: 'RATING',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 1,
+                  minScore: 1,
+                  maxScore: 5,
+                  options: [{ id: 'opt-1', label: 'Strong', value: 'strong', score: 5, order: 1 }],
+                },
+              ],
+            },
+          ],
+        },
+      } as never,
+      { includeCycleStructure: true },
+    ) as {
+      assessmentCycle: {
+        sections: Array<{ questions: Array<{ options: Array<Record<string, unknown>> }> }>;
+      };
+    };
+
+    expect(serialized.assessmentCycle.sections[0]?.questions[0]?.options[0]).toEqual({
+      id: 'opt-1',
+      label: 'Strong',
+      value: 'strong',
+      order: 1,
+    });
+  });
 });

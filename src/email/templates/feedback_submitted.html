@@ -5,16 +5,75 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{title}}</title>
   </head>
-  <body style="margin:0;background:#f6f3ea;color:#1f2a24;font-family:Arial,Helvetica,sans-serif">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;padding:32px 12px;background:#f6f3ea">
-      <tr><td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e2ddd2;border-radius:16px;overflow:hidden">
-          <tr><td style="height:6px;background:#173f35"></td></tr>
-          <tr><td style="padding:24px 32px 0"><div style="font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#c9852b;font-weight:700">{{appName}}</div><div style="margin-top:10px;font-family:Georgia,'Times New Roman',serif;font-size:29px;line-height:1.2;color:#173f35">Feedback submitted</div></td></tr>
-          <tr><td style="padding:24px 32px 32px;font-size:15px;line-height:1.7"><p style="margin:0 0 14px">Hello {{firstName}},</p><p style="margin:0 0 18px">New feedback has been submitted for <strong>{{pmName}}</strong> in <strong>{{cycleName}}</strong>.</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #e8e1d6;border-radius:12px;background:#fcfaf6"><tr><td style="padding:14px 18px;color:#6b746d;font-size:12px;text-transform:uppercase;letter-spacing:1px">Assessment window</td><td style="padding:14px 18px;text-align:right;color:#1f2a24">{{startDate}} to {{endDate}}</td></tr></table><a href="{{assessmentUrl}}" style="display:inline-block;padding:13px 22px;border-radius:8px;background:#173f35;color:#ffffff;text-decoration:none;font-weight:700">Review feedback</a></td></tr>
-          <tr><td style="padding:18px 32px;background:#fcfaf5;border-top:1px solid #ece5db;color:#6f776f;font-size:12px;line-height:1.5">Feedback visibility and final supervisor commentary still follow the normal cycle review rules.</td></tr>
-        </table>
-      </td></tr>
+  <body
+    style="
+      margin: 0;
+      background: #ffffff;
+      color: #1f2937;
+      font-family: Arial, Helvetica, sans-serif;
+    "
+  >
+    <table
+      role="presentation"
+      width="100%"
+      cellspacing="0"
+      cellpadding="0"
+      style="width: 100%; padding: 24px 12px; background: #ffffff"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            style="
+              max-width: 600px;
+              background: #ffffff;
+              border: 1px solid #e5e7eb;
+              border-radius: 12px;
+            "
+          >
+            <tr>
+              <td
+                style="padding: 28px 28px 12px; font-size: 18px; font-weight: 700; color: #111827"
+              >
+                {{appName}}
+              </td>
+            </tr>
+            <tr>
+              <td style="border-top: 1px solid #d1d5db"></td>
+            </tr>
+            <tr>
+              <td style="padding: 0 28px 28px; font-size: 15px; line-height: 1.7">
+                <p style="margin: 0 0 16px">Hi {{firstName}},</p>
+                <p style="margin: 0 0 16px">
+                  New feedback has been submitted for a Partnership Manager assigned to you. The
+                  feedback is now available for review and will be included as part of the
+                  assessment process.
+                </p>
+                <p style="margin: 0 0 24px">
+                  You can access PMEAT to review the submission alongside other assessment
+                  information.
+                </p>
+                <a
+                  href="{{assessmentUrl}}"
+                  style="
+                    display: inline-block;
+                    padding: 12px 20px;
+                    background: #111827;
+                    color: #ffffff;
+                    text-decoration: none;
+                    border-radius: 8px;
+                    font-weight: 700;
+                  "
+                  >Review Feedback</a
+                >
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
     </table>
   </body>
 </html>

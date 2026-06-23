@@ -1,0 +1,38 @@
+---
+title: Assessment Cycles
+description: Cycle creation, publication, sharing, review, completion, and notification rules.
+---
+
+# Assessment Cycles
+
+## Overview
+
+An assessment cycle is the executable snapshot of a questionnaire, audience, date window, scoring configuration, and targeting scope.
+
+## Creation modes
+
+- `TEMPLATE_BASED`: requires active templates for every targeted role
+- `CUSTOM`: stores inline sections and questions directly on the cycle
+
+## Publication rules
+
+- `targetRoles` must include `PM`
+- Every targeted role must have at least one matching section
+- PM targeting requires at least one `SELF` section
+- BA or LCI targeting requires `STAKEHOLDER` sections
+- Section and question order must be sequential with no gaps
+- Classification thresholds must contain four descending buckets when the cycle is publishable
+- PHI allocation must total 100
+- End date cannot be in the past
+- Overlapping cycles for the same participant-role scope are rejected
+
+## Side effects
+
+- Publishing active cycles emits email and notification jobs for participants
+- Starting review emits review-started jobs
+- Public share generates a hashed token and share URL
+- Status synchronization can auto-advance scheduled lifecycle edges
+
+## Protected changes
+
+Only admins can create, mutate, publish, cancel, complete, review, share, revoke share, or delete cycles.

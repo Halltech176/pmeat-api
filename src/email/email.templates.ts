@@ -12,30 +12,48 @@ export interface RenderedEmail {
 type EmailTemplateName = EmailJobData['type'];
 
 interface TemplateDefinition {
-  subject: string;
+  subject: string | ((data: EmailJobData) => string);
 }
 
 type TemplateContext = Record<string, string | undefined>;
 
 const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
-  welcome: { subject: `Welcome to ${appConfig.name}` },
-  invite: { subject: `You're invited to ${appConfig.name}` },
-  password_reset: { subject: `${appConfig.name} password reset` },
-  password_changed: { subject: `${appConfig.name} password changed` },
-  account_suspended: { subject: `${appConfig.name} account inactive` },
-  account_reactivated: { subject: `${appConfig.name} account reactivated` },
-  assessment_assigned: { subject: `New assessment assigned in ${appConfig.name}` },
-  assessment_reminder: { subject: `${appConfig.name} assessment reminder` },
+  welcome: { subject: 'Your PMEAT Account is Ready' },
+  invite: { subject: "You've Been Invited to PMEAT" },
+  password_reset: { subject: 'Reset Your PMEAT Password' },
+  password_changed: { subject: 'Your Password Has Been Changed' },
+  account_suspended: { subject: 'Your PMEAT Account Has Been Deactivated' },
+  account_reactivated: { subject: 'Your PMEAT Account Has Been Reactivated' },
+  assessment_assigned: {
+    subject: (data) =>
+      data.pmName
+        ? `${data.pmName} needs your Feedback`
+        : 'You Have a New Assessment Waiting on PMEAT',
+  },
+  assessment_reminder: {
+    subject: (data) => {
+      if (data.pmName) {
+        if (data.daysRemaining === '1') return 'Final Reminder: Feedback Window Closes Tomorrow';
+        if (data.daysRemaining === '3') return 'Reminder: Feedback Window Closing Soon';
+        return 'Reminder: Feedback Request Pending';
+      }
+      if (data.daysRemaining === '1') return 'Final Reminder: Assessment Closes Tomorrow';
+      if (data.daysRemaining === '3') return 'Reminder: Assessment Deadline Approaching';
+      return 'Assessment Window Closes in 7 Days';
+    },
+  },
   assessment_started: { subject: `${appConfig.name} assessment started` },
-  assessment_submitted: { subject: `${appConfig.name} assessment successfully submitted` },
-  assessment_closed: { subject: `${appConfig.name} assessment closed - submission not received` },
-  all_feedback_received: { subject: `${appConfig.name} feedback collection completed` },
-  supervisor_review_pending: { subject: `${appConfig.name} assessment ready for review` },
+  assessment_submitted: { subject: 'Assessment Submitted Successfully' },
+  assessment_closed: {
+    subject: (data) => (data.pmName ? 'Feedback Window Closed' : 'Assessment Window Closed'),
+  },
+  all_feedback_received: { subject: 'Assessment Ready for Your Review' },
+  supervisor_review_pending: { subject: 'Supervisor Review Pending' },
   results_published: { subject: `${appConfig.name} assessment results available` },
   supervisor_results_published: { subject: `${appConfig.name} results published successfully` },
   draft_cycle_overdue: { subject: `${appConfig.name} cycle awaiting publication` },
-  feedback_submitted: { subject: `${appConfig.name} feedback submitted` },
-  report_ready: { subject: `Your ${appConfig.name} assessment report is ready` },
+  feedback_submitted: { subject: 'New Feedback Submitted' },
+  report_ready: { subject: 'Your Assessment Report is Ready' },
 };
 
 const templateCache = new Map<string, string>();
@@ -132,6 +150,7 @@ function actionUrl(
 
 function contextFrom(data: EmailJobData): TemplateContext {
   const baseUrl = dashboardUrl(data.dashboardUrl);
+  const normalizedRole = data.roleLabel?.toUpperCase();
   return {
     appName: appConfig.name,
     firstName: data.firstName || 'there',
@@ -156,19 +175,38 @@ function contextFrom(data: EmailJobData): TemplateContext {
     daysRemaining: data.daysRemaining,
     submitterName: data.submitterName,
     hasAttachments: data.attachments?.length ? 'true' : undefined,
+    isFeedback: data.pmName ? 'true' : undefined,
+    isAssessment: data.pmName ? undefined : 'true',
+    daysRemainingIs1: data.daysRemaining === '1' ? 'true' : undefined,
+    daysRemainingIs3: data.daysRemaining === '3' ? 'true' : undefined,
+    daysRemainingIs7: data.daysRemaining === '7' ? 'true' : undefined,
+    isPmRole: normalizedRole === 'PM' ? 'true' : undefined,
+    isSupervisorRole: normalizedRole === 'SUPERVISOR' ? 'true' : undefined,
+    isLciRole: normalizedRole === 'LCI' ? 'true' : undefined,
+    isBaRole: normalizedRole === 'BA' ? 'true' : undefined,
+    hasSpecificWelcomeRole:
+      normalizedRole && ['PM', 'SUPERVISOR', 'LCI', 'BA'].includes(normalizedRole)
+        ? 'true'
+        : undefined,
+    showGenericWelcome:
+      !normalizedRole || !['PM', 'SUPERVISOR', 'LCI', 'BA'].includes(normalizedRole)
+        ? 'true'
+        : undefined,
   };
 }
 
 export function renderEmailTemplate(data: EmailJobData): RenderedEmail {
   const definition = templateDefinitions[data.type];
   const context = contextFrom(data);
+  const subject =
+    typeof definition.subject === 'function' ? definition.subject(data) : definition.subject;
   const html = renderString(readTemplate(`${data.type}.html`), {
     ...context,
-    title: definition.subject,
+    title: subject,
   });
 
   return {
-    subject: definition.subject,
+    subject,
     html,
     text: htmlToText(html),
   };

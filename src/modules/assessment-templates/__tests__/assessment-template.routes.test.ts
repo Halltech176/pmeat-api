@@ -8,6 +8,23 @@ import { AssessmentTemplateRepository } from '../assessment-template.repository'
 const app = createApp();
 let sequence = 0;
 
+function ratingOptions() {
+  return [
+    { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+    { label: 'Poor', value: 'poor', score: 2, order: 2 },
+    { label: 'Average', value: 'average', score: 3, order: 3 },
+    { label: 'Good', value: 'good', score: 4, order: 4 },
+    { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+  ];
+}
+
+function booleanOptions() {
+  return [
+    { label: 'No', value: 'false', score: 0, order: 1 },
+    { label: 'Yes', value: 'true', score: 1, order: 2 },
+  ];
+}
+
 async function authContext(role: RoleName = RoleNames.ADMIN) {
   sequence += 1;
   const user = await createTestUser(role);
@@ -31,17 +48,17 @@ function payload(overrides: Record<string, unknown> = {}) {
             isRequired: true,
             requiresNarrative: true,
             order: 1,
-            minScore: 1,
-            maxScore: 5,
-            options: [],
+            scaleSize: 5,
+            options: ratingOptions(),
           },
           {
             questionText: 'Any comments?',
             questionType: 'BOOLEAN',
             isRequired: false,
             requiresNarrative: true,
+            trueOptionValue: 'true',
             order: 2,
-            options: [],
+            options: booleanOptions(),
           },
         ],
       },
@@ -64,7 +81,7 @@ describe('AssessmentTemplate routes', () => {
     expect(created.body.data.sections[0].questions).toHaveLength(2);
     expect(created.body.data.status).toBe('DRAFT');
     expect(created.body.data.isActive).toBe(false);
-    expect(created.body.data.classificationThresholds).toHaveLength(4);
+    expect(created.body.data.classificationThresholds).toBeUndefined();
 
     await request(app)
       .get('/api/v1/assessment-templates')
@@ -82,7 +99,10 @@ describe('AssessmentTemplate routes', () => {
       .get(`/api/v1/assessment-templates/${id}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect((res) => expect(res.body.data.id).toBe(id));
+      .expect((res) => {
+        expect(res.body.data.id).toBe(id);
+        expect(res.body.data.classificationThresholds).toBeUndefined();
+      });
 
     await request(app)
       .patch(`/api/v1/assessment-templates/${id}`)
@@ -200,8 +220,8 @@ describe('AssessmentTemplate routes', () => {
         order: 1,
         narrativePrompt: 'Explain why the selected answer fits.',
         options: [
-          { label: 'Yes', value: 'yes', score: 1, order: 1 },
-          { label: 'No', value: 'no', score: 0, order: 2 },
+          { label: 'Yes', value: 'yes', score: 2, order: 1 },
+          { label: 'No', value: 'no', score: 1, order: 2 },
         ],
       })
       .expect(201);
@@ -217,17 +237,17 @@ describe('AssessmentTemplate routes', () => {
           questionType: 'RATING',
           requiresNarrative: true,
           order: 2,
-          minScore: 1,
-          maxScore: 5,
-          options: [],
+          scaleSize: 5,
+          options: ratingOptions(),
         },
         {
           questionText: 'Describe communication blockers',
           questionType: 'BOOLEAN',
           isRequired: false,
           requiresNarrative: true,
+          trueOptionValue: 'true',
           order: 3,
-          options: [],
+          options: booleanOptions(),
         },
       ])
       .expect(201);
@@ -296,7 +316,13 @@ describe('AssessmentTemplate routes', () => {
     await request(app)
       .post(`/api/v1/assessment-templates/sections/${sectionId}/questions`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ questionText: 'New locked question', questionType: 'BOOLEAN', order: 3 })
+      .send({
+        questionText: 'New locked question',
+        questionType: 'BOOLEAN',
+        trueOptionValue: 'true',
+        order: 3,
+        options: booleanOptions(),
+      })
       .expect(422)
       .expect((res) =>
         expect(res.body.error.message).toBe(
@@ -345,7 +371,7 @@ describe('AssessmentTemplate routes', () => {
                   questionType: 'RATING',
                   requiresNarrative: true,
                   order: 1,
-                  minScore: 1,
+                  scaleSize: 5,
                   options: [],
                 },
               ],
@@ -369,15 +395,17 @@ describe('AssessmentTemplate routes', () => {
                   questionText: 'First question',
                   questionType: 'BOOLEAN',
                   requiresNarrative: true,
+                  trueOptionValue: 'true',
                   order: 1,
-                  options: [],
+                  options: booleanOptions(),
                 },
                 {
                   questionText: 'Second question',
                   questionType: 'BOOLEAN',
                   requiresNarrative: true,
+                  trueOptionValue: 'true',
                   order: 1,
-                  options: [],
+                  options: booleanOptions(),
                 },
               ],
             },
@@ -387,7 +415,7 @@ describe('AssessmentTemplate routes', () => {
       .expect(400);
   });
 
-  it('creates linear-scale and dropdown questions with the expected metadata', async () => {
+  it('creates rating and dropdown questions with the expected metadata', async () => {
     const { token } = await authContext();
 
     await request(app)
@@ -402,15 +430,18 @@ describe('AssessmentTemplate routes', () => {
               questions: [
                 {
                   questionText: 'How consistent is follow-up?',
-                  questionType: 'LINEAR_SCALE',
+                  questionType: 'RATING',
                   isRequired: true,
                   requiresNarrative: true,
                   order: 1,
-                  minScore: 1,
-                  maxScore: 5,
-                  minLabel: 'Rarely',
-                  maxLabel: 'Always',
-                  options: [],
+                  scaleSize: 5,
+                  options: [
+                    { label: 'Rarely', value: 'rarely', score: 1, order: 1 },
+                    { label: 'Sometimes', value: 'sometimes', score: 2, order: 2 },
+                    { label: 'Usually', value: 'usually', score: 3, order: 3 },
+                    { label: 'Often', value: 'often', score: 4, order: 4 },
+                    { label: 'Always', value: 'always', score: 5, order: 5 },
+                  ],
                 },
                 {
                   questionText: 'Select the current maturity band',
@@ -420,7 +451,7 @@ describe('AssessmentTemplate routes', () => {
                   order: 2,
                   options: [
                     { label: 'Basic', value: 'basic', score: 1, order: 1 },
-                    { label: 'Strong', value: 'strong', score: 3, order: 2 },
+                    { label: 'Strong', value: 'strong', score: 2, order: 2 },
                   ],
                 },
                 {
@@ -431,7 +462,7 @@ describe('AssessmentTemplate routes', () => {
                   order: 3,
                   options: [
                     { label: 'Tracker', value: 'tracker', score: 1, order: 1 },
-                    { label: 'Meeting Notes', value: 'notes', score: 1, order: 2 },
+                    { label: 'Meeting Notes', value: 'notes', score: 2, order: 2 },
                   ],
                 },
               ],
@@ -444,12 +475,13 @@ describe('AssessmentTemplate routes', () => {
         const questions = res.body.data.sections[0].questions as Array<Record<string, unknown>>;
         expect(questions).toHaveLength(3);
         expect(questions[0]).toMatchObject({
-          questionType: 'LINEAR_SCALE',
-          minScore: 1,
-          maxScore: 5,
-          minLabel: 'Rarely',
-          maxLabel: 'Always',
+          questionType: 'RATING',
+          scaleSize: 5,
         });
+        expect(questions[0].minScore).toBeUndefined();
+        expect(questions[0].maxScore).toBeUndefined();
+        expect(questions[0].minLabel).toBeUndefined();
+        expect(questions[0].maxLabel).toBeUndefined();
         expect(questions[1]).toMatchObject({
           questionType: 'DROPDOWN',
           options: [
@@ -461,6 +493,36 @@ describe('AssessmentTemplate routes', () => {
           questionType: 'MULTIPLE_CHOICE',
         });
       });
+  });
+
+  it('rejects deprecated behavioral-scale question types', async () => {
+    const { token } = await authContext();
+
+    await request(app)
+      .post('/api/v1/assessment-templates')
+      .set('Authorization', `Bearer ${token}`)
+      .send(
+        payload({
+          sections: [
+            {
+              title: 'Legacy',
+              order: 1,
+              questions: [
+                {
+                  questionText: 'Legacy scale',
+                  questionType: 'BEHAVIORAL_SCALE',
+                  isRequired: true,
+                  requiresNarrative: true,
+                  order: 1,
+                  scaleSize: 5,
+                  options: ratingOptions(),
+                },
+              ],
+            },
+          ],
+        }),
+      )
+      .expect(400);
   });
 
   it('requires admin role for write actions', async () => {
@@ -551,7 +613,15 @@ describe('AssessmentTemplate routes', () => {
           {
             title: 'New structure',
             order: 1,
-            questions: [{ questionText: 'New question', questionType: 'BOOLEAN', order: 1 }],
+            questions: [
+              {
+                questionText: 'New question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: booleanOptions(),
+              },
+            ],
           },
         ],
       })
@@ -593,11 +663,12 @@ describe('AssessmentTemplate routes', () => {
                 description: question.description,
                 helpText: question.helpText,
                 questionType: question.questionType,
+                scoringMode: question.scoringMode,
+                trueOptionValue: question.trueOptionValue ?? undefined,
                 isRequired: question.isRequired,
                 requiresNarrative: question.requiresNarrative,
                 order: question.order,
-                minScore: question.minScore ?? undefined,
-                maxScore: question.maxScore ?? undefined,
+                scaleSize: question.scaleSize ?? undefined,
                 options: Array.isArray(question.options)
                   ? question.options.map((option: Record<string, unknown>) => ({
                       label: option.label,
@@ -613,8 +684,8 @@ describe('AssessmentTemplate routes', () => {
                 requiresNarrative: true,
                 order: 3,
                 options: [
-                  { label: 'Yes', value: 'yes', score: 1, order: 1 },
-                  { label: 'No', value: 'no', score: 0, order: 2 },
+                  { label: 'Yes', value: 'yes', score: 2, order: 1 },
+                  { label: 'No', value: 'no', score: 1, order: 2 },
                 ],
               },
             ],

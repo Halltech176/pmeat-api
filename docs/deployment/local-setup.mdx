@@ -1,0 +1,15 @@
+---
+title: Local Setup
+description: Local development setup sequence for PMEAT.
+---
+
+# Local Setup
+
+1. Install dependencies with `npm install`
+2. Copy or create `.env`
+3. Set PostgreSQL and Redis URLs
+4. Run `npm run db:generate`
+5. Run `npm run db:migrate`
+6. Run `npm run seed`
+7. Start the API with `npm run dev`
+8. Start workers with `npm run worker:dev` if you need queued side effects

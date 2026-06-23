@@ -22,6 +22,8 @@ export const reportInclude = {
       reviewEndDate: true,
       status: true,
       classificationThresholds: true,
+      phiAllocation: true,
+      gradeBands: true,
     },
   },
   pm: {
@@ -142,6 +144,12 @@ export const ReportRepository = {
     data: {
       overallScore: number | null;
       overallClassification: ResultClassification;
+      lciAverageScore: number | null;
+      baAverageScore: number | null;
+      pmSelfAssessmentScore: number | null;
+      finalPhiScore: number | null;
+      finalGrade: string | null;
+      finalGradeLabel: string | null;
       responseCount: number;
       stakeholderCount: number;
       sourceSnapshot: Prisma.InputJsonValue;
@@ -216,6 +224,12 @@ export const ReportRepository = {
           status: 'COMPLETED',
           overallScore: data.overallScore,
           overallClassification: data.overallClassification,
+          lciAverageScore: data.lciAverageScore,
+          baAverageScore: data.baAverageScore,
+          pmSelfAssessmentScore: data.pmSelfAssessmentScore,
+          finalPhiScore: data.finalPhiScore,
+          finalGrade: data.finalGrade,
+          finalGradeLabel: data.finalGradeLabel,
           responseCount: data.responseCount,
           stakeholderCount: data.stakeholderCount,
           sourceSnapshot: data.sourceSnapshot,

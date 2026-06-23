@@ -16,6 +16,18 @@ export const NotificationController = {
     });
   }),
 
+  summary: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      data: await NotificationService.getSummary(
+        req.query.userId as string | undefined,
+        {
+          actorId: currentUserId(req),
+          actorRoles: req.currentUserRoleNames,
+        },
+      ),
+    }),
+  ),
+
   markRead: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       data: await NotificationService.markRead(currentUserId(req), req.body.ids as string[]),

@@ -238,6 +238,15 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         document.y = 56;
       }
     };
+    const measureTextHeight = (
+      text: string,
+      options: PDFKit.Mixins.TextOptions,
+      font = 'Helvetica',
+      fontSize = 9,
+    ) => {
+      document.font(font).fontSize(fontSize);
+      return document.heightOfString(text, options);
+    };
     const sectionHeading = (title: string, kicker?: string, bodyAllowance = 36) => {
       ensureSpace(58 + bodyAllowance);
       document.moveDown(0.35);
@@ -348,24 +357,23 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       });
     };
 
-    document.rect(0, 0, 595, 842).fill(palette.sand);
+    document.rect(0, 0, 595, 842).fill('#F7F8F7');
     document.rect(0, 0, 595, 56).fill(palette.navy);
-    document.rect(48, 78, 4, 72).fill(palette.gold);
     document
       .font('Helvetica-Bold')
       .fontSize(9)
       .fillColor(palette.gold)
-      .text('PARTNERSHIP MANAGER EVALUATION', 68, 80, { characterSpacing: 1.6 });
+      .text('PARTNERSHIP MANAGER EVALUATION', 48, 80, { characterSpacing: 1.6 });
     document
       .font('Times-Bold')
       .fontSize(31)
       .fillColor(palette.navy)
-      .text('Assessment Report', 68, 102, { width: 450 });
+      .text('Assessment Report', 48, 102, { width: 470 });
     document
       .font('Helvetica')
       .fontSize(11)
       .fillColor(palette.muted)
-      .text(report.assessmentCycle.name, 68, 144, { width: 450 });
+      .text(report.assessmentCycle.name, 48, 144, { width: 470 });
     document.roundedRect(48, 184, 499, 112, 10).fillAndStroke(palette.white, palette.line);
     document
       .font('Helvetica-Bold')
@@ -541,15 +549,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     };
     drawTableHeader();
     report.competencies.forEach((item, index) => {
-      if (tableY + 36 > pageBottom) {
-        document.addPage();
-        tableY = 56;
-        drawTableHeader();
-      }
-      document
-        .rect(tableX, tableY, contentWidth, 36)
-        .fill(index % 2 === 0 ? palette.paper : palette.white);
-      const cells = [
+      const rowValues = [
         item.competencyName,
         resultLabel(item.classification),
         String(item.evidenceCount),
@@ -559,25 +559,55 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
             ? 'Available'
             : `${item.alignmentGap.toFixed(1)} pts`,
       ];
+      const rowHeight = Math.max(
+        34,
+        ...rowValues.map((cell, cellIndex) =>
+          Math.ceil(
+            measureTextHeight(
+              cell,
+              { width: columns[cellIndex] - 12, align: 'left' },
+              cellIndex === 0 ? 'Helvetica-Bold' : 'Helvetica',
+              8.5,
+            ) + 18,
+          ),
+        ),
+      );
+      if (tableY + rowHeight > pageBottom) {
+        document.addPage();
+        tableY = 56;
+        drawTableHeader();
+      }
+      document
+        .rect(tableX, tableY, contentWidth, rowHeight)
+        .fill(index % 2 === 0 ? palette.paper : palette.white);
       let x = tableX;
-      cells.forEach((cell, cellIndex) => {
+      rowValues.forEach((cell, cellIndex) => {
         document
           .font(cellIndex === 0 ? 'Helvetica-Bold' : 'Helvetica')
           .fontSize(8.5)
           .fillColor(palette.ink)
-          .text(cell, x + 8, tableY + 10, { width: columns[cellIndex] - 12, ellipsis: true });
+          .text(cell, x + 8, tableY + 9, {
+            width: columns[cellIndex] - 12,
+            lineGap: 1,
+          });
         x += columns[cellIndex];
       });
-      tableY += 36;
+      tableY += rowHeight;
     });
     document.y = tableY + 8;
 
     sectionHeading('Key insights', 'Interpretation', 70);
     report.insights.forEach((item, index) => {
-      ensureSpace(72);
+      const insightHeight = Math.max(
+        74,
+        Math.ceil(
+          measureTextHeight(item.narrative, { width: 470, lineGap: 1.5 }, 'Helvetica', 8.9) + 48,
+        ),
+      );
+      ensureSpace(insightHeight + 12);
       const y = document.y;
       document
-        .roundedRect(48, y, contentWidth, 60, 7)
+        .roundedRect(48, y, contentWidth, insightHeight, 7)
         .fillAndStroke(index % 2 ? palette.paper : palette.softGreen, palette.line);
       document
         .font('Helvetica-Bold')
@@ -590,11 +620,9 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .fillColor(palette.ink)
         .text(item.narrative, 62, y + 29, {
           width: 470,
-          height: 25,
-          ellipsis: true,
-          lineGap: 1,
+          lineGap: 1.5,
         });
-      document.y = y + 68;
+      document.y = y + insightHeight + 8;
     });
 
     sectionHeading('Development plan', 'Next actions', 88);
@@ -611,7 +639,21 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         );
     }
     report.recommendations.forEach((item) => {
-      ensureSpace(118);
+      const titleHeight = measureTextHeight(item.title, { width: 455 }, 'Times-Bold', 13);
+      const actionHeight = measureTextHeight(
+        item.action,
+        { width: 455, lineGap: 1.5 },
+        'Helvetica',
+        8.6,
+      );
+      const successHeight = measureTextHeight(
+        `Success measure: ${item.successMeasure}`,
+        { width: 455 },
+        'Helvetica-Bold',
+        8,
+      );
+      const cardHeight = Math.max(108, Math.ceil(titleHeight + actionHeight + successHeight + 48));
+      ensureSpace(cardHeight + 14);
       const y = document.y;
       const accent =
         item.priority === 'HIGH'
@@ -619,8 +661,10 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
           : item.priority === 'MEDIUM'
             ? palette.gold
             : palette.green;
-      document.roundedRect(48, y, contentWidth, 104, 8).fillAndStroke(palette.white, palette.line);
-      document.rect(48, y, 5, 104).fill(accent);
+      document
+        .roundedRect(48, y, contentWidth, cardHeight, 8)
+        .fillAndStroke(palette.white, palette.line);
+      document.rect(48, y, 5, cardHeight).fill(accent);
       document
         .font('Helvetica-Bold')
         .fontSize(8)
@@ -637,20 +681,16 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         .fillColor(palette.ink)
         .text(item.action, 66, y + 49, {
           width: 455,
-          height: 27,
-          ellipsis: true,
-          lineGap: 1,
+          lineGap: 1.5,
         });
       document
         .font('Helvetica-Bold')
         .fontSize(8)
         .fillColor(palette.muted)
-        .text(`Success measure: ${item.successMeasure}`, 66, y + 80, {
+        .text(`Success measure: ${item.successMeasure}`, 66, y + cardHeight - successHeight - 12, {
           width: 455,
-          height: 16,
-          ellipsis: true,
         });
-      document.y = y + 112;
+      document.y = y + cardHeight + 8;
     });
 
     sectionHeading('Risks and attention areas', 'Watch list', 62);

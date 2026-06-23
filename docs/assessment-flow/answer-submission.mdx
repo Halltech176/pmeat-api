@@ -1,0 +1,34 @@
+---
+title: Answer Submission
+description: Exact payload rules for saving assessment responses.
+---
+
+# Answer Submission
+
+The save endpoint accepts exactly one logical response:
+
+```json
+{
+  "response": {
+    "cycleQuestionId": "uuid",
+    "ratingValue": 4,
+    "narrativeEvidence": "At least 20 characters of evidence when required."
+  }
+}
+```
+
+Or:
+
+```json
+{
+  "responses": [
+    {
+      "cycleQuestionId": "uuid",
+      "selectedOptionValue": "strongly-agree",
+      "narrativeEvidence": "Evidence text"
+    }
+  ]
+}
+```
+
+`responses` is intentionally limited to an array of length `1`.

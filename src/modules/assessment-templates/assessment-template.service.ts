@@ -1,10 +1,14 @@
 import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
 import {
+  assessmentTemplateSectionSchema,
   CreateAssessmentTemplateDto,
   CreateAssessmentTemplateQuestionsDto,
   CreateAssessmentTemplateSectionDto,
+  gradeBandsSchema,
   IAssessmentTemplate,
   IAssessmentTemplateQuestion,
+  normalizeQuestionForPersistence,
+  phiAllocationSchema,
   publishableClassificationThresholdsSchema,
   UpdateAssessmentTemplateQuestionDto,
   UpdateAssessmentTemplateSectionDto,
@@ -51,14 +55,26 @@ function normalizeQuestionNarrative<T extends { requiresNarrative?: boolean }>(
 }
 
 function normalizeSectionNarratives<
-  T extends { questions: Array<{ requiresNarrative?: boolean }> },
+  T extends { questions?: Array<{ requiresNarrative?: boolean }> },
 >(section: T, targetRoles: RoleName[]) {
   return {
     ...section,
-    questions: section.questions.map((question) =>
+    questions: (section.questions ?? []).map((question) =>
       normalizeQuestionNarrative(question, targetRoles),
     ),
   };
+}
+
+function assertSequentialOrders(
+  items: Array<{ order: number }>,
+  message: string,
+): void {
+  const sorted = [...items].map((item) => item.order).sort((left, right) => left - right);
+  for (const [index, order] of sorted.entries()) {
+    if (order !== index + 1) {
+      throw UnprocessableError(message);
+    }
+  }
 }
 
 export function isTemplateComplete(template: IAssessmentTemplate): boolean {
@@ -79,6 +95,16 @@ function assertComplete(template: IAssessmentTemplate): void {
       'Assessment template must have at least one section and one question before activation.',
     );
   }
+  assertSequentialOrders(
+    template.sections,
+    'Assessment template section order must be sequential with no gaps before activation.',
+  );
+  for (const section of template.sections) {
+    assertSequentialOrders(
+      section.questions,
+      'Assessment template question order must be sequential with no gaps before activation.',
+    );
+  }
   const thresholds = publishableClassificationThresholdsSchema.safeParse(
     template.classificationThresholds,
   );
@@ -86,6 +112,63 @@ function assertComplete(template: IAssessmentTemplate): void {
     throw UnprocessableError(
       'Assessment template must define four valid classification thresholds before activation.',
       thresholds.error.flatten(),
+    );
+  }
+  if (template.phiAllocation != null) {
+    const phiAllocation = phiAllocationSchema.safeParse(template.phiAllocation);
+    if (!phiAllocation.success) {
+      throw UnprocessableError(
+        'Assessment template has an invalid PHI allocation and cannot be activated.',
+        phiAllocation.error.flatten(),
+      );
+    }
+  }
+  if (template.gradeBands != null) {
+    const gradeBands = gradeBandsSchema.safeParse(template.gradeBands);
+    if (!gradeBands.success) {
+      throw UnprocessableError(
+        'Assessment template has invalid grade bands and cannot be activated.',
+        gradeBands.error.flatten(),
+      );
+    }
+  }
+  const structure = assessmentTemplateSectionSchema.array().min(1).safeParse(
+    template.sections.map((section) => ({
+      id: section.id,
+      title: section.title,
+      description: section.description,
+      order: section.order,
+      questions: section.questions.map((question) => ({
+        id: question.id,
+        questionText: question.questionText,
+        description: question.description,
+        helpText: question.helpText,
+        narrativePrompt: question.narrativePrompt,
+        requiresNarrative: question.requiresNarrative,
+        questionType: question.questionType,
+        scoringMode: question.scoringMode,
+        trueOptionValue: question.trueOptionValue ?? undefined,
+        isRequired: question.isRequired,
+        order: question.order,
+        scaleSize: question.scaleSize ?? undefined,
+        minScore: question.minScore ?? undefined,
+        maxScore: question.maxScore ?? undefined,
+        minLabel: question.minLabel ?? undefined,
+        maxLabel: question.maxLabel ?? undefined,
+        options: question.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          value: option.value,
+          score: option.score,
+          order: option.order,
+        })),
+      })),
+    })),
+  );
+  if (!structure.success) {
+    throw UnprocessableError(
+      'Assessment template has invalid or incomplete sections/questions and cannot be activated.',
+      structure.error.flatten(),
     );
   }
 }
@@ -125,13 +208,14 @@ function assertLockedQuestionUpdateAllowed(dto: UpdateAssessmentTemplateQuestion
   if (
     dto.questionText !== undefined ||
     dto.questionType !== undefined ||
+    dto.scoringMode !== undefined ||
     dto.isRequired !== undefined ||
     dto.requiresNarrative !== undefined ||
     dto.order !== undefined ||
+    dto.scaleSize !== undefined ||
+    dto.trueOptionValue !== undefined ||
     dto.minScore !== undefined ||
     dto.maxScore !== undefined ||
-    dto.trueScore !== undefined ||
-    dto.falseScore !== undefined ||
     dto.options !== undefined
   ) {
     throw UnprocessableError(lockedTemplateMessage);
@@ -143,117 +227,43 @@ function normalizeQuestionUpdate(
   dto: UpdateAssessmentTemplateQuestionDto,
 ): Omit<
   UpdateAssessmentTemplateQuestionDto,
-  'minScore' | 'maxScore' | 'trueScore' | 'falseScore'
+  'minScore' | 'maxScore'
 > & {
+  scoringMode?: 'NONE' | 'MANUAL';
+  trueOptionValue?: string | null;
+  scaleSize?: number | null;
   minScore?: number | null;
   maxScore?: number | null;
   minLabel?: string | null;
   maxLabel?: string | null;
-  trueScore?: number | null;
-  falseScore?: number | null;
 } {
   const nextType = dto.questionType ?? existing.questionType;
-  const nextMinScore = dto.minScore ?? existing.minScore;
-  const nextMaxScore = dto.maxScore ?? existing.maxScore;
-  const nextMinLabel = dto.minLabel ?? existing.minLabel;
-  const nextMaxLabel = dto.maxLabel ?? existing.maxLabel;
-  const nextTrueScore = dto.trueScore ?? existing.trueScore;
-  const nextFalseScore = dto.falseScore ?? existing.falseScore;
+  const normalized = normalizeQuestionForPersistence({
+    questionType: nextType,
+    scoringMode: dto.scoringMode ?? existing.scoringMode,
+    questionText: dto.questionText ?? existing.questionText,
+    description: dto.description ?? existing.description,
+    helpText: dto.helpText ?? existing.helpText,
+    narrativePrompt: dto.narrativePrompt ?? existing.narrativePrompt,
+    requiresNarrative: dto.requiresNarrative ?? existing.requiresNarrative,
+    isRequired: dto.isRequired ?? existing.isRequired,
+    trueOptionValue: dto.trueOptionValue ?? existing.trueOptionValue ?? undefined,
+    order: dto.order ?? existing.order,
+    scaleSize: dto.scaleSize ?? existing.scaleSize ?? undefined,
+    options: dto.options ?? existing.options,
+  });
 
-  if (nextType === 'RATING' || nextType === 'LINEAR_SCALE') {
-    if (
-      nextMinScore === null ||
-      nextMinScore === undefined ||
-      nextMaxScore === null ||
-      nextMaxScore === undefined
-    ) {
-      throw UnprocessableError('Scale questions must define minScore and maxScore.');
-    }
-    if (nextMinScore >= nextMaxScore)
-      throw UnprocessableError('minScore must be less than maxScore.');
-    if (
-      nextType === 'LINEAR_SCALE' &&
-      (nextMinLabel === null ||
-        nextMinLabel === undefined ||
-        nextMaxLabel === null ||
-        nextMaxLabel === undefined)
-    ) {
-      throw UnprocessableError('LINEAR_SCALE questions must define minLabel and maxLabel.');
-    }
-    return {
-      ...dto,
-      minScore: nextMinScore,
-      maxScore: nextMaxScore,
-      minLabel: nextType === 'LINEAR_SCALE' ? nextMinLabel : null,
-      maxLabel: nextType === 'LINEAR_SCALE' ? nextMaxLabel : null,
-      trueScore: null,
-      falseScore: null,
-      options: [],
-    };
-  }
-
-  if (
-    dto.minScore !== undefined ||
-    dto.maxScore !== undefined ||
-    dto.minLabel !== undefined ||
-    dto.maxLabel !== undefined
-  ) {
-    throw UnprocessableError(
-      'minScore, maxScore, minLabel, and maxLabel are only allowed for rating or linear-scale questions.',
-    );
-  }
-  if (nextType === 'SINGLE_CHOICE' || nextType === 'MULTIPLE_CHOICE' || nextType === 'DROPDOWN') {
-    const nextOptions = dto.options ?? existing.options;
-    if (nextOptions.length < 2) {
-      throw UnprocessableError('Option questions must define at least two weighted options.');
-    }
-    return {
-      ...dto,
-      minScore: null,
-      maxScore: null,
-      minLabel: null,
-      maxLabel: null,
-      trueScore: null,
-      falseScore: null,
-      options: nextOptions,
-    };
-  }
-  if (dto.options && dto.options.length > 0) {
-    throw UnprocessableError(
-      'Options are only allowed for single-choice or multiple-choice questions.',
-    );
-  }
-  if (nextType === 'BOOLEAN') {
-    const hasTrueScore = nextTrueScore !== null && nextTrueScore !== undefined;
-    const hasFalseScore = nextFalseScore !== null && nextFalseScore !== undefined;
-    if (hasTrueScore !== hasFalseScore) {
-      throw UnprocessableError(
-        'BOOLEAN questions must define both trueScore and falseScore together.',
-      );
-    }
-    return {
-      ...dto,
-      minScore: null,
-      maxScore: null,
-      minLabel: null,
-      maxLabel: null,
-      trueScore: hasTrueScore ? nextTrueScore : null,
-      falseScore: hasFalseScore ? nextFalseScore : null,
-      options: [],
-    };
-  }
-  if (dto.questionType)
-    return {
-      ...dto,
-      minScore: null,
-      maxScore: null,
-      minLabel: null,
-      maxLabel: null,
-      trueScore: null,
-      falseScore: null,
-      options: [],
-    };
-  return { ...dto };
+  return {
+    ...dto,
+    scoringMode: normalized.scoringMode,
+    trueOptionValue: normalized.trueOptionValue,
+    scaleSize: normalized.scaleSize,
+    minScore: null,
+    maxScore: null,
+    minLabel: null,
+    maxLabel: null,
+    options: normalized.options,
+  };
 }
 
 function sameIds(left: { id: string }[], right: { id: string }[]): boolean {
@@ -281,48 +291,56 @@ function assertNoLockedStructuralChanges(
     if (!existingSection) throw UnprocessableError(lockedTemplateMessage);
     if (section.order !== existingSection.order) throw UnprocessableError(lockedTemplateMessage);
 
-    if (section.questions.some((question) => !question.id)) {
+    if ((section.questions ?? []).some((question) => !question.id)) {
       throw UnprocessableError(lockedTemplateMessage);
     }
-    if (!sameIds(existingSection.questions, section.questions as { id: string }[])) {
+    if (!sameIds(existingSection.questions, (section.questions ?? []) as { id: string }[])) {
       throw UnprocessableError(lockedTemplateMessage);
     }
 
     const existingQuestionsById = new Map(
       existingSection.questions.map((question) => [question.id, question]),
     );
-    for (const question of section.questions) {
+    for (const question of section.questions ?? []) {
       const existingQuestion = question.id ? existingQuestionsById.get(question.id) : undefined;
       if (!existingQuestion) throw UnprocessableError(lockedTemplateMessage);
+      const nextQuestionType = question.questionType ?? existingQuestion.questionType;
+      const nextScoringMode = question.scoringMode ?? existingQuestion.scoringMode;
+      const nextTrueOptionValue = question.trueOptionValue ?? existingQuestion.trueOptionValue;
+      const nextIsRequired = question.isRequired ?? existingQuestion.isRequired;
+      const nextRequiresNarrative =
+        question.requiresNarrative ?? existingQuestion.requiresNarrative;
+      const nextOrder = question.order ?? existingQuestion.order;
+      const nextScaleSize = question.scaleSize ?? existingQuestion.scaleSize;
       if (
-        question.questionText !== existingQuestion.questionText ||
-        question.questionType !== existingQuestion.questionType ||
-        question.isRequired !== existingQuestion.isRequired ||
-        question.requiresNarrative !== existingQuestion.requiresNarrative ||
-        question.order !== existingQuestion.order ||
+        (question.questionText ?? existingQuestion.questionText) !== existingQuestion.questionText ||
+        nextQuestionType !== existingQuestion.questionType ||
+        nextScoringMode !== existingQuestion.scoringMode ||
+        (nextTrueOptionValue ?? null) !== (existingQuestion.trueOptionValue ?? null) ||
+        nextIsRequired !== existingQuestion.isRequired ||
+        nextRequiresNarrative !== existingQuestion.requiresNarrative ||
+        nextOrder !== existingQuestion.order ||
+        (nextScaleSize ?? null) !== (existingQuestion.scaleSize ?? null) ||
         (question.minScore ?? null) !== (existingQuestion.minScore ?? null) ||
         (question.maxScore ?? null) !== (existingQuestion.maxScore ?? null) ||
         (question.minLabel ?? null) !== (existingQuestion.minLabel ?? null) ||
-        (question.maxLabel ?? null) !== (existingQuestion.maxLabel ?? null) ||
-        (question.trueScore ?? null) !== (existingQuestion.trueScore ?? null) ||
-        (question.falseScore ?? null) !== (existingQuestion.falseScore ?? null)
+        (question.maxLabel ?? null) !== (existingQuestion.maxLabel ?? null)
       ) {
         throw UnprocessableError(lockedTemplateMessage);
       }
 
-      if (!sameIds(existingQuestion.options, question.options as { id: string }[])) {
+      if (!sameIds(existingQuestion.options, (question.options ?? []) as { id: string }[])) {
         throw UnprocessableError(lockedTemplateMessage);
       }
       const existingOptionsById = new Map(
         existingQuestion.options.map((option) => [option.id, option]),
       );
-      for (const option of question.options) {
+      for (const option of question.options ?? []) {
         const existingOption = option.id ? existingOptionsById.get(option.id) : undefined;
         if (
           !existingOption ||
           option.label !== existingOption.label ||
           option.value !== existingOption.value ||
-          option.score !== existingOption.score ||
           option.order !== existingOption.order
         ) {
           throw UnprocessableError(lockedTemplateMessage);
@@ -345,7 +363,9 @@ export const AssessmentTemplateService = {
     await assertUniqueName(dto.name);
     const normalized = {
       ...dto,
-      sections: dto.sections.map((section) => normalizeSectionNarratives(section, dto.targetRoles)),
+      sections: (dto.sections ?? []).map((section) =>
+        normalizeSectionNarratives(section, dto.targetRoles ?? []),
+      ),
     };
     try {
       return await AssessmentTemplateRepository.create({

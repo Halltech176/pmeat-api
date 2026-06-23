@@ -114,7 +114,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.overallClassification).toBe('STRONG');
-        expect(res.body.data.overallScore).toBeUndefined();
+        expect(res.body.data.overallScore).toBe(82);
         expect(res.body.data.competencies[0].combinedScore).toBeUndefined();
         expect(res.body.data.insights[0].evidence).toBeUndefined();
       });
@@ -167,7 +167,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.latestResult.overallClassification).toBe('STRONG');
-        expect(res.body.data.latestResult.overallScore).toBeUndefined();
+        expect(res.body.data.latestResult.overallScore).toBe(82);
       });
 
     await request(app)
@@ -332,9 +332,17 @@ describe('Report, workspace, analytics, and export routes', () => {
         cycleSectionId: section.id,
         questionText: 'How effectively did you communicate?',
         questionType: 'RATING',
-        minScore: 1,
-        maxScore: 5,
+        scaleSize: 5,
         order: 1,
+        options: {
+          create: [
+            { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+            { label: 'Poor', value: 'poor', score: 2, order: 2 },
+            { label: 'Average', value: 'average', score: 3, order: 3 },
+            { label: 'Good', value: 'good', score: 4, order: 4 },
+            { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+          ],
+        },
       },
     });
     const attempt = await prisma.assessmentAttempt.create({

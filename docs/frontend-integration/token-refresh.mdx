@@ -1,0 +1,12 @@
+---
+title: Token Refresh
+description: Refresh-token behavior and retry guidance for frontend clients.
+---
+
+# Token Refresh
+
+- Use `POST /auth/refresh-token`
+- Request body: `{ "refreshToken": "<token>" }`
+- On `401 TOKEN_EXPIRED` from a protected route, refresh once and replay once
+- If refresh fails, clear session state and force re-authentication
+- Logout deletes the submitted refresh token server-side

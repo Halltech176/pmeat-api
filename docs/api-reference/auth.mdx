@@ -1,0 +1,36 @@
+---
+title: Auth Reference
+description: Auth-route reference with request constraints and expected outcomes.
+---
+
+# Auth Reference
+
+## `POST /auth/login`
+
+- Public
+- Body: `email`, `password`
+- Returns user summary plus `accessToken` and `refreshToken`
+- Emits login background event
+
+## `POST /auth/refresh-token`
+
+- Public
+- Body: `refreshToken`
+- Deletes the old refresh token and issues a new pair
+
+## `POST /auth/forgot-password`
+
+- Public
+- Body: `email`, optional `frontendUrl`
+- Silent success response to reduce account enumeration
+
+## `POST /auth/accept-invite`
+
+- Public
+- Body: `token`, `password`, optional names and `frontendUrl`
+- Activates pending user and issues tokens
+
+## `GET /auth/me`
+
+- Protected
+- Returns the canonical authenticated profile bootstrap payload

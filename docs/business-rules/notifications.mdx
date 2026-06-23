@@ -1,0 +1,34 @@
+---
+title: Notifications
+description: In-app notification patterns and queued email side effects seen across PMEAT workflows.
+---
+
+# Notifications
+
+## Notification surface
+
+The platform has both:
+
+- in-app notifications stored in the `notifications` table
+- queued email side effects emitted through the background job and outbox pipeline
+
+## Common triggers
+
+- User onboarding and invite resend
+- Invite acceptance
+- Password reset requests and completion
+- Cycle publication
+- Review start
+- Report generation and delivery
+
+## Notification API
+
+- `GET /notifications`
+- `GET /notifications/summary`
+- `PATCH /notifications/read`
+- `PATCH /notifications/read-all`
+- `DELETE /notifications/:id`
+
+## Important note
+
+The repository clearly shows that notifications are emitted, but exact subject lines and final copy should be verified against the email templating layer before public publication.

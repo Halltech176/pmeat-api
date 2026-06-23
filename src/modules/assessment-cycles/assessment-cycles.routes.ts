@@ -145,7 +145,7 @@ assessmentCycleRoutes.patch(
   AssessmentCycleController.updateQuestion,
 );
 assessmentCycleRoutes.delete(
-  '/questions/:id',
+  '/questions/:id', 
   authorize('assessmentCycle.update'),
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),

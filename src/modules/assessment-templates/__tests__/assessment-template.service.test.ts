@@ -6,6 +6,23 @@ import { AssessmentTemplateRepository } from '../assessment-template.repository'
 
 let sequence = 0;
 
+function ratingOptions() {
+  return [
+    { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+    { label: 'Poor', value: 'poor', score: 2, order: 2 },
+    { label: 'Average', value: 'average', score: 3, order: 3 },
+    { label: 'Good', value: 'good', score: 4, order: 4 },
+    { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+  ];
+}
+
+function booleanOptions() {
+  return [
+    { label: 'No', value: 'false', score: 0, order: 1 },
+    { label: 'Yes', value: 'true', score: 1, order: 2 },
+  ];
+}
+
 function payload(overrides: Partial<CreateAssessmentTemplateDto> = {}) {
   return {
     name: `PM Assessment Template ${Date.now()}-${sequence}`,
@@ -25,17 +42,17 @@ function payload(overrides: Partial<CreateAssessmentTemplateDto> = {}) {
             isRequired: true,
             requiresNarrative: true,
             order: 1,
-            minScore: 1,
-            maxScore: 5,
-            options: [],
+            scaleSize: 5,
+            options: ratingOptions(),
           },
           {
             questionText: 'Add delivery comments',
             questionType: 'BOOLEAN',
             isRequired: false,
             requiresNarrative: true,
+            trueOptionValue: 'true',
             order: 2,
-            options: [],
+            options: booleanOptions(),
           },
         ],
       },
@@ -165,6 +182,68 @@ describe('AssessmentTemplateService', () => {
     ).resolves.toMatchObject({ status: 'ACTIVE', isActive: true });
   });
 
+  it('rejects activation when section or question orders have gaps', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(
+      payload({
+        name: 'Gap Order Template',
+        sections: [
+          {
+            title: 'Section One',
+            order: 1,
+            questions: [
+              {
+                questionText: 'First question',
+                questionType: 'RATING',
+                order: 1,
+                scaleSize: 5,
+                requiresNarrative: true,
+                isRequired: true,
+                options: ratingOptions(),
+              },
+            ],
+          },
+          {
+            title: 'Section Three',
+            order: 3,
+            questions: [
+              {
+                questionText: 'Third question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 2,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      }),
+      admin.id,
+    );
+
+    await expect(
+      AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id),
+    ).rejects.toThrow('Assessment template section order must be sequential with no gaps');
+  });
+
+  it('revalidates persisted question structure before activation', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
+    const ratingQuestion = created.sections[0].questions[0];
+
+    await prisma.assessmentTemplateQuestionOption.deleteMany({
+      where: { questionId: ratingQuestion.id, order: 5 },
+    });
+
+    await expect(
+      AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id),
+    ).rejects.toThrow(
+      'Assessment template has invalid or incomplete sections/questions and cannot be activated.',
+    );
+  });
+
   it('rejects duplicate template names', async () => {
     const admin = await actor();
     const dto = payload({ name: 'Unique Template Name' });
@@ -195,8 +274,8 @@ describe('AssessmentTemplateService', () => {
                 requiresNarrative: true,
                 order: 1,
                 options: [
-                  { label: 'Yes', value: 'yes', score: 1, order: 1 },
-                  { label: 'No', value: 'no', score: 0, order: 2 },
+                  { label: 'Yes', value: 'yes', score: 2, order: 1 },
+                  { label: 'No', value: 'no', score: 1, order: 2 },
                 ],
               },
             ],
@@ -242,12 +321,12 @@ describe('AssessmentTemplateService', () => {
               questionText: question.questionText,
               description: 'Updated question description',
               helpText: 'Updated help text',
-              questionType: question.questionType as Exclude<typeof question.questionType, 'TEXT'>,
+              questionType: question.questionType,
+              scoringMode: question.scoringMode,
               isRequired: question.isRequired,
               requiresNarrative: question.requiresNarrative,
               order: question.order,
-              minScore: question.minScore ?? undefined,
-              maxScore: question.maxScore ?? undefined,
+              scaleSize: question.scaleSize ?? undefined,
               options: question.options,
             })),
           },
@@ -277,8 +356,9 @@ describe('AssessmentTemplateService', () => {
                   questionType: 'BOOLEAN',
                   isRequired: true,
                   requiresNarrative: true,
+                  trueOptionValue: 'true',
                   order: 1,
-                  options: [],
+                  options: booleanOptions(),
                 },
               ],
             },
@@ -343,8 +423,8 @@ describe('AssessmentTemplateService', () => {
     expect(clone.sections[0].questions[0].isRequired).toBe(
       original.sections[0].questions[0].isRequired,
     );
-    expect(clone.sections[0].questions[0].minScore).toBe(
-      original.sections[0].questions[0].minScore,
+    expect(clone.sections[0].questions[0].scaleSize).toBe(
+      original.sections[0].questions[0].scaleSize,
     );
     expect(clone.isActive).toBe(false);
 
@@ -362,15 +442,13 @@ describe('AssessmentTemplateService', () => {
                 questionText: question.questionText,
                 description: question.description,
                 helpText: question.helpText,
-                questionType: question.questionType as Exclude<
-                  typeof question.questionType,
-                  'TEXT'
-                >,
+                questionType: question.questionType,
+                scoringMode: question.scoringMode,
+                trueOptionValue: question.trueOptionValue ?? undefined,
                 isRequired: question.isRequired,
                 requiresNarrative: question.requiresNarrative,
                 order: question.order,
-                minScore: question.minScore ?? undefined,
-                maxScore: question.maxScore ?? undefined,
+                scaleSize: question.scaleSize ?? undefined,
                 options: question.options.map((option) => ({
                   label: option.label,
                   value: option.value,
@@ -385,8 +463,8 @@ describe('AssessmentTemplateService', () => {
                 requiresNarrative: true,
                 order: 3,
                 options: [
-                  { label: 'Yes', value: 'yes', score: 1, order: 1 },
-                  { label: 'No', value: 'no', score: 0, order: 2 },
+                  { label: 'Yes', value: 'yes', score: 2, order: 1 },
+                  { label: 'No', value: 'no', score: 1, order: 2 },
                 ],
               },
             ],

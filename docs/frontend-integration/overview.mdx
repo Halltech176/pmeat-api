@@ -1,0 +1,21 @@
+---
+title: Frontend Integration Overview
+description: Frontend-specific integration guidance for auth, workflows, pagination, and errors.
+---
+
+# Frontend Integration Overview
+
+## Recommended bootstrap
+
+1. Log in or accept invite
+2. Persist session state safely
+3. Call `GET /auth/me`
+4. Fetch `GET /workspaces/me`
+5. Load role-specific cycles, notifications, and reports
+
+## Important integration themes
+
+- The same bearer token format is used across all protected modules.
+- Errors are structured and correlation-ID friendly.
+- Many lists accept pagination and sorting, but supported fields differ by module.
+- Assessment responses should be saved incrementally, not only at final submit.

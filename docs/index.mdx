@@ -1,0 +1,48 @@
+---
+title: PMEAT API Documentation
+description: Code-backed Mintlify documentation for the PMEAT backend and assessment platform.
+---
+
+# PMEAT API
+
+This documentation is generated from the current backend structure in `src/`, Prisma models in `prisma/`, seed configuration in `src/seeds/`, and the registered router inventory in `src/app.ts`.
+
+## Who this documentation is for
+
+- Frontend teams integrating authentication, assessment workflows, notifications, reports, analytics, and work queues
+- QA teams validating RBAC, lifecycle transitions, query filtering, idempotency, and error handling
+- Security reviewers testing token handling, authorization boundaries, data visibility, and rate limiting
+- Backend engineers maintaining business rules, templates, scoring, and background side effects
+- Product stakeholders who need a plain-language explanation of how cycles, feedback, reports, and roles work
+
+## Modules currently registered
+
+- Auth
+- Users
+- Roles
+- Permissions
+- Regions
+- Audit logs
+- Assessment templates
+- Assessment cycles
+- Public cycle sharing
+- Assessment attempts
+- Notifications
+- Reports
+- Learning resources
+- Report exports
+- Workspaces
+- Analytics
+
+## Key platform facts
+
+- API prefix: `/api/v1`
+- Auth model: bearer JWT access token plus refresh token rotation
+- Request validation: Zod schemas via shared middleware
+- Success envelope: `{ success, message, data, meta? }`
+- Error envelope: `{ success: false, error: { code, message, statusCode, details?, ... } }`
+- Global rate limit: enabled for all routes with stricter auth-route caps
+- JSON body limit: `1mb`
+- CORS: credentials enabled; runtime currently allows all origins
+
+Use the narrative pages for workflows and business rules, then use the `OpenAPI` tab for endpoint-by-endpoint testing.

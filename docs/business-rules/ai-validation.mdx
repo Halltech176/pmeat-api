@@ -1,0 +1,31 @@
+---
+title: AI Validation
+description: When PMEAT asks AI follow-up questions and how the frontend should react.
+---
+
+# AI Validation
+
+## What it does
+
+AI validation checks whether a participant's narrative evidence supports the selected answer strongly enough to accept the response without clarification.
+
+## Response-level statuses
+
+- `NOT_RUN`
+- `PASSED`
+- `NEEDS_FOLLOW_UP`
+- `EXHAUSTED_REVIEW_REQUIRED`
+- `FAILED`
+
+## Trigger behavior
+
+- The backend validates individual answers after save
+- High discrepancy or weak evidence can trigger follow-up generation
+- Follow-ups are capped by `AI_MAX_FOLLOW_UPS`
+- If the cap is exhausted while concerns remain, the response moves to `EXHAUSTED_REVIEW_REQUIRED`
+
+## Frontend expectation
+
+- Render AI follow-up prompts as plain text questions
+- Collect `textValue` answers through `/assessment-attempts/:id/follow-up-responses/:followUpId`
+- Treat `FAILED` as a recoverable state with graceful messaging, not as a client crash condition

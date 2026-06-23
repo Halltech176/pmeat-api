@@ -49,6 +49,14 @@ describe('Notification routes', () => {
       });
 
     await request(app)
+      .get('/api/v1/notifications/summary')
+      .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ totalCount: 2, unreadCount: 1 });
+      });
+
+    await request(app)
       .get('/api/v1/notifications?read=false&type=assessment_assigned')
       .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.PM)}`)
       .expect(200)
@@ -82,5 +90,47 @@ describe('Notification routes', () => {
       .delete(`/api/v1/notifications/${ownUnread.id}`)
       .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.PM)}`)
       .expect(200);
+  });
+
+  it('allows admins to fetch another user notification summary and blocks regular users', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const pm = await createTestUser(RoleNames.PM);
+    const other = await createTestUser(RoleNames.BA);
+
+    await prisma.notification.createMany({
+      data: [
+        {
+          userId: pm.id,
+          type: 'assessment_assigned',
+          title: 'Assigned',
+          message: 'One unread notification.',
+        },
+        {
+          userId: pm.id,
+          type: 'report_generated',
+          title: 'Read',
+          message: 'One read notification.',
+          readAt: new Date(),
+        },
+      ],
+    });
+
+    await request(app)
+      .get(`/api/v1/notifications/summary?userId=${pm.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ totalCount: 2, unreadCount: 1 });
+      });
+
+    await request(app)
+      .get(`/api/v1/notifications/summary?userId=${pm.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(other.id, RoleNames.BA)}`)
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.message).toBe(
+          'You are not allowed to access another user notification summary.',
+        );
+      });
   });
 });

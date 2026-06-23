@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import { prisma } from '../../src/database/prisma';
@@ -15,7 +16,24 @@ void (async () => {
       name: `Dbg Template ${suffix}`,
       isActive: true,
       status: 'ACTIVE',
-      sections: { create: { title: 'Dbg Section', order: 1, questions: { create: { questionText: 'Dbg', questionType: 'TEXT', order: 1 } } } },
+      sections: {
+        create: {
+          title: 'Dbg Section',
+          order: 1,
+          questions: {
+            create: {
+              questionText: 'Dbg',
+              questionType: 'BOOLEAN',
+              trueOptionValue: 'true',
+              order: 1,
+              options: { create: [
+                { label: 'No', value: 'false', score: 0, order: 1 },
+                { label: 'Yes', value: 'true', score: 1, order: 2 }
+              ] },
+            },
+          },
+        },
+      },
     },
   });
 

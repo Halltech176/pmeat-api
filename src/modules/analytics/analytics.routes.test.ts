@@ -354,8 +354,16 @@ describe('Analytics routes', () => {
         isRequired: true,
         requiresNarrative: true,
         order: 1,
-        minScore: 1,
-        maxScore: 5,
+        scaleSize: 5,
+        options: {
+          create: [
+            { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+            { label: 'Poor', value: 'poor', score: 2, order: 2 },
+            { label: 'Average', value: 'average', score: 3, order: 3 },
+            { label: 'Good', value: 'good', score: 4, order: 4 },
+            { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+          ],
+        },
       },
     });
     await prisma.assessmentParticipant.create({
@@ -416,12 +424,12 @@ describe('Analytics routes', () => {
         expect(res.body.data.basedOn).toEqual(['SELF']);
         expect(res.body.data.isDraftAnalysis).toBe(true);
         expect(res.body.data.finalReportAvailable).toBe(false);
-        expect(res.body.data.overallClassification).toBe('NEEDS_SUPPORT');
+        expect(res.body.data.overallClassification).toBe('DEVELOPING');
         expect(res.body.data.competencies).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
               competencyKey: 'communication',
-              selfScore: 50,
+              selfScore: 60,
             }),
           ]),
         );
@@ -429,7 +437,7 @@ describe('Analytics routes', () => {
           expect.arrayContaining([
             expect.objectContaining({
               competencyKey: 'communication',
-              priority: 'HIGH',
+              priority: 'MEDIUM',
               resources: expect.arrayContaining([
                 expect.objectContaining({ title: 'Communication Fundamentals' }),
               ]),

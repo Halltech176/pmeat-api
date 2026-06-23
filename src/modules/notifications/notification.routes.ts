@@ -2,7 +2,11 @@ import { Router } from 'express';
 import { authenticate } from '../../common/middlewares/authenticate.middleware';
 import { authorize } from '../../common/middlewares/authorize.middleware';
 import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
-import { notificationIdsSchema, notificationQuerySchema } from './notification.dto';
+import {
+  notificationIdsSchema,
+  notificationQuerySchema,
+  notificationSummaryQuerySchema,
+} from './notification.dto';
 import { NotificationController } from './notification.controller';
 
 export const notificationRoutes = Router();
@@ -14,6 +18,13 @@ notificationRoutes.get(
   authorize('notifications.read'),
   validateRequest({ query: notificationQuerySchema }),
   NotificationController.listMine,
+);
+
+notificationRoutes.get(
+  '/summary',
+  authorize('notifications.read'),
+  validateRequest({ query: notificationSummaryQuerySchema }),
+  NotificationController.summary,
 );
 
 notificationRoutes.patch(

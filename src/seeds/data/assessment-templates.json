@@ -1,7 +1,10 @@
 [
   {
     "name": "PM Core Self Assessment",
-    "description": "A balanced PM self-assessment covering strategy, relationships, delivery, learning, and integrity.",
+    "description": "A scored PM self-assessment covering strategy, relationships, delivery, learning, and integrity.",
+    "targetRoles": [
+      "PM"
+    ],
     "classificationThresholds": [
       {
         "classification": "EXCEPTIONAL",
@@ -20,6 +23,43 @@
         "minPercent": 0
       }
     ],
+    "phiAllocation": {
+      "LCI": 40,
+      "BA": 30,
+      "PM": 30
+    },
+    "gradeBands": [
+      {
+        "minScore": 90,
+        "maxScore": 100,
+        "grade": "A",
+        "label": "Excellent"
+      },
+      {
+        "minScore": 80,
+        "maxScore": 89.99,
+        "grade": "B",
+        "label": "Very Good"
+      },
+      {
+        "minScore": 70,
+        "maxScore": 79.99,
+        "grade": "C",
+        "label": "Good"
+      },
+      {
+        "minScore": 60,
+        "maxScore": 69.99,
+        "grade": "D",
+        "label": "Fair"
+      },
+      {
+        "minScore": 0,
+        "maxScore": 59.99,
+        "grade": "E",
+        "label": "Needs Improvement"
+      }
+    ],
     "sections": [
       {
         "title": "Partnership Strategy and Planning",
@@ -29,46 +69,90 @@
             "questionText": "How clearly did you translate organizational priorities into a partnership plan?",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Describe one priority and the plan it informed."
+            "scaleSize": 5,
+            "narrativePrompt": "Describe one priority and the plan it informed.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "Which planning practices did you use consistently?",
-            "questionType": "MULTIPLE_CHOICE",
+            "questionText": "Which planning maturity statement best describes your work this cycle?",
+            "questionType": "SINGLE_CHOICE",
             "order": 2,
             "options": [
               {
-                "label": "Stakeholder mapping",
-                "value": "stakeholder_mapping",
-                "score": 5,
-                "order": 1
+                "label": "Planning was mostly reactive",
+                "value": "planning_reactive",
+                "order": 1,
+                "score": 1
               },
               {
-                "label": "Risk planning",
-                "value": "risk_planning",
-                "score": 5,
-                "order": 2
+                "label": "Planning covered the basics",
+                "value": "planning_basic",
+                "order": 2,
+                "score": 2
               },
               {
-                "label": "Milestone tracking",
-                "value": "milestone_tracking",
-                "score": 5,
-                "order": 3
+                "label": "Planning was structured and proactive",
+                "value": "planning_structured",
+                "order": 3,
+                "score": 3
               },
               {
-                "label": "Outcome measurement",
-                "value": "outcome_measurement",
-                "score": 5,
-                "order": 4
+                "label": "Planning was strategic and outcome-driven",
+                "value": "planning_outcome_driven",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did you review and adjust the partnership plan during this cycle?",
             "questionType": "BOOLEAN",
             "order": 3,
-            "narrativePrompt": "Explain what changed and why."
+            "narrativePrompt": "Explain what changed and why.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -80,40 +164,100 @@
             "questionText": "Rate the clarity and timeliness of your communication.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Provide a recent example."
+            "scaleSize": 5,
+            "narrativePrompt": "Provide a recent example.",
+            "options": [
+              {
+                "label": "Rarely clear or timely",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Occasionally clear",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Usually clear",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Consistently clear",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Highly reliable and proactive",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "How reliably did you close communication loops?",
-            "questionType": "SINGLE_CHOICE",
+            "questionText": "Which communication behaviors did you sustain most consistently?",
+            "questionType": "MULTIPLE_CHOICE",
             "order": 2,
             "options": [
               {
-                "label": "Rarely",
-                "value": "rarely",
-                "score": 1,
-                "order": 1
+                "label": "Clear decisions",
+                "value": "clear_decisions",
+                "order": 1,
+                "score": 1
               },
               {
-                "label": "Sometimes",
-                "value": "sometimes",
-                "score": 3,
-                "order": 2
+                "label": "Timely updates",
+                "value": "timely_updates",
+                "order": 2,
+                "score": 2
               },
               {
-                "label": "Consistently",
-                "value": "consistently",
-                "score": 5,
-                "order": 3
+                "label": "Active listening",
+                "value": "active_listening",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Closed action loops",
+                "value": "closed_action_loops",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "What collaboration behavior had the greatest positive effect?",
-            "questionType": "TEXT",
+            "questionText": "Select the statement that best reflects how you handled collaboration tension.",
+            "questionType": "DROPDOWN",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "I often avoided difficult conversations",
+                "value": "tension_avoided",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "I addressed issues after they escalated",
+                "value": "tension_reactive",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "I handled issues early and respectfully",
+                "value": "tension_early",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "I consistently turned tension into alignment",
+                "value": "tension_transformative",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -125,46 +269,90 @@
             "questionText": "Rate the trust you built with key stakeholders.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Cite observable evidence of trust."
+            "scaleSize": 5,
+            "narrativePrompt": "Cite observable evidence of trust.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did you address difficult stakeholder concerns directly?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Describe the concern and your response."
+            "narrativePrompt": "Describe the concern and your response.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "Which engagement methods produced useful feedback?",
-            "questionType": "MULTIPLE_CHOICE",
+            "questionText": "Which engagement approach best describes your practice?",
+            "questionType": "SINGLE_CHOICE",
             "order": 3,
             "options": [
               {
-                "label": "One-to-one meetings",
-                "value": "one_to_one",
-                "score": 5,
-                "order": 1
+                "label": "Mostly one-way updates",
+                "value": "engagement_one_way",
+                "order": 1,
+                "score": 1
               },
               {
-                "label": "Review sessions",
-                "value": "review_sessions",
-                "score": 5,
-                "order": 2
+                "label": "Periodic consultation",
+                "value": "engagement_periodic",
+                "order": 2,
+                "score": 2
               },
               {
-                "label": "Surveys",
-                "value": "surveys",
-                "score": 4,
-                "order": 3
+                "label": "Regular two-way engagement",
+                "value": "engagement_regular",
+                "order": 3,
+                "score": 3
               },
               {
-                "label": "Informal check-ins",
-                "value": "check_ins",
-                "score": 4,
-                "order": 4
+                "label": "Shared ownership with stakeholders",
+                "value": "engagement_shared",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -176,9 +364,36 @@
             "questionText": "Rate your delivery against agreed partnership commitments.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Reference milestones or outcomes."
+            "scaleSize": 5,
+            "narrativePrompt": "Reference milestones or outcomes.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "What best describes your handling of delayed commitments?",
@@ -188,28 +403,61 @@
               {
                 "label": "Late or unclear escalation",
                 "value": "late_escalation",
-                "score": 1,
-                "order": 1
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Escalated after impact",
                 "value": "reactive_escalation",
-                "score": 3,
-                "order": 2
+                "order": 2,
+                "score": 2
               },
               {
-                "label": "Early escalation with recovery plan",
+                "label": "Escalated early with a recovery plan",
                 "value": "early_recovery",
-                "score": 5,
-                "order": 3
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Prevented delays through proactive management",
+                "value": "delay_prevention",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "Describe the most measurable partnership outcome you influenced.",
-            "questionType": "TEXT",
+            "questionText": "Which delivery disciplines were strongest this cycle?",
+            "questionType": "MULTIPLE_CHOICE",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "Clear ownership",
+                "value": "delivery_ownership",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Progress tracking",
+                "value": "delivery_tracking",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Blocker escalation",
+                "value": "delivery_escalation",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Outcome review",
+                "value": "delivery_outcome_review",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -221,30 +469,157 @@
             "questionText": "Rate how effectively you applied feedback during this cycle.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Name the feedback and changed behavior."
+            "scaleSize": 5,
+            "narrativePrompt": "Name the feedback and changed behavior.",
+            "options": [
+              {
+                "label": "Did not apply feedback",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Applied little feedback",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Applied some feedback",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Applied feedback well",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Applied feedback and influenced others",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did you identify and disclose material risks or mistakes promptly?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Provide an example or explain why none arose."
+            "narrativePrompt": "Provide an example or explain why none arose.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "What capability will you deliberately strengthen next cycle?",
-            "questionType": "TEXT",
+            "questionText": "What best describes your next-cycle growth commitment?",
+            "questionType": "DROPDOWN",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "I have not defined a clear focus",
+                "value": "growth_unclear",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "I have a broad improvement area",
+                "value": "growth_broad",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "I have a specific behavior to strengthen",
+                "value": "growth_specific",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "I have a measurable plan with checkpoints",
+                "value": "growth_measurable",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       }
-    ],
-    "targetRoles": ["PM"]
+    ]
   },
   {
     "name": "BA and LCI Stakeholder Feedback",
-    "description": "Evidence-based stakeholder feedback about a PM's partnership behaviors and delivery.",
+    "description": "Scored stakeholder feedback about a PM's partnership behaviors and delivery.",
+    "targetRoles": [
+      "BA",
+      "LCI"
+    ],
+    "classificationThresholds": [
+      {
+        "classification": "EXCEPTIONAL",
+        "minPercent": 90
+      },
+      {
+        "classification": "STRONG",
+        "minPercent": 75
+      },
+      {
+        "classification": "DEVELOPING",
+        "minPercent": 60
+      },
+      {
+        "classification": "NEEDS_SUPPORT",
+        "minPercent": 0
+      }
+    ],
+    "phiAllocation": {
+      "LCI": 40,
+      "BA": 30,
+      "PM": 30
+    },
+    "gradeBands": [
+      {
+        "minScore": 90,
+        "maxScore": 100,
+        "grade": "A",
+        "label": "Excellent"
+      },
+      {
+        "minScore": 80,
+        "maxScore": 89.99,
+        "grade": "B",
+        "label": "Very Good"
+      },
+      {
+        "minScore": 70,
+        "maxScore": 79.99,
+        "grade": "C",
+        "label": "Good"
+      },
+      {
+        "minScore": 60,
+        "maxScore": 69.99,
+        "grade": "D",
+        "label": "Fair"
+      },
+      {
+        "minScore": 0,
+        "maxScore": 59.99,
+        "grade": "E",
+        "label": "Needs Improvement"
+      }
+    ],
     "sections": [
       {
         "title": "Strategic Alignment",
@@ -254,40 +629,90 @@
             "questionText": "How well did the PM connect partnership work to shared priorities?",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Give one example."
+            "scaleSize": 5,
+            "narrativePrompt": "Give one example.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Was the PM's partnership plan clear to you?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Explain what was clear or missing."
+            "narrativePrompt": "Explain what was clear or missing.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Which planning strength did you observe most?",
-            "questionType": "SINGLE_CHOICE",
+            "questionType": "DROPDOWN",
             "order": 3,
             "options": [
               {
                 "label": "Priority setting",
                 "value": "priority_setting",
-                "score": 5,
-                "order": 1
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Risk anticipation",
                 "value": "risk_anticipation",
-                "score": 5,
-                "order": 2
+                "order": 2,
+                "score": 2
               },
               {
                 "label": "Milestone discipline",
                 "value": "milestone_discipline",
-                "score": 5,
-                "order": 3
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Outcome focus",
+                "value": "outcome_focus",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -299,9 +724,36 @@
             "questionText": "Rate the PM's clarity, responsiveness, and listening.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Describe a representative interaction."
+            "scaleSize": 5,
+            "narrativePrompt": "Describe a representative interaction.",
+            "options": [
+              {
+                "label": "Rarely effective",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Occasionally effective",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Usually effective",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Consistently effective",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Highly effective and proactive",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Which communication behaviors did you observe?",
@@ -311,34 +763,61 @@
               {
                 "label": "Clear decisions",
                 "value": "clear_decisions",
-                "score": 5,
-                "order": 1
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Timely updates",
                 "value": "timely_updates",
-                "score": 5,
-                "order": 2
+                "order": 2,
+                "score": 2
               },
               {
                 "label": "Active listening",
                 "value": "active_listening",
-                "score": 5,
-                "order": 3
+                "order": 3,
+                "score": 3
               },
               {
                 "label": "Closed action loops",
                 "value": "closed_loops",
-                "score": 5,
-                "order": 4
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "What should the PM continue or change about communication?",
-            "questionType": "TEXT",
+            "questionText": "Select the statement that best reflects the PM's communication impact.",
+            "questionType": "SINGLE_CHOICE",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "Communication often created confusion",
+                "value": "communication_confusing",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Communication was adequate but uneven",
+                "value": "communication_uneven",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Communication generally supported delivery",
+                "value": "communication_supportive",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Communication consistently built clarity and trust",
+                "value": "communication_trust",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -350,15 +829,58 @@
             "questionText": "Rate the PM's ability to build trust and handle tension.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Use a concrete observation."
+            "scaleSize": 5,
+            "narrativePrompt": "Use a concrete observation.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did the PM make it safe to raise concerns?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Explain your answer."
+            "narrativePrompt": "Explain your answer.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "How inclusive was the PM when making partnership decisions?",
@@ -368,22 +890,29 @@
               {
                 "label": "Rarely inclusive",
                 "value": "rarely_inclusive",
-                "score": 1,
-                "order": 1
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Sometimes inclusive",
                 "value": "sometimes_inclusive",
-                "score": 3,
-                "order": 2
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Usually inclusive",
+                "value": "usually_inclusive",
+                "order": 3,
+                "score": 3
               },
               {
                 "label": "Consistently inclusive",
                 "value": "consistently_inclusive",
-                "score": 5,
-                "order": 3
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -395,15 +924,58 @@
             "questionText": "Rate the PM's follow-through on agreed actions.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Reference an action or deliverable."
+            "scaleSize": 5,
+            "narrativePrompt": "Reference an action or deliverable.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did the PM escalate blockers early enough?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Describe one blocker if applicable."
+            "narrativePrompt": "Describe one blocker if applicable.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Which delivery practices were visible?",
@@ -413,28 +985,29 @@
               {
                 "label": "Clear ownership",
                 "value": "clear_ownership",
-                "score": 5,
-                "order": 1
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Progress tracking",
                 "value": "progress_tracking",
-                "score": 5,
-                "order": 2
+                "order": 2,
+                "score": 2
               },
               {
                 "label": "Early escalation",
                 "value": "early_escalation",
-                "score": 5,
-                "order": 3
+                "order": 3,
+                "score": 3
               },
               {
                 "label": "Outcome review",
                 "value": "outcome_review",
-                "score": 5,
-                "order": 4
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -446,30 +1019,167 @@
             "questionText": "Rate the PM's overall positive impact on this partnership.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Describe the strongest evidence."
+            "scaleSize": 5,
+            "narrativePrompt": "Describe the strongest evidence.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "What is the PM's most valuable strength?",
-            "questionType": "TEXT",
+            "questionText": "What best describes the PM's strongest contribution?",
+            "questionType": "DROPDOWN",
             "order": 2,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "Strategic alignment",
+                "value": "strength_alignment",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Communication",
+                "value": "strength_communication",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Relationship building",
+                "value": "strength_relationships",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Execution discipline",
+                "value": "strength_execution",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "What one behavior would most improve the PM's impact?",
-            "questionType": "TEXT",
+            "questionText": "What best describes the PM's next development priority?",
+            "questionType": "SINGLE_CHOICE",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "Clarify priorities earlier",
+                "value": "development_priorities",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Improve communication consistency",
+                "value": "development_communication",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Strengthen follow-through",
+                "value": "development_follow_through",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Sustain current strong performance",
+                "value": "development_sustain",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       }
-    ],
-    "targetRoles": ["BA", "LCI"]
+    ]
   },
   {
     "name": "BA and LCI Partnership Impact Review",
-    "description": "A deeper stakeholder review focused on outcomes, safeguarding, adaptability, and partnership sustainability.",
+    "description": "A deeper scored stakeholder review focused on outcomes, safeguarding, adaptability, and sustainability.",
+    "targetRoles": [
+      "BA",
+      "LCI"
+    ],
+    "classificationThresholds": [
+      {
+        "classification": "EXCEPTIONAL",
+        "minPercent": 90
+      },
+      {
+        "classification": "STRONG",
+        "minPercent": 75
+      },
+      {
+        "classification": "DEVELOPING",
+        "minPercent": 60
+      },
+      {
+        "classification": "NEEDS_SUPPORT",
+        "minPercent": 0
+      }
+    ],
+    "phiAllocation": {
+      "LCI": 40,
+      "BA": 30,
+      "PM": 30
+    },
+    "gradeBands": [
+      {
+        "minScore": 90,
+        "maxScore": 100,
+        "grade": "A",
+        "label": "Excellent"
+      },
+      {
+        "minScore": 80,
+        "maxScore": 89.99,
+        "grade": "B",
+        "label": "Very Good"
+      },
+      {
+        "minScore": 70,
+        "maxScore": 79.99,
+        "grade": "C",
+        "label": "Good"
+      },
+      {
+        "minScore": 60,
+        "maxScore": 69.99,
+        "grade": "D",
+        "label": "Fair"
+      },
+      {
+        "minScore": 0,
+        "maxScore": 59.99,
+        "grade": "E",
+        "label": "Needs Improvement"
+      }
+    ],
     "sections": [
       {
         "title": "Outcome Contribution",
@@ -479,46 +1189,90 @@
             "questionText": "Rate the PM's contribution to measurable partnership outcomes.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Name an outcome and the PM's contribution."
+            "scaleSize": 5,
+            "narrativePrompt": "Name an outcome and the PM's contribution.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Were agreed outcomes reviewed with stakeholders?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "State when or how the review happened."
+            "narrativePrompt": "State when or how the review happened.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "Which outcome areas improved?",
-            "questionType": "MULTIPLE_CHOICE",
+            "questionText": "Which outcome area improved most?",
+            "questionType": "DROPDOWN",
             "order": 3,
             "options": [
               {
                 "label": "Quality",
                 "value": "quality",
-                "score": 5,
-                "order": 1
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Timeliness",
                 "value": "timeliness",
-                "score": 5,
-                "order": 2
+                "order": 2,
+                "score": 2
               },
               {
                 "label": "Reach",
                 "value": "reach",
-                "score": 5,
-                "order": 3
+                "order": 3,
+                "score": 3
               },
               {
                 "label": "Sustainability",
                 "value": "sustainability",
-                "score": 5,
-                "order": 4
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -530,15 +1284,58 @@
             "questionText": "Rate how responsibly the PM identified and managed risk.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Provide evidence."
+            "scaleSize": 5,
+            "narrativePrompt": "Provide evidence.",
+            "options": [
+              {
+                "label": "Mostly reactive",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Inconsistently proactive",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Usually responsible",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Consistently proactive",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Highly anticipatory and disciplined",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did the PM follow required safeguarding and escalation practices?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Explain any concern without including sensitive personal data."
+            "narrativePrompt": "Explain any concern without including sensitive personal data.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "How proactive was risk communication?",
@@ -547,23 +1344,30 @@
             "options": [
               {
                 "label": "Mostly reactive",
-                "value": "reactive",
-                "score": 1,
-                "order": 1
+                "value": "risk_reactive",
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Mixed",
-                "value": "mixed",
-                "score": 3,
-                "order": 2
+                "value": "risk_mixed",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Usually proactive",
+                "value": "risk_usually_proactive",
+                "order": 3,
+                "score": 3
               },
               {
                 "label": "Consistently proactive",
-                "value": "proactive",
-                "score": 5,
-                "order": 3
+                "value": "risk_proactive",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -575,21 +1379,90 @@
             "questionText": "Rate how effectively the PM adapted when circumstances changed.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Describe a change and response."
+            "scaleSize": 5,
+            "narrativePrompt": "Describe a change and response.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did the PM visibly apply stakeholder feedback?",
             "questionType": "BOOLEAN",
             "order": 2,
-            "narrativePrompt": "Describe the changed behavior."
+            "narrativePrompt": "Describe the changed behavior.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "What lesson should be carried into the next cycle?",
-            "questionType": "TEXT",
+            "questionText": "What best describes the PM's learning posture?",
+            "questionType": "DROPDOWN",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "Defensive or unchanged",
+                "value": "learning_defensive",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Acknowledged some feedback",
+                "value": "learning_partial",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Changed behavior with evidence",
+                "value": "learning_applied",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Learned quickly and influenced others",
+                "value": "learning_influential",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -601,9 +1474,36 @@
             "questionText": "Rate how fairly the PM included affected stakeholders in decisions.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "Give an example of inclusion or exclusion."
+            "scaleSize": 5,
+            "narrativePrompt": "Give an example of inclusion or exclusion.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Which equitable practices did you observe?",
@@ -612,35 +1512,52 @@
             "options": [
               {
                 "label": "Accessible communication",
-                "value": "accessible_communication",
-                "score": 5,
-                "order": 1
+                "value": "equity_accessible",
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Shared decision making",
-                "value": "shared_decisions",
-                "score": 5,
-                "order": 2
+                "value": "equity_shared_decisions",
+                "order": 2,
+                "score": 2
               },
               {
                 "label": "Local knowledge respected",
-                "value": "local_knowledge",
-                "score": 5,
-                "order": 3
+                "value": "equity_local_knowledge",
+                "order": 3,
+                "score": 3
               },
               {
                 "label": "Feedback acted upon",
-                "value": "feedback_acted",
-                "score": 5,
-                "order": 4
+                "value": "equity_feedback_acted",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "Did the PM manage power differences constructively?",
             "questionType": "BOOLEAN",
             "order": 3,
-            "narrativePrompt": "Explain your answer."
+            "narrativePrompt": "Explain your answer.",
+            "options": [
+              {
+                "label": "No",
+                "value": "false",
+                "order": 1,
+                "score": 0
+              },
+              {
+                "label": "Yes",
+                "value": "true",
+                "order": 2,
+                "score": 1
+              }
+            ],
+            "trueOptionValue": "true",
+            "scoringMode": "MANUAL"
           }
         ]
       },
@@ -652,9 +1569,36 @@
             "questionText": "Rate the likelihood that the PM's improvements will be sustained.",
             "questionType": "RATING",
             "order": 1,
-            "minScore": 1,
-            "maxScore": 5,
-            "narrativePrompt": "State what supports your rating."
+            "scaleSize": 5,
+            "narrativePrompt": "State what supports your rating.",
+            "options": [
+              {
+                "label": "Very Poor",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Poor",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Average",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Good",
+                "order": 4,
+                "score": 4
+              },
+              {
+                "label": "Excellent",
+                "order": 5,
+                "score": 5
+              }
+            ],
+            "scoringMode": "MANUAL"
           },
           {
             "questionText": "What should the PM prioritize next?",
@@ -663,39 +1607,65 @@
             "options": [
               {
                 "label": "Deepen relationships",
-                "value": "relationships",
-                "score": 3,
-                "order": 1
+                "value": "next_relationships",
+                "order": 1,
+                "score": 1
               },
               {
                 "label": "Strengthen delivery",
-                "value": "delivery",
-                "score": 3,
-                "order": 2
+                "value": "next_delivery",
+                "order": 2,
+                "score": 2
               },
               {
                 "label": "Improve strategic alignment",
-                "value": "alignment",
-                "score": 3,
-                "order": 3
+                "value": "next_alignment",
+                "order": 3,
+                "score": 3
               },
               {
-                "label": "Sustain current performance",
-                "value": "sustain",
-                "score": 5,
-                "order": 4
+                "label": "Sustain current strong performance",
+                "value": "next_sustain",
+                "order": 4,
+                "score": 4
               }
-            ]
+            ],
+            "scoringMode": "MANUAL"
           },
           {
-            "questionText": "Add any final evidence the supervisor should consider.",
-            "questionType": "TEXT",
+            "questionText": "What best reflects the PM's readiness for the next cycle?",
+            "questionType": "DROPDOWN",
             "order": 3,
-            "requiresNarrative": false
+            "options": [
+              {
+                "label": "Significant support is needed",
+                "value": "readiness_high_support",
+                "order": 1,
+                "score": 1
+              },
+              {
+                "label": "Some focused support is needed",
+                "value": "readiness_some_support",
+                "order": 2,
+                "score": 2
+              },
+              {
+                "label": "Ready with clear follow-through",
+                "value": "readiness_ready",
+                "order": 3,
+                "score": 3
+              },
+              {
+                "label": "Ready to model strong practice",
+                "value": "readiness_model",
+                "order": 4,
+                "score": 4
+              }
+            ],
+            "scoringMode": "MANUAL"
           }
         ]
       }
-    ],
-    "targetRoles": ["BA", "LCI"]
+    ]
   }
 ]

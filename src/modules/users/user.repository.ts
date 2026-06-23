@@ -326,16 +326,26 @@ export const UserRepository = {
   },
 
   async findAll(params: Record<string, unknown>, options: FindAllOptions = {}) {
+    return this.findAllByWhere(params, {}, options);
+  },
+
+  async findAllByWhere(
+    params: Record<string, unknown>,
+    scopeWhere: Prisma.UserWhereInput,
+    options: FindAllOptions = {},
+  ) {
     const { query, where } = buildUserQuery(params);
+    const combinedWhere: Prisma.UserWhereInput =
+      Object.keys(scopeWhere).length > 0 ? { AND: [where, scopeWhere] } : where;
     const [data, total] = await Promise.all([
       prisma.user.findMany({
-        where,
+        where: combinedWhere,
         include: options.includeOnboardedBy ? adminUserListInclude : publicUserInclude,
         orderBy: toPrismaOrderBy(query.sort, UserQueryFieldPathMap),
         skip: query.skip,
         take: query.limit,
       }),
-      prisma.user.count({ where }),
+      prisma.user.count({ where: combinedWhere }),
     ]);
 
     return {

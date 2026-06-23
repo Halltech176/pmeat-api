@@ -26,17 +26,14 @@ const report = {
 };
 
 describe('report serializer', () => {
-  it('uses an explicit PM projection that excludes scores, evidence, and unknown fields', () => {
+  it('uses an explicit PM projection that excludes hidden internals and evidence payloads', () => {
     const result = serializeReport(report, [RoleNames.PM]) as Record<string, unknown>;
 
-    expect(result).not.toHaveProperty('overallScore');
+    expect(result).toHaveProperty('overallScore', 88);
     expect(result).not.toHaveProperty('sourceSnapshot');
     expect(result).not.toHaveProperty('newlyAddedPrivateField');
     expect(result.assessmentCycle).not.toHaveProperty('internalField');
     expect(result.pm).not.toHaveProperty('password');
-    expect((result.competencies as Array<Record<string, unknown>>)[0]).not.toHaveProperty(
-      'combinedScore',
-    );
     expect((result.insights as Array<Record<string, unknown>>)[0]).not.toHaveProperty('evidence');
     expect((result.risks as Array<Record<string, unknown>>)[0]).not.toHaveProperty('evidence');
   });

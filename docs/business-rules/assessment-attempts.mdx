@@ -1,0 +1,39 @@
+---
+title: Assessment Attempts
+description: Attempt eligibility, response validation, AI follow-ups, and submission rules.
+---
+
+# Assessment Attempts
+
+## Overview
+
+An attempt is the participant-specific record of answers against one assessment cycle.
+
+## Eligibility rules
+
+- The cycle must be `ACTIVE`
+- The current time must be within the start/end window
+- The caller must hold at least one role targeted by the cycle
+- PM self-assessment starts without `targetPmId`
+- BA and LCI stakeholder feedback requires `targetPmId`
+- Stakeholders can only give feedback for assigned PMs
+
+## Response rules
+
+- Each save request accepts exactly one logical response payload
+- The response field must match the question type exactly
+- Ratings must fall inside the allowed scale
+- Option values must exist on the target question
+- Required narrative evidence must be present when `requiresNarrative` is true
+
+## Submission rules
+
+- Required questions must be answered before submit
+- AI validation state is stored per response and at attempt level
+- Submission may produce recommended supervisor follow-up questions
+
+## Access rules
+
+- Participants can read their own attempts
+- Admins can read all attempts
+- Supervisors can read attempts for their supervised scope

@@ -142,6 +142,26 @@ describe('serializeUser', () => {
     });
   });
 
+  it('can omit supervisor details when requested', () => {
+    const serialized = serializeUser(
+      {
+        id: 'pm-id',
+        email: 'pm@test.com',
+        supervisorId: 'supervisor-id',
+        supervisor: {
+          id: 'supervisor-id',
+          email: 'supervisor@test.com',
+          roles: [{ role: { name: 'SUPERVISOR' } }],
+        },
+        roles: [{ role: { name: 'PM' } }],
+      },
+      { includeSupervisor: false },
+    );
+
+    expect(serialized).not.toHaveProperty('supervisor');
+    expect(serialized).not.toHaveProperty('supervisorId');
+  });
+
   it('rolls up supervisor affiliations across supervised PMs and their assignees', () => {
     const serialized = serializeUser({
       id: 'supervisor-id',

@@ -4,91 +4,107 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{title}}</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 0;
-        background: #fafafa;
-        color: #202124;
-        font-family: Arial, Helvetica, sans-serif;
-      }
-      .wrap {
-        width: 100%;
-        padding: 32px 12px;
-      }
-      .card {
-        max-width: 620px;
-        margin: 0 auto;
-        background: #ffffff;
-        border-radius: 10px;
-        overflow: hidden;
-      }
-      .header {
-        padding: 28px 28px 8px;
-        color: #111827;
-      }
-      .brand {
-        font-size: 18px;
-        font-weight: 700;
-        letter-spacing: 0.2px;
-      }
-      .content {
-        padding: 20px 28px 32px;
-        font-size: 15px;
-        line-height: 1.65;
-      }
-      h1 {
-        margin: 0 0 16px;
-        font-size: 22px;
-        line-height: 1.3;
-      }
-      .button {
-        display: inline-block;
-        margin: 18px 0;
-        padding: 12px 18px;
-        background: #111827;
-        color: #ffffff !important;
-        text-decoration: none;
-        border-radius: 6px;
-        font-weight: 700;
-      }
-      .muted {
-        color: #667085;
-        font-size: 13px;
-      }
-      .footer {
-        padding: 20px 28px;
-        background: #ffffff;
-        color: #667085;
-        font-size: 12px;
-        line-height: 1.5;
-      }
-    </style>
   </head>
-  <body>
-    <div class="wrap">
-      <div class="card">
-        <div class="header">
-          <div class="brand">{{appName}}</div>
-        </div>
-        <div class="content">
-          <h1>Your {{appName}} account is ready</h1>
-          <p>Hello {{firstName}},</p>
-          <p>
-            Your account has been created successfully. You can now sign in, review your profile,
-            and continue your PMEAT workflow from the dashboard.
-          </p>
-          <a class="button" href="{{dashboardUrl}}">Open dashboard</a>
-          <p class="muted">
-            If anything looks unfamiliar after you sign in, contact your administrator before making
-            changes.
-          </p>
-        </div>
-        <div class="footer">
-          This message was sent by {{appName}}. If you were not expecting it, you can ignore it
-          safely.
-        </div>
-      </div>
-    </div>
+  <body
+    style="
+      margin: 0;
+      background: #ffffff;
+      color: #1f2937;
+      font-family: Arial, Helvetica, sans-serif;
+    "
+  >
+    <table
+      role="presentation"
+      width="100%"
+      cellspacing="0"
+      cellpadding="0"
+      style="width: 100%; padding: 24px 12px; background: #ffffff"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            style="
+              max-width: 600px;
+              background: #ffffff;
+              border: 1px solid #e5e7eb;
+              border-radius: 12px;
+            "
+          >
+            <tr>
+              <td
+                style="padding: 28px 28px 12px; font-size: 18px; font-weight: 700; color: #111827"
+              >
+                {{appName}}
+              </td>
+            </tr>
+            <tr>
+              <td style="border-top: 1px solid #d1d5db"></td>
+            </tr>
+            <tr>
+              <td style="padding: 0 28px 28px; font-size: 15px; line-height: 1.7">
+                <p style="margin: 0 0 16px">Hi {{firstName}},</p>
+                {{#isPmRole}}
+                <p style="margin: 0 0 16px">
+                  Your PMEAT account has been successfully activated, and we're excited to have you
+                  on board.
+                </p>
+                <p style="margin: 0 0 24px">
+                  You can now access your dashboard, complete assigned assessments, track your
+                  progress, and view assessment results and recommendations when available.
+                </p>
+                {{/isPmRole}} {{#isSupervisorRole}}
+                <p style="margin: 0 0 16px">Your PMEAT account has been successfully activated.</p>
+                <p style="margin: 0 0 24px">
+                  You can now access your dashboard to review assessments, view stakeholder
+                  feedback, provide comments, and support the development of your assigned
+                  Partnership Managers.
+                </p>
+                {{/isSupervisorRole}} {{#isLciRole}}
+                <p style="margin: 0 0 16px">
+                  Your PMEAT account has been successfully activated. You can now access your
+                  dashboard to provide feedback when requested as part of PMEAT's assessment and
+                  development process.
+                </p>
+                <p style="margin: 0 0 24px">
+                  Your feedback helps provide valuable insights that support Partnership Manager
+                  development and partnership effectiveness.
+                </p>
+                {{/isLciRole}} {{#isBaRole}}
+                <p style="margin: 0 0 16px">
+                  Your PMEAT account has been successfully activated. You can now access your
+                  dashboard to provide feedback when requested as part of PMEAT's assessment and
+                  development process.
+                </p>
+                <p style="margin: 0 0 24px">
+                  Your feedback helps provide valuable insights that support Partnership Manager
+                  development and partnership effectiveness.
+                </p>
+                {{/isBaRole}} {{#showGenericWelcome}}
+                <p style="margin: 0 0 24px">Your PMEAT account has been successfully activated.</p>
+                {{/showGenericWelcome}} {{#dashboardUrl}}
+                <a
+                  href="{{dashboardUrl}}"
+                  style="
+                    display: inline-block;
+                    padding: 12px 20px;
+                    background: #111827;
+                    color: #ffffff;
+                    text-decoration: none;
+                    border-radius: 8px;
+                    font-weight: 700;
+                  "
+                  >Go to Dashboard</a
+                >
+                {{/dashboardUrl}}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

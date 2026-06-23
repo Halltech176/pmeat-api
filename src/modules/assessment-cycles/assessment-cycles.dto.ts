@@ -10,6 +10,8 @@ import {
   QuestionType,
   assessmentTemplateSectionSchema,
   classificationThresholdsSchema,
+  gradeBandsSchema,
+  phiAllocationSchema,
 } from '../assessment-templates/assessment-template.dto';
 
 export const CycleFrequencies = ['QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'AD_HOC'] as const;
@@ -62,6 +64,27 @@ const cycleSectionSchema = cycleSectionBaseSchema.and(
   }),
 );
 
+function addSequentialOrderIssues(
+  items: Array<{ order: number }>,
+  ctx: z.RefinementCtx,
+  pathPrefix: Array<string | number>,
+  message: string,
+) {
+  const sorted = [...items]
+    .map((item, index) => ({ order: item.order, index }))
+    .sort((left, right) => left.order - right.order);
+  for (const [position, item] of sorted.entries()) {
+    const expectedOrder = position + 1;
+    if (item.order !== expectedOrder) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [...pathPrefix, item.index, 'order'],
+        message,
+      });
+    }
+  }
+}
+
 export const createAssessmentCycleSchema = z
   .object({
     name: labelSchema,
@@ -73,6 +96,8 @@ export const createAssessmentCycleSchema = z
     roleTemplateIds: roleTemplateIdsSchema.optional(),
     frontendUrl: urlSchema.optional(),
     classificationThresholds: classificationThresholdsSchema.optional(),
+    phiAllocation: phiAllocationSchema.optional(),
+    gradeBands: gradeBandsSchema.optional(),
     sections: z.array(cycleSectionSchema).optional().default([]),
     reviewEndDate: isoDateSchema.optional(),
     regionIds: regionIdsSchema.optional().default([]),
@@ -121,6 +146,20 @@ export const createAssessmentCycleSchema = z
           message: 'Template-based cycles inherit classification thresholds from the template.',
         });
       }
+      if (cycle.phiAllocation) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['phiAllocation'],
+          message: 'Template-based cycles inherit PHI allocation from the template.',
+        });
+      }
+      if (cycle.gradeBands) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['gradeBands'],
+          message: 'Template-based cycles inherit grade bands from the template.',
+        });
+      }
     } else {
       if (cycle.roleTemplateIds) {
         ctx.addIssue({
@@ -141,6 +180,21 @@ export const createAssessmentCycleSchema = z
         }
         keys.add(key);
       }
+      const sectionsByGroup = new Map<string, typeof cycle.sections>();
+      for (const section of cycle.sections) {
+        const key = section.targetRole ?? section.audience;
+        const grouped = sectionsByGroup.get(key) ?? [];
+        grouped.push(section);
+        sectionsByGroup.set(key, grouped);
+      }
+      for (const [group, sections] of sectionsByGroup.entries()) {
+        addSequentialOrderIssues(
+          sections,
+          ctx,
+          ['sections'],
+          `Section order must be sequential with no gaps within ${group}.`,
+        );
+      }
     }
   });
 
@@ -153,6 +207,8 @@ export const updateAssessmentCycleSchema = z
     endDate: isoDateSchema.optional(),
     frontendUrl: urlSchema.optional().nullable(),
     classificationThresholds: classificationThresholdsSchema.optional(),
+    phiAllocation: phiAllocationSchema.optional(),
+    gradeBands: gradeBandsSchema.optional(),
     reviewEndDate: isoDateSchema.optional().nullable(),
     regionIds: regionIdsSchema.optional(),
     targetRoles: targetRolesSchema.optional(),
@@ -220,7 +276,8 @@ export interface IAssessmentTemplate {
   updatedAt: Date;
   sections?: Array<{
     id: string;
-    questions: Array<{ id: string }>;
+    order: number;
+    questions: Array<{ id: string; order: number }>;
   }>;
 }
 
@@ -235,6 +292,8 @@ export interface IAssessmentCycle {
   frontendUrl?: string | null;
   roleTemplateIds?: unknown;
   classificationThresholds: unknown;
+  phiAllocation: unknown;
+  gradeBands: unknown;
   targetRoles: RoleName[];
   regions?: Array<{
     region: {
@@ -285,14 +344,15 @@ export interface IAssessmentCycleQuestion {
   narrativePrompt?: string | null;
   requiresNarrative: boolean;
   questionType: QuestionType;
+  scoringMode?: 'NONE' | 'MANUAL';
+  trueOptionValue?: string | null;
   isRequired: boolean;
   order: number;
+  scaleSize?: number | null;
   minScore?: number | null;
   maxScore?: number | null;
   minLabel?: string | null;
   maxLabel?: string | null;
-  trueScore?: number | null;
-  falseScore?: number | null;
   isCustom: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -344,6 +404,8 @@ export const AssessmentCycleSelectableFields = [
   'frontendUrl',
   'roleTemplateIds',
   'classificationThresholds',
+  'phiAllocation',
+  'gradeBands',
   'targetRoles',
   'regionIds',
   'status',
@@ -366,7 +428,7 @@ export type CycleFrequency = (typeof CycleFrequencies)[number];
 export type CycleCreationMode = (typeof CycleCreationModes)[number];
 export type CycleStatus = (typeof CycleStatuses)[number];
 export type AssessableRole = (typeof AssessableRoles)[number];
-type AssessmentCycleSectionOutput = z.output<typeof assessmentTemplateSectionSchema> & {
+type AssessmentCycleSectionOutput = z.input<typeof assessmentTemplateSectionSchema> & {
   audience: 'SELF' | 'STAKEHOLDER';
   targetRole?: AssessableRole;
 };
@@ -380,19 +442,21 @@ export interface CreateAssessmentCycleDto {
   frontendUrl?: string;
   roleTemplateIds?: Partial<Record<AssessableRole, string>>;
   classificationThresholds?: z.infer<typeof classificationThresholdsSchema>;
+  phiAllocation?: z.infer<typeof phiAllocationSchema>;
+  gradeBands?: z.infer<typeof gradeBandsSchema>;
   sections?: AssessmentCycleSectionOutput[];
   reviewEndDate?: Date;
   regionIds?: string[];
   targetRoles: AssessableRole[];
   status?: 'DRAFT' | 'ACTIVE';
 }
-export type UpdateAssessmentCycleDto = z.infer<typeof updateAssessmentCycleSchema>;
-export type CancelAssessmentCycleDto = z.infer<typeof cancelAssessmentCycleSchema>;
-export type ListAssessmentCyclesQueryDto = z.infer<typeof listAssessmentCyclesQuerySchema>;
+export type UpdateAssessmentCycleDto = z.input<typeof updateAssessmentCycleSchema>;
+export type CancelAssessmentCycleDto = z.input<typeof cancelAssessmentCycleSchema>;
+export type ListAssessmentCyclesQueryDto = z.input<typeof listAssessmentCyclesQuerySchema>;
 export type CreateAssessmentCycleSectionDto = AssessmentCycleSectionOutput;
-export type UpdateAssessmentCycleSectionDto = z.infer<typeof updateAssessmentCycleSectionSchema>;
-export type CreateAssessmentCycleQuestionDto = z.infer<typeof createAssessmentCycleQuestionSchema>;
-export type CreateAssessmentCycleQuestionsDto = z.infer<
+export type UpdateAssessmentCycleSectionDto = z.input<typeof updateAssessmentCycleSectionSchema>;
+export type CreateAssessmentCycleQuestionDto = z.input<typeof createAssessmentCycleQuestionSchema>;
+export type CreateAssessmentCycleQuestionsDto = z.input<
   typeof createAssessmentCycleQuestionsSchema
 >;
-export type UpdateAssessmentCycleQuestionDto = z.infer<typeof updateAssessmentCycleQuestionSchema>;
+export type UpdateAssessmentCycleQuestionDto = z.input<typeof updateAssessmentCycleQuestionSchema>;

@@ -16,7 +16,6 @@ const responseValueSchema = z
   .object({
     cycleQuestionId: uuidSchema,
     ratingValue: z.coerce.number().int().optional(),
-    textValue: z.string().trim().optional(),
     booleanValue: z.boolean().optional(),
     selectedOptionValue: z.string().trim().min(1).max(80).optional(),
     selectedOptionValues: z.array(z.string().trim().min(1).max(80)).optional(),
@@ -72,7 +71,6 @@ export interface IAssessmentAttemptResponse {
   assessmentAttemptId: string;
   cycleQuestionId: string;
   ratingValue?: number | null;
-  textValue?: string | null;
   booleanValue?: boolean | null;
   selectedOptionValue?: string | null;
   selectedOptionValues?: string[];
@@ -149,8 +147,11 @@ export interface IAssessmentAttempt {
         id: string;
         questionText: string;
         questionType: QuestionType;
+        scoringMode?: 'NONE' | 'MANUAL';
+        trueOptionValue?: string | null;
         isRequired: boolean;
         requiresNarrative?: boolean;
+        scaleSize?: number | null;
         minScore?: number | null;
         maxScore?: number | null;
         minLabel?: string | null;
@@ -166,8 +167,6 @@ export type AttemptStatus = (typeof AttemptStatuses)[number];
 export type ParticipationStatus = (typeof ParticipationStatuses)[number];
 export type QuestionType =
   | 'RATING'
-  | 'LINEAR_SCALE'
-  | 'TEXT'
   | 'BOOLEAN'
   | 'SINGLE_CHOICE'
   | 'MULTIPLE_CHOICE'

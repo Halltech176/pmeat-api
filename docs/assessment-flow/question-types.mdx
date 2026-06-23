@@ -1,0 +1,16 @@
+---
+title: Question Types
+description: Supported question types and expected response fields.
+---
+
+# Question Types
+
+| Type | Required answer field |
+| --- | --- |
+| `RATING` | `ratingValue` |
+| `BOOLEAN` | `booleanValue` |
+| `SINGLE_CHOICE` | `selectedOptionValue` |
+| `MULTIPLE_CHOICE` | `selectedOptionValues` |
+| `DROPDOWN` | `selectedOptionValue` |
+
+Any extra response field for the wrong question type triggers a `422`.

@@ -5,30 +5,121 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{title}}</title>
   </head>
-  <body style="margin:0;background:#f6f3ea;color:#1f2a24;font-family:Arial,Helvetica,sans-serif">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;padding:32px 12px;background:#f6f3ea">
+  <body
+    style="
+      margin: 0;
+      background: #ffffff;
+      color: #1f2937;
+      font-family: Arial, Helvetica, sans-serif;
+    "
+  >
+    <table
+      role="presentation"
+      width="100%"
+      cellspacing="0"
+      cellpadding="0"
+      style="width: 100%; padding: 24px 12px; background: #ffffff"
+    >
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e2ddd2;border-radius:16px;overflow:hidden">
-            <tr><td style="height:6px;background:#c9852b"></td></tr>
+          <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            style="
+              max-width: 600px;
+              background: #ffffff;
+              border: 1px solid #e5e7eb;
+              border-radius: 12px;
+            "
+          >
             <tr>
-              <td style="padding:24px 32px 0">
-                <div style="font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#c9852b;font-weight:700">{{appName}}</div>
-                <div style="margin-top:10px;font-family:Georgia,'Times New Roman',serif;font-size:29px;line-height:1.2;color:#173f35">Assessment reminder</div>
+              <td
+                style="padding: 28px 28px 12px; font-size: 18px; font-weight: 700; color: #111827"
+              >
+                {{appName}}
               </td>
             </tr>
             <tr>
-              <td style="padding:24px 32px 32px;font-size:15px;line-height:1.7">
-                <p style="margin:0 0 14px">Hello {{firstName}},</p>
-                <p style="margin:0 0 16px">Your <strong>{{roleLabel}}</strong> assessment for <strong>{{cycleName}}</strong> is still awaiting submission.</p>
-                {{#pmName}}<p style="margin:0 0 18px">This feedback is for <strong>{{pmName}}</strong>.</p>{{/pmName}}
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #eadfcd;border-radius:12px;background:#fffaf1">
-                  <tr><td style="padding:14px 18px;color:#6b746d;font-size:12px;text-transform:uppercase;letter-spacing:1px">Due date</td><td style="padding:14px 18px;text-align:right;font-weight:700;color:#173f35">{{endDate}}</td></tr>
-                </table>
-                <a href="{{assessmentUrl}}" style="display:inline-block;padding:13px 22px;border-radius:8px;background:#173f35;color:#ffffff;text-decoration:none;font-weight:700">Continue assessment</a>
+              <td style="border-top: 1px solid #d1d5db"></td>
+            </tr>
+            <tr>
+              <td style="padding: 0 28px 28px; font-size: 15px; line-height: 1.7">
+                <p style="margin: 0 0 16px">Hi {{firstName}},</p>
+                {{#isFeedback}} {{#daysRemainingIs7}}
+                <p style="margin: 0 0 16px">
+                  You have a pending feedback request for {{pmName}}. Your feedback can provide
+                  valuable insights that support the overall assessment process.
+                </p>
+                <p style="margin: 0 0 24px">
+                  There are 7 days remaining before the feedback window closes.
+                </p>
+                {{/daysRemainingIs7}} {{#daysRemainingIs3}}
+                <p style="margin: 0 0 24px">
+                  This is a reminder that you have an outstanding feedback request for {{pmName}}.
+                  If you would like to participate, please submit your feedback before the feedback
+                  window closes in 3 days.
+                </p>
+                {{/daysRemainingIs3}} {{#daysRemainingIs1}}
+                <p style="margin: 0 0 24px">
+                  The feedback window for {{pmName}} closes tomorrow. If you wish to contribute
+                  feedback, please submit your response before the deadline.
+                </p>
+                {{/daysRemainingIs1}}
+                <a
+                  href="{{assessmentUrl}}"
+                  style="
+                    display: inline-block;
+                    padding: 12px 20px;
+                    background: #111827;
+                    color: #ffffff;
+                    text-decoration: none;
+                    border-radius: 8px;
+                    font-weight: 700;
+                  "
+                  >Provide Feedback</a
+                >
+                {{/isFeedback}} {{#isAssessment}} {{#daysRemainingIs7}}
+                <p style="margin: 0 0 16px">
+                  This is a reminder that your assessment is still awaiting submission.
+                </p>
+                <p style="margin: 0 0 24px">
+                  There are 7 days remaining before the assessment window closes. Please complete
+                  any outstanding questions and submit your responses before the deadline.
+                </p>
+                {{/daysRemainingIs7}} {{#daysRemainingIs3}}
+                <p style="margin: 0 0 16px">Your assessment has not yet been submitted.</p>
+                <p style="margin: 0 0 24px">
+                  With 3 days remaining before the assessment window closes, we encourage you to
+                  complete your responses and submit your assessment as soon as possible.
+                </p>
+                {{/daysRemainingIs3}} {{#daysRemainingIs1}}
+                <p style="margin: 0 0 24px">
+                  This is a final reminder that your assessment is still pending, and the assessment
+                  window closes tomorrow. Please complete any remaining questions and submit your
+                  assessment before the deadline.
+                </p>
+                {{/daysRemainingIs1}}
+                <a
+                  href="{{assessmentUrl}}"
+                  style="
+                    display: inline-block;
+                    padding: 12px 20px;
+                    background: #111827;
+                    color: #ffffff;
+                    text-decoration: none;
+                    border-radius: 8px;
+                    font-weight: 700;
+                  "
+                  >{{#daysRemainingIs1}}Complete
+                  Assessment{{/daysRemainingIs1}}{{#daysRemainingIs3}}Continue
+                  Assessment{{/daysRemainingIs3}}{{#daysRemainingIs7}}Continue
+                  Assessment{{/daysRemainingIs7}}</a
+                >
+                {{/isAssessment}}
               </td>
             </tr>
-            <tr><td style="padding:18px 32px;background:#fcfaf5;border-top:1px solid #ece5db;color:#6f776f;font-size:12px;line-height:1.5">Reminders stop automatically after submission or when the cycle closes.</td></tr>
           </table>
         </td>
       </tr>

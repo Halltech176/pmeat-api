@@ -1,0 +1,70 @@
+---
+title: Error Codes
+description: Shared error envelope and known application error codes.
+---
+
+# Error Codes
+
+The API does not use a top-level `errors[]` array as its standard error envelope. Instead it returns:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Validation failed",
+    "statusCode": 400,
+    "details": [],
+    "path": "/api/v1/users",
+    "method": "POST",
+    "timestamp": "2026-06-22T00:00:00.000Z",
+    "correlationId": "uuid"
+  }
+}
+```
+
+## Shared application codes
+
+| Code | Typical status | Meaning |
+| --- | --- | --- |
+| `BAD_REQUEST` | `400` | Generic malformed request. |
+| `VALIDATION_ERROR` | `400` | Zod request validation failed. |
+| `UNAUTHORIZED` | `401` | Missing credentials or invalid session context. |
+| `TOKEN_EXPIRED` | `401` | Access token expired. |
+| `TOKEN_INVALID` | `401` | Invalid token structure or signature. |
+| `ACCOUNT_INACTIVE` | `401` or `403` | Account is inactive or suspended. |
+| `FORBIDDEN` | `403` | Permission or role mismatch. |
+| `NOT_FOUND` | `404` | Resource is not visible or does not exist. |
+| `CONFLICT` | `409` | Duplicate resource or lifecycle collision. |
+| `DUPLICATE_KEY` | `409` | Backing-store uniqueness conflict. |
+| `UNPROCESSABLE_ENTITY` | `422` | Business rule violation after basic validation passed. |
+| `RATE_LIMITED` | `429` | Global or auth route limiter rejected the request. |
+| `IDEMPOTENCY_CONFLICT` | `409` | Reused idempotency key conflicts with a different request. |
+| `EXTERNAL_SERVICE_ERROR` | `502` or `503` | Upstream dependency failed. |
+| `QUEUE_ERROR` | `500` or `503` | Background side-effect pipeline failed. |
+| `INTERNAL_SERVER_ERROR` | `500` | Unhandled server failure. |
+
+## Auth-specific messages visible in code
+
+| Scenario | Message |
+| --- | --- |
+| Missing bearer token | `Access token required` |
+| Expired access token | `Access token expired` |
+| Invalid access token | `Invalid access token` |
+| Locked account | `Account temporarily locked. Reset your password to regain access.` |
+| Invalid credentials | `Invalid email or password` |
+| Pending invite account | `Please accept your invitation first` |
+| Revoked refresh token | `Refresh token revoked` |
+
+## Validation details
+
+When validation fails, `error.details` contains a flat list of field-level issues:
+
+```json
+[
+  { "field": "email", "message": "Invalid email" },
+  { "field": "password", "message": "Password must contain an uppercase letter" }
+]
+```
+
+Frontend clients should render `error.message` as a banner and `error.details` inline per field when present.

@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { QueryBuilder } from '../../common/query/query.builder';
 import { toPrismaOrderBy } from '../../common/repositories/base.repository';
 import { prisma } from '../../database/prisma';
-import { INotification } from './notification.dto';
+import { INotification, NotificationSummary } from './notification.dto';
 
 export type CreateNotificationData = {
   userId: string;
@@ -108,6 +108,14 @@ export const NotificationRepository = {
       where: { userId, readAt: null },
       data: { readAt: new Date() },
     });
+  },
+
+  async summaryForUser(userId: string): Promise<NotificationSummary> {
+    const [totalCount, unreadCount] = await Promise.all([
+      prisma.notification.count({ where: { userId } }),
+      prisma.notification.count({ where: { userId, readAt: null } }),
+    ]);
+    return { totalCount, unreadCount };
   },
 
   deleteForUser(userId: string, id: string) {

@@ -28,6 +28,13 @@ userRoutes.get(
   UserController.list,
 );
 userRoutes.get(
+  '/scoped',
+  authenticate,
+  authorize('users.read'),
+  validateRequest({ query: userListQuerySchema }),
+  UserController.listScoped,
+);
+userRoutes.get(
   '/stakeholders',
   authenticate,
   authorize('users.read'),

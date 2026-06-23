@@ -14,6 +14,7 @@ import {
   UpdateAssessmentTemplateQuestionDto,
   UpdateAssessmentTemplateSectionDto,
   UpdateAssessmentTemplateDto,
+  normalizeQuestionForPersistence,
 } from './assessment-template.dto';
 import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
@@ -51,27 +52,29 @@ type CreateQuestionsData = {
 };
 
 function questionCreateData(question: CreateAssessmentTemplateQuestionDto) {
+  const normalized = normalizeQuestionForPersistence(question);
   return {
-    questionText: question.questionText,
-    description: question.description,
-    helpText: question.helpText,
-    narrativePrompt: question.requiresNarrative
-      ? (question.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
-      : question.narrativePrompt,
-    requiresNarrative: question.requiresNarrative,
-    questionType: question.questionType,
-    isRequired: question.isRequired,
-    order: question.order,
-    minScore: question.minScore,
-    maxScore: question.maxScore,
-    minLabel: question.minLabel,
-    maxLabel: question.maxLabel,
-    trueScore: question.trueScore,
-    falseScore: question.falseScore,
+    questionText: normalized.questionText,
+    description: normalized.description,
+    helpText: normalized.helpText,
+    narrativePrompt: normalized.requiresNarrative
+      ? (normalized.narrativePrompt ?? DEFAULT_NARRATIVE_PROMPT)
+      : normalized.narrativePrompt,
+    requiresNarrative: normalized.requiresNarrative,
+    questionType: normalized.questionType,
+    scoringMode: normalized.scoringMode,
+    trueOptionValue: normalized.trueOptionValue,
+    isRequired: normalized.isRequired,
+    order: normalized.order,
+    scaleSize: normalized.scaleSize,
+    minScore: null,
+    maxScore: null,
+    minLabel: null,
+    maxLabel: null,
     options: {
-      create: question.options.map((option) => ({
+      create: normalized.options.map((option) => ({
         label: option.label,
-        value: option.value,
+        value: option.value!,
         score: option.score,
         order: option.order,
       })),
@@ -161,16 +164,18 @@ export const AssessmentTemplateRepository = {
           description: data.description,
           targetRoles: data.targetRoles,
           classificationThresholds: data.classificationThresholds,
+          phiAllocation: data.phiAllocation,
+          gradeBands: data.gradeBands,
           isActive: data.isActive,
           status: data.status,
           createdById: data.createdById,
           sections: {
-            create: data.sections.map((section) => ({
+            create: (data.sections ?? []).map((section) => ({
               title: section.title,
               description: section.description,
               order: section.order,
               questions: {
-                create: section.questions.map(questionCreateData),
+                create: (section.questions ?? []).map(questionCreateData),
               },
             })),
           },
@@ -218,7 +223,7 @@ export const AssessmentTemplateRepository = {
               description: section.description,
               order: section.order,
               questions: {
-                create: section.questions.map(questionCreateData),
+                create: (section.questions ?? []).map(questionCreateData),
               },
             })),
           },
@@ -250,6 +255,8 @@ export const AssessmentTemplateRepository = {
           description: data.description,
           targetRoles: data.targetRoles,
           classificationThresholds: data.classificationThresholds,
+          phiAllocation: data.phiAllocation,
+          gradeBands: data.gradeBands,
           updatedById: data.updatedById,
         },
       });
@@ -264,7 +271,7 @@ export const AssessmentTemplateRepository = {
           },
         });
 
-        for (const question of section.questions) {
+        for (const question of section.questions ?? []) {
           if (!question.id) continue;
           await tx.assessmentTemplateQuestion.update({
             where: { id: question.id },
@@ -290,6 +297,8 @@ export const AssessmentTemplateRepository = {
         description: source.description,
         targetRoles: source.targetRoles,
         classificationThresholds: source.classificationThresholds as Prisma.InputJsonValue,
+        phiAllocation: source.phiAllocation as Prisma.InputJsonValue,
+        gradeBands: source.gradeBands as Prisma.InputJsonValue,
         isActive: false,
         status: 'DRAFT',
         createdById: actorId,
@@ -306,14 +315,15 @@ export const AssessmentTemplateRepository = {
                 narrativePrompt: question.narrativePrompt,
                 requiresNarrative: question.requiresNarrative,
                 questionType: question.questionType,
+                scoringMode: question.scoringMode,
+                trueOptionValue: question.trueOptionValue,
                 isRequired: question.isRequired,
                 order: question.order,
-                minScore: question.minScore,
-                maxScore: question.maxScore,
-                minLabel: question.minLabel,
-                maxLabel: question.maxLabel,
-                trueScore: question.trueScore,
-                falseScore: question.falseScore,
+                scaleSize: question.scaleSize,
+                minScore: null,
+                maxScore: null,
+                minLabel: null,
+                maxLabel: null,
                 options: {
                   create: question.options.map((option) => ({
                     label: option.label,
@@ -349,7 +359,7 @@ export const AssessmentTemplateRepository = {
           description: data.description,
           order: data.order,
           questions: {
-            create: data.questions.map(questionCreateData),
+            create: (data.questions ?? []).map(questionCreateData),
           },
         },
       });
@@ -450,7 +460,7 @@ export const AssessmentTemplateRepository = {
     questionId: string,
     data: Omit<
       UpdateAssessmentTemplateQuestionDto,
-      'minScore' | 'maxScore' | 'minLabel' | 'maxLabel' | 'trueScore' | 'falseScore'
+      'minScore' | 'maxScore' | 'minLabel' | 'maxLabel'
     > & {
       updatedById?: string;
       isActive?: boolean;
@@ -458,41 +468,61 @@ export const AssessmentTemplateRepository = {
       maxScore?: number | null;
       minLabel?: string | null;
       maxLabel?: string | null;
-      trueScore?: number | null;
-      falseScore?: number | null;
     },
   ): Promise<IAssessmentTemplate | null> {
     return prisma.$transaction(async (tx) => {
       const question = await tx.assessmentTemplateQuestion.findUnique({
         where: { id: questionId },
-        include: { section: { select: { templateId: true } } },
+        include: {
+          section: { select: { templateId: true } },
+          options: { orderBy: { order: 'asc' } },
+        },
       });
       if (!question) return null;
+      const normalizedQuestion =
+        data.options || data.questionType || data.scoringMode || data.scaleSize !== undefined
+          ? normalizeQuestionForPersistence({
+              questionType: data.questionType ?? question.questionType,
+              scoringMode: data.scoringMode ?? question.scoringMode,
+              questionText: data.questionText ?? question.questionText,
+              description: data.description ?? question.description,
+              helpText: data.helpText ?? question.helpText,
+              narrativePrompt: data.narrativePrompt ?? question.narrativePrompt,
+              requiresNarrative: data.requiresNarrative ?? question.requiresNarrative,
+              isRequired: data.isRequired ?? question.isRequired,
+              trueOptionValue: data.trueOptionValue ?? question.trueOptionValue ?? undefined,
+              order: data.order ?? question.order,
+              scaleSize: data.scaleSize ?? question.scaleSize ?? undefined,
+              options: data.options ?? question.options,
+            })
+          : null;
 
       await tx.assessmentTemplateQuestion.update({
         where: { id: questionId },
         data: {
-          questionText: data.questionText,
-          description: data.description,
-          helpText: data.helpText,
+          questionText: normalizedQuestion?.questionText ?? data.questionText,
+          description: normalizedQuestion?.description ?? data.description,
+          helpText: normalizedQuestion?.helpText ?? data.helpText,
           narrativePrompt:
-            data.requiresNarrative === true && data.narrativePrompt == null
+            normalizedQuestion?.requiresNarrative === true &&
+            normalizedQuestion.narrativePrompt == null
               ? DEFAULT_NARRATIVE_PROMPT
-              : data.narrativePrompt,
-          requiresNarrative: data.requiresNarrative,
-          questionType: data.questionType,
-          isRequired: data.isRequired,
-          order: data.order,
-          minScore: data.minScore,
-          maxScore: data.maxScore,
-          minLabel: data.minLabel,
-          maxLabel: data.maxLabel,
-          trueScore: data.trueScore,
-          falseScore: data.falseScore,
+              : (normalizedQuestion?.narrativePrompt ?? data.narrativePrompt),
+          requiresNarrative: normalizedQuestion?.requiresNarrative ?? data.requiresNarrative,
+          questionType: normalizedQuestion?.questionType ?? data.questionType,
+          scoringMode: normalizedQuestion?.scoringMode ?? data.scoringMode,
+          trueOptionValue: normalizedQuestion?.trueOptionValue ?? data.trueOptionValue,
+          isRequired: normalizedQuestion?.isRequired ?? data.isRequired,
+          order: normalizedQuestion?.order ?? data.order,
+          scaleSize: normalizedQuestion?.scaleSize ?? (data.scaleSize as number | undefined),
+          minScore: null,
+          maxScore: null,
+          minLabel: null,
+          maxLabel: null,
           options: data.options
             ? {
                 deleteMany: {},
-                create: data.options.map((option) => ({
+                create: normalizedQuestion!.options.map((option) => ({
                   label: option.label,
                   value: option.value,
                   score: option.score,

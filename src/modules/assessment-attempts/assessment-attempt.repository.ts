@@ -226,7 +226,7 @@ export const AssessmentAttemptRepository = {
       },
       update: {
         ratingValue: response.ratingValue ?? null,
-        textValue: response.textValue ?? null,
+        textValue: null,
         booleanValue: response.booleanValue ?? null,
         selectedOptionValue: response.selectedOptionValue ?? null,
         selectedOptionValues: response.selectedOptionValues ?? [],
@@ -238,7 +238,7 @@ export const AssessmentAttemptRepository = {
         assessmentAttemptId: attemptId,
         cycleQuestionId: response.cycleQuestionId,
         ratingValue: response.ratingValue ?? null,
-        textValue: response.textValue ?? null,
+        textValue: null,
         booleanValue: response.booleanValue ?? null,
         selectedOptionValue: response.selectedOptionValue ?? null,
         selectedOptionValues: response.selectedOptionValues ?? [],

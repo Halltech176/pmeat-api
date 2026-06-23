@@ -6,13 +6,18 @@ import { appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
-import { publishableClassificationThresholdsSchema } from '../assessment-templates/assessment-template.dto';
+import {
+  gradeBandsSchema,
+  phiAllocationSchema,
+  publishableClassificationThresholdsSchema,
+} from '../assessment-templates/assessment-template.dto';
 import { RegionRepository } from '../regions/region.repository';
 import {
   CancelAssessmentCycleDto,
   CreateAssessmentCycleQuestionsDto,
   CreateAssessmentCycleSectionDto,
   CreateAssessmentCycleDto,
+  createAssessmentCycleSectionSchema,
   IAssessmentCycle,
   UpdateAssessmentCycleDto,
   UpdateAssessmentCycleQuestionDto,
@@ -55,6 +60,28 @@ async function assertTemplateActive(templateId: string, targetRole: RoleName) {
     throw UnprocessableError(
       'Assessment template must have at least one section and one question before use.',
     );
+  }
+  const sortedSectionOrders = (template.sections ?? [])
+    .map((section) => section.order)
+    .sort((left, right) => left - right);
+  for (const [index, order] of sortedSectionOrders.entries()) {
+    if (order !== index + 1) {
+      throw UnprocessableError(
+        'Assessment template section order must be sequential with no gaps before use.',
+      );
+    }
+  }
+  for (const section of template.sections ?? []) {
+    const sortedQuestionOrders = section.questions
+      .map((question) => question.order)
+      .sort((left, right) => left - right);
+    for (const [index, order] of sortedQuestionOrders.entries()) {
+      if (order !== index + 1) {
+        throw UnprocessableError(
+          'Assessment template question order must be sequential with no gaps before use.',
+        );
+      }
+    }
   }
   if (template.targetRoles.length > 0 && !template.targetRoles.includes(targetRole)) {
     throw UnprocessableError(
@@ -109,13 +136,14 @@ function assertCycleStructureComplete(cycle: {
   sections?: Array<{
     audience: 'SELF' | 'STAKEHOLDER';
     targetRole?: RoleName | null;
-    questions: Array<unknown>;
+    order: number;
+    questions?: Array<{ order: number }>;
   }>;
 }): void {
   const sections = cycle.sections ?? [];
   const selfSections = sections.filter((section) => section.audience === 'SELF');
   const stakeholderSections = sections.filter((section) => section.audience === 'STAKEHOLDER');
-  if (sections.some((section) => section.questions.length === 0)) {
+  if (sections.some((section) => (section.questions ?? []).length === 0)) {
     throw UnprocessableError(
       'Every assessment cycle section must contain at least one question before use.',
     );
@@ -143,6 +171,117 @@ function assertCycleStructureComplete(cycle: {
   ) {
     throw UnprocessableError(
       'An external stakeholder feedback section is required when BA or LCI is targeted.',
+    );
+  }
+  const sectionsByGroup = new Map<string, typeof sections>();
+  for (const section of sections) {
+    const key = section.targetRole ?? section.audience;
+    const grouped = sectionsByGroup.get(key) ?? [];
+    grouped.push(section);
+    sectionsByGroup.set(key, grouped);
+  }
+  for (const [group, groupedSections] of sectionsByGroup.entries()) {
+    const sortedSectionOrders = groupedSections
+      .map((section) => section.order)
+      .sort((left, right) => left - right);
+    for (const [index, order] of sortedSectionOrders.entries()) {
+      if (order !== index + 1) {
+        throw UnprocessableError(
+          `Assessment cycle section order must be sequential with no gaps within ${group} before publishing.`,
+        );
+      }
+    }
+  }
+  for (const section of sections) {
+    const sortedQuestionOrders = (section.questions ?? [])
+      .map((question) => question.order)
+      .sort((left, right) => left - right);
+    for (const [index, order] of sortedQuestionOrders.entries()) {
+      if (order !== index + 1) {
+        throw UnprocessableError(
+          'Assessment cycle question order must be sequential with no gaps before publishing.',
+        );
+      }
+    }
+  }
+}
+
+function assertCycleStructureValid(cycle: {
+  sections?: Array<{
+    id?: string;
+    title?: string;
+    description?: string | null;
+    audience: 'SELF' | 'STAKEHOLDER';
+    targetRole?: RoleName | null;
+    order: number;
+    questions?: Array<{
+      id?: string;
+      questionText?: string;
+      description?: string | null;
+      helpText?: string | null;
+      narrativePrompt?: string | null;
+      requiresNarrative?: boolean;
+      questionType?: 'RATING' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'DROPDOWN' | 'BOOLEAN';
+      scoringMode?: 'NONE' | 'MANUAL';
+      trueOptionValue?: string | null;
+      isRequired?: boolean;
+      order: number;
+      scaleSize?: number | null;
+      minScore?: number | null;
+      maxScore?: number | null;
+      minLabel?: string | null;
+      maxLabel?: string | null;
+      options?: Array<{
+        id?: string;
+        label: string;
+        value?: string;
+        score: number;
+        order: number;
+      }>;
+    }>;
+  }>;
+}): void {
+  const structure = createAssessmentCycleSectionSchema
+    .array()
+    .min(1)
+    .safeParse(
+      (cycle.sections ?? []).map((section) => ({
+        id: section.id,
+        title: section.title,
+        description: section.description,
+        audience: section.audience,
+        order: section.order,
+        questions: (section.questions ?? []).map((question) => ({
+          id: question.id,
+          questionText: question.questionText,
+          description: question.description,
+          helpText: question.helpText,
+          narrativePrompt: question.narrativePrompt,
+          requiresNarrative: question.requiresNarrative,
+          questionType: question.questionType,
+          scoringMode: question.scoringMode,
+          trueOptionValue: question.trueOptionValue ?? undefined,
+          isRequired: question.isRequired,
+          order: question.order,
+          scaleSize: question.scaleSize ?? undefined,
+          minScore: question.minScore ?? undefined,
+          maxScore: question.maxScore ?? undefined,
+          minLabel: question.minLabel ?? undefined,
+          maxLabel: question.maxLabel ?? undefined,
+          options: (question.options ?? []).map((option) => ({
+            id: option.id,
+            label: option.label,
+            value: option.value,
+            score: option.score,
+            order: option.order,
+          })),
+        })),
+      })),
+    );
+  if (!structure.success) {
+    throw UnprocessableError(
+      'Assessment cycle has invalid or incomplete sections/questions and cannot be published.',
+      structure.error.flatten(),
     );
   }
 }
@@ -590,33 +729,6 @@ async function notifyReviewStarted(cycle: IAssessmentCycle, now = new Date()): P
     sent += 1;
   }
 
-  for (const participant of recipients.participants.filter(
-    (item) => item.role === RoleNames.PM && item.status === 'SUBMITTED',
-  )) {
-    const feedback = recipients.feedbackRequests.filter(
-      (request) => request.targetPm.id === participant.user.id,
-    );
-    if (feedback.length === 0 || feedback.some((request) => request.status !== 'SUBMITTED')) {
-      continue;
-    }
-    await emitLifecycleMessage(
-      {
-        type: 'all_feedback_received',
-        to: participant.user.email,
-        firstName: participant.user.firstName,
-        cycleName: cycle.name,
-      },
-      {
-        userId: participant.user.id,
-        type: 'all_feedback_received',
-        title: 'Feedback collection completed',
-        message: `All assigned feedback for ${cycle.name} has been received and the assessment is moving to supervisor review.`,
-        cycleId: cycle.id,
-      },
-    );
-    sent += 1;
-  }
-
   return sent;
 }
 
@@ -629,9 +741,13 @@ async function validateReadyForScheduling(cycle: {
   endDate: Date;
   sections?: Array<{
     audience: 'SELF' | 'STAKEHOLDER';
-    questions: Array<unknown>;
+    targetRole?: RoleName | null;
+    order: number;
+    questions?: Array<{ order: number }>;
   }>;
   classificationThresholds?: unknown;
+  phiAllocation?: unknown;
+  gradeBands?: unknown;
   regionIds?: string[];
   regions?: Array<{ region: { id: string } }>;
 }) {
@@ -642,6 +758,7 @@ async function validateReadyForScheduling(cycle: {
   await assertCycleTemplatesActive(cycle);
   if (cycle.creationMode === 'CUSTOM' || cycle.id) {
     assertCycleStructureComplete(cycle);
+    assertCycleStructureValid(cycle);
   }
   const thresholds = publishableClassificationThresholdsSchema.safeParse(
     cycle.classificationThresholds ?? DEFAULT_CLASSIFICATION_THRESHOLDS,
@@ -651,6 +768,24 @@ async function validateReadyForScheduling(cycle: {
       'Assessment cycle must define four valid classification thresholds before publishing.',
       thresholds.error.flatten(),
     );
+  }
+  if (cycle.phiAllocation != null) {
+    const phiAllocation = phiAllocationSchema.safeParse(cycle.phiAllocation);
+    if (!phiAllocation.success) {
+      throw UnprocessableError(
+        'Assessment cycle has an invalid PHI allocation and cannot be published.',
+        phiAllocation.error.flatten(),
+      );
+    }
+  }
+  if (cycle.gradeBands != null) {
+    const gradeBands = gradeBandsSchema.safeParse(cycle.gradeBands);
+    if (!gradeBands.success) {
+      throw UnprocessableError(
+        'Assessment cycle has invalid grade bands and cannot be published.',
+        gradeBands.error.flatten(),
+      );
+    }
   }
   await assertNoOverlap({ ...cycle, regionIds: scopedRegionIds(cycle) });
 }
@@ -741,7 +876,7 @@ export const AssessmentCycleService = {
     }
     const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, dto));
     AssessmentCyclePolicy.validateCycle(next);
-    if (dto.endDate) assertEndDateNotPast(dto.endDate);
+    if (dto.endDate instanceof Date) assertEndDateNotPast(dto.endDate);
     if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
     if (dto.targetRoles) {
       await assertCycleTemplatesActive(next);

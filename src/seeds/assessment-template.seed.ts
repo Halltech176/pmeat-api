@@ -5,6 +5,9 @@ import {
   AssessmentTemplateTargetRoles,
   QuestionTypes,
   classificationThresholdsSchema,
+  gradeBandsSchema,
+  normalizeQuestionForPersistence,
+  phiAllocationSchema,
 } from '../modules/assessment-templates/assessment-template.dto';
 import templateSeeds from './data/assessment-templates.json';
 
@@ -14,6 +17,8 @@ const templateSeedSchema = z.array(
     description: z.string().trim().min(2).max(2000).optional(),
     targetRoles: z.array(z.enum(AssessmentTemplateTargetRoles)).max(3).optional().default([]),
     classificationThresholds: classificationThresholdsSchema.optional(),
+    phiAllocation: phiAllocationSchema.optional(),
+    gradeBands: gradeBandsSchema.optional(),
     sections: z
       .array(
         z.object({
@@ -29,12 +34,13 @@ const templateSeedSchema = z.array(
                 narrativePrompt: z.string().trim().min(2).max(2000).optional().nullable(),
                 requiresNarrative: z.boolean().optional(),
                 questionType: z.enum(QuestionTypes),
+                scoringMode: z.enum(['NONE', 'MANUAL']).optional(),
+                trueOptionValue: z.string().trim().min(1).max(80).optional(),
                 isRequired: z.boolean().optional().default(true),
                 order: z.coerce.number().int().positive(),
+                scaleSize: z.coerce.number().int().positive().optional(),
                 minScore: z.coerce.number().int().positive().optional(),
                 maxScore: z.coerce.number().int().positive().optional(),
-                trueScore: z.coerce.number().int().optional(),
-                falseScore: z.coerce.number().int().optional(),
                 options: z
                   .array(
                     z.object({
@@ -47,8 +53,9 @@ const templateSeedSchema = z.array(
                         .regex(
                           /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
                           'Option value contains unsupported characters',
-                        ),
-                      score: z.coerce.number().int(),
+                        )
+                        .optional(),
+                      score: z.coerce.number().finite(),
                       order: z.coerce.number().int().positive(),
                     }),
                   )
@@ -68,24 +75,26 @@ const templateSeedSchema = z.array(
 function questionCreateData(
   question: z.infer<typeof templateSeedSchema>[number]['sections'][number]['questions'][number],
 ) {
+  const normalized = normalizeQuestionForPersistence(question);
   return {
-    questionText: question.questionText,
-    description: question.description,
-    helpText: question.helpText,
-    narrativePrompt: question.narrativePrompt,
-    requiresNarrative: question.requiresNarrative,
-    questionType: question.questionType,
-    isRequired: question.isRequired,
-    order: question.order,
-    minScore: question.minScore,
-    maxScore: question.maxScore,
-    trueScore: question.trueScore,
-    falseScore: question.falseScore,
-    options: question.options.length
+    questionText: normalized.questionText,
+    description: normalized.description,
+    helpText: normalized.helpText,
+    narrativePrompt: normalized.narrativePrompt,
+    requiresNarrative: normalized.requiresNarrative,
+    questionType: normalized.questionType,
+    scoringMode: normalized.scoringMode,
+    trueOptionValue: normalized.trueOptionValue,
+    isRequired: normalized.isRequired,
+    order: normalized.order,
+    scaleSize: normalized.scaleSize,
+    minScore: null,
+    maxScore: null,
+    options: normalized.options.length
       ? {
-          create: question.options.map((option) => ({
+          create: normalized.options.map((option) => ({
             label: option.label,
-            value: option.value,
+            value: option.value!,
             score: option.score,
             order: option.order,
           })),
@@ -140,6 +149,8 @@ export async function seedAssessmentTemplates(): Promise<void> {
             description: template.description,
             targetRoles: template.targetRoles,
             classificationThresholds: template.classificationThresholds,
+            phiAllocation: template.phiAllocation,
+            gradeBands: template.gradeBands,
             isActive: true,
             status: 'ACTIVE',
             sections: { create: sectionCreateData(template) },
@@ -153,6 +164,8 @@ export async function seedAssessmentTemplates(): Promise<void> {
           description: template.description,
           targetRoles: template.targetRoles,
           classificationThresholds: template.classificationThresholds,
+          phiAllocation: template.phiAllocation,
+          gradeBands: template.gradeBands,
           isActive: true,
           status: 'ACTIVE',
           sections: { create: sectionCreateData(template) },

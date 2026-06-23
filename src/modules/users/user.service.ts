@@ -30,6 +30,35 @@ type UserListResult = {
 };
 type UserRegionGroupResult = Awaited<ReturnType<typeof UserRepository.groupByRegion>>;
 
+function scopedUserWhere(scope?: UserAccessScope) {
+  const actorId = scope?.actorId;
+  if (!actorId || UserPolicy.isAdmin(scope)) return {};
+
+  if (UserPolicy.isSupervisor(scope)) {
+    return {
+      OR: [{ supervisorId: actorId }, { onboardedById: actorId }],
+    };
+  }
+
+  if (UserPolicy.isPm(scope)) {
+    return {
+      OR: [
+        { onboardedById: actorId },
+        { assignedPmAssignments: { some: { pmId: actorId } } },
+      ],
+    };
+  }
+
+  return {
+    roles: { some: { role: { name: RoleNames.PM } } },
+    pmAssignments: { some: { assigneeId: actorId } },
+  };
+}
+
+function shouldIncludeSupervisor(scope?: UserAccessScope) {
+  return !(scope?.actorRoles?.includes(RoleNames.BA) || scope?.actorRoles?.includes(RoleNames.LCI));
+}
+
 async function assertActiveRegion(regionId: string): Promise<void> {
   const region = await RegionService.getRegionById(regionId);
   if (region.status !== 'active') throw NotFoundError('Region not found');
@@ -136,6 +165,27 @@ function invitationRoleLabel(roles: RoleLike[]): string {
 
 function hasOnboardRole(roles: RoleLike[], roleName: RoleName): boolean {
   return roles.some((role) => role.name === roleName);
+}
+
+function resolveOnboardingNames(
+  dto: OnboardUserDto,
+  roles: RoleLike[],
+): { firstName: string; lastName: string } {
+  const isLci = hasOnboardRole(roles, RoleNames.LCI);
+  if (isLci && !dto.organizationName) {
+    throw BadRequestError('organizationName is required when onboarding an LCI');
+  }
+
+  if (!isLci) {
+    if (!dto.firstName) throw BadRequestError('firstName is required for this onboarding role');
+    if (!dto.lastName) throw BadRequestError('lastName is required for this onboarding role');
+    return { firstName: dto.firstName, lastName: dto.lastName };
+  }
+
+  return {
+    firstName: dto.firstName ?? dto.organizationName!,
+    lastName: dto.lastName ?? 'LCI',
+  };
 }
 
 function isAdminActor(scope?: UserMutationScope): boolean {
@@ -314,8 +364,10 @@ async function createOnboardedUser(prepared: PreparedOnboarding, scope: Onboardi
   const token = TokenHashUtil.generate();
   const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
   const { frontendUrl, ...userDto } = dto;
+  const identity = resolveOnboardingNames(dto, roles);
   const user = await UserRepository.create({
     ...userDto,
+    ...identity,
     roles: [dto.roleId],
     status: UserStatus.PENDING,
     regionId,
@@ -472,14 +524,16 @@ export const UserService = {
         T extends { groupBy: 'region' } ? UserRegionGroupResult : UserListResult
       >;
     }
-    const result = await UserRepository.findAll(scopedParams, {
+
+    const result = await UserRepository.findAllByWhere(scopedParams, scopedUserWhere(scope), {
       includeOnboardedBy: UserPolicy.includeOnboardedBy(scope),
     });
-    return { ...result, data: result.data.map((user) => serializeUser(user)) } as T extends {
-      groupBy: 'region';
-    }
-      ? UserRegionGroupResult
-      : UserListResult;
+    return {
+      ...result,
+      data: result.data.map((user) =>
+        serializeUser(user, { includeSupervisor: shouldIncludeSupervisor(scope) }),
+      ),
+    } as T extends { groupBy: 'region' } ? UserRegionGroupResult : UserListResult;
   },
 
   async getStakeholders(params: Record<string, unknown>, scope?: UserAccessScope) {
@@ -496,6 +550,10 @@ export const UserService = {
       ...result,
       data: result.data.map((user) => serializeUser(user)),
     };
+  },
+
+  async getScopedUsers(params: Record<string, unknown>, scope?: UserAccessScope) {
+    return this.getUsers(params, scope);
   },
 
   async updateUser(id: string, dto: UpdateUserDto, scope?: UserMutationScope) {
@@ -664,7 +722,7 @@ export const UserService = {
     UserPolicy.assertCanReadPmAssignments(pm, scope);
 
     const users = await UserRepository.findAssignedUsersForPm(pmId);
-    return users.map((user) => serializeUser(user));
+    return users.map((user) => serializeUser(user, { includeSupervisor: shouldIncludeSupervisor(scope) }));
   },
 
   async getPmsForAssignedUser(assigneeId: string, scope?: UserAccessScope) {
@@ -673,6 +731,8 @@ export const UserService = {
     UserPolicy.assertIsPmAssignee(assignee);
 
     const pms = await UserRepository.findPmsForAssignee(assigneeId);
-    return UserPolicy.filterReadablePmsForAssignee(pms, scope).map((user) => serializeUser(user));
+    return UserPolicy.filterReadablePmsForAssignee(pms, scope).map((user) =>
+      serializeUser(user, { includeSupervisor: shouldIncludeSupervisor(scope) }),
+    );
   },
 };

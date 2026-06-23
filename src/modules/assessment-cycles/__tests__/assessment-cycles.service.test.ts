@@ -7,6 +7,23 @@ import { CreateAssessmentCycleDto } from '../assessment-cycles.dto';
 
 let sequence = 0;
 
+function ratingOptions() {
+  return [
+    { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+    { label: 'Poor', value: 'poor', score: 2, order: 2 },
+    { label: 'Average', value: 'average', score: 3, order: 3 },
+    { label: 'Good', value: 'good', score: 4, order: 4 },
+    { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+  ];
+}
+
+function booleanOptions() {
+  return [
+    { label: 'No', value: 'false', score: 0, order: 1 },
+    { label: 'Yes', value: 'true', score: 1, order: 2 },
+  ];
+}
+
 async function seedContext() {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}`;
@@ -35,7 +52,11 @@ async function seedContext() {
             create: {
               questionText: 'Cycle question',
               questionType: 'BOOLEAN',
+              trueOptionValue: 'true',
               order: 1,
+              options: {
+                create: booleanOptions().map((option, index) => ({ ...option, score: index })),
+              },
             },
           },
         },
@@ -201,10 +222,11 @@ describe('AssessmentCycleService', () => {
               {
                 questionText: 'Describe your delivery progress.',
                 questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
                 order: 1,
                 requiresNarrative: true,
                 isRequired: true,
-                options: [],
+                options: booleanOptions(),
               },
             ],
           },
@@ -237,10 +259,11 @@ describe('AssessmentCycleService', () => {
               {
                 questionText: 'Describe your delivery progress.',
                 questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
                 order: 1,
                 requiresNarrative: true,
                 isRequired: true,
-                options: [],
+                options: booleanOptions(),
               },
             ],
           },
@@ -264,11 +287,10 @@ describe('AssessmentCycleService', () => {
             questionText: 'How effectively did the PM coordinate delivery?',
             questionType: 'RATING',
             order: 1,
-            minScore: 1,
-            maxScore: 5,
+            scaleSize: 5,
             requiresNarrative: true,
             isRequired: true,
-            options: [],
+            options: ratingOptions(),
           },
         ],
       },
@@ -284,6 +306,106 @@ describe('AssessmentCycleService', () => {
     await expect(
       AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
     ).resolves.toHaveProperty('status', 'SCHEDULED');
+  });
+
+  it('rejects publishing custom cycles when section or question orders have gaps', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Gap Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Self question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+          {
+            title: 'Stakeholder Feedback',
+            order: 3,
+            audience: 'STAKEHOLDER',
+            targetRole: RoleNames.BA,
+            questions: [
+              {
+                questionText: 'Stakeholder question',
+                questionType: 'RATING',
+                order: 2,
+                scaleSize: 5,
+                requiresNarrative: true,
+                isRequired: true,
+                options: ratingOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
+    ).rejects.toThrow('Assessment cycle section order must be sequential with no gaps');
+  });
+
+  it('revalidates persisted question structure before publishing', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Revalidation Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Rate delivery quality.',
+                questionType: 'RATING',
+                order: 1,
+                scaleSize: 5,
+                requiresNarrative: true,
+                isRequired: true,
+                options: ratingOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const ratingQuestion = custom.sections?.[0]?.questions[0];
+    expect(ratingQuestion).toBeDefined();
+
+    await prisma.assessmentCycleQuestionOption.deleteMany({
+      where: { cycleQuestionId: ratingQuestion!.id, order: 5 },
+    });
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
+    ).rejects.toThrow(
+      'Assessment cycle has invalid or incomplete sections/questions and cannot be published.',
+    );
   });
 
   it('snapshots template thresholds and accepts custom thresholds only for custom cycles', async () => {
@@ -864,7 +986,7 @@ describe('AssessmentCycleService', () => {
     });
   });
 
-  it('notifies the PM and supervisor when complete feedback moves into review', async () => {
+  it('notifies only the supervisor when complete feedback moves into review', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
     const baRole = await seedRole(RoleNames.BA);
@@ -924,11 +1046,6 @@ describe('AssessmentCycleService', () => {
     expect(emails).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          type: 'all_feedback_received',
-          to: pm.email,
-          cycleName: 'Review Notification Cycle',
-        }),
-        expect.objectContaining({
           type: 'supervisor_review_pending',
           to: supervisor.email,
           pmName: 'Pat User',
@@ -936,6 +1053,9 @@ describe('AssessmentCycleService', () => {
         }),
       ]),
     );
+    expect(
+      emails.some((email) => email?.type === 'all_feedback_received' && email.to === pm.email),
+    ).toBe(false);
   });
 
   it('cancels draft scheduled or active cycles and rejects normal updates after cancellation', async () => {

@@ -48,12 +48,23 @@ export const UserController = {
     }),
   ),
   list: asyncWrapper(async (req: Request, res: Response) => {
-    const result = await UserService.getUsers(req.query, {
+    const result = await UserService.getScopedUsers(req.query, {
       actorId: req.currentUser?.id.toString(),
       actorRoles: req.currentUserRoleNames,
     });
     return ApiResponse.success(res, {
       message: 'Users retrieved successfully.',
+      data: result.data,
+      meta: result.meta,
+    });
+  }),
+  listScoped: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await UserService.getScopedUsers(req.query, {
+      actorId: req.currentUser?.id.toString(),
+      actorRoles: req.currentUserRoleNames,
+    });
+    return ApiResponse.success(res, {
+      message: 'Scoped users retrieved successfully.',
       data: result.data,
       meta: result.meta,
     });

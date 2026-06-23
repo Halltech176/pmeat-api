@@ -8,8 +8,8 @@
   <body
     style="
       margin: 0;
-      background: #f6f3ea;
-      color: #1f2a24;
+      background: #ffffff;
+      color: #1f2937;
       font-family: Arial, Helvetica, sans-serif;
     "
   >
@@ -18,7 +18,7 @@
       width="100%"
       cellspacing="0"
       cellpadding="0"
-      style="background: #f6f3ea; padding: 32px 12px"
+      style="width: 100%; padding: 24px 12px; background: #ffffff"
     >
       <tr>
         <td align="center">
@@ -28,124 +28,47 @@
             cellspacing="0"
             cellpadding="0"
             style="
-              max-width: 640px;
+              max-width: 600px;
               background: #ffffff;
-              border: 1px solid #e2ddd2;
-              border-radius: 16px;
-              overflow: hidden;
+              border: 1px solid #e5e7eb;
+              border-radius: 12px;
             "
           >
             <tr>
-              <td style="height: 6px; background: #173f35"></td>
+              <td
+                style="padding: 28px 28px 12px; font-size: 18px; font-weight: 700; color: #111827"
+              >
+                {{appName}}
+              </td>
             </tr>
             <tr>
-              <td style="padding: 24px 32px 0; color: #173f35">
-                <div
+              <td style="border-top: 1px solid #d1d5db"></td>
+            </tr>
+            <tr>
+              <td style="padding: 0 28px 28px; font-size: 15px; line-height: 1.7">
+                <p style="margin: 0 0 16px">Hi {{firstName}},</p>
+                <p style="margin: 0 0 16px">
+                  Your assessment report is now available on PMEAT. The report provides a summary of
+                  your assessment outcomes, available stakeholder feedback, supervisor commentary,
+                  and recommended development areas.
+                </p>
+                <p style="margin: 0 0 24px">
+                  We encourage you to review your results, available feedback, and recommendations
+                  to better understand your strengths and development opportunities.
+                </p>
+                <a
+                  href="{{reportUrl}}"
                   style="
-                    font-size: 11px;
-                    letter-spacing: 1.8px;
-                    text-transform: uppercase;
-                    color: #c9852b;
+                    display: inline-block;
+                    padding: 12px 20px;
+                    background: #111827;
+                    color: #ffffff;
+                    text-decoration: none;
+                    border-radius: 8px;
                     font-weight: 700;
                   "
+                  >View Report</a
                 >
-                  {{appName}}
-                </div>
-                <div
-                  style="
-                    margin-top: 10px;
-                    font-family: Georgia, 'Times New Roman', serif;
-                    font-size: 29px;
-                    line-height: 1.2;
-                  "
-                >
-                  Your assessment report is ready
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td
-                style="
-                  padding: 24px 32px 32px;
-                  font-size: 15px;
-                  line-height: 1.7;
-                "
-              >
-                <p style="margin: 0 0 16px">Hello {{firstName}},</p>
-                <p style="margin: 0 0 18px">
-                  Your report for <strong>{{cycleName}}</strong> has been completed and is now
-                  available for you to review.
-                </p>
-                {{#classification}}
-                <table
-                  role="presentation"
-                  width="100%"
-                  cellspacing="0"
-                  cellpadding="0"
-                  style="
-                    margin: 20px 0;
-                    background: #fcfaf6;
-                    border: 1px solid #e8e1d6;
-                    border-radius: 12px;
-                  "
-                >
-                  <tr>
-                    <td style="padding: 16px 18px">
-                      <span
-                        style="
-                          color: #6b746d;
-                          font-size: 12px;
-                          text-transform: uppercase;
-                          letter-spacing: 1px;
-                        "
-                        >Overall classification</span
-                      ><br /><strong style="font-size: 19px; color: #173f35"
-                        >{{classification}}</strong
-                      >
-                    </td>
-                  </tr>
-                </table>
-                {{/classification}}
-                <p style="margin: 0 0 22px; color: #58635d">
-                  Your report includes the final summary, key strengths, development priorities,
-                  and recommended next actions. Individual stakeholder answers and identities are
-                  not shown.
-                </p>
-                {{#hasAttachments}}
-                <p style="margin: 0 0 22px; color: #58635d">
-                  A private PDF copy is attached for your records.
-                </p>
-                {{/hasAttachments}}
-                <p style="margin: 0 0 22px">
-                  <a
-                    href="{{reportUrl}}"
-                    style="
-                      display: inline-block;
-                      background: #173f35;
-                      color: #ffffff;
-                      text-decoration: none;
-                      padding: 13px 22px;
-                      border-radius: 8px;
-                      font-weight: 700;
-                    "
-                    >View my report</a
-                  >
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td
-                style="
-                  padding: 18px 32px;
-                  background: #fcfaf5;
-                  border-top: 1px solid #ece5db;
-                  font-size: 12px;
-                  line-height: 1.5;
-                  color: #6f776f;
-                "
-              >
-                This is a private assessment report. Please avoid forwarding this email or its
-                report link.
               </td>
             </tr>
           </table>

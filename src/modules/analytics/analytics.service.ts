@@ -302,10 +302,7 @@ export const AnalyticsService = {
       const managedPms = await prisma.user.findMany({
         where: {
           deletedAt: null,
-          OR: [
-            { supervisorId: scope.actorId },
-            { onboardedById: scope.actorId },
-          ],
+          OR: [{ supervisorId: scope.actorId }, { onboardedById: scope.actorId }],
           roles: { some: { role: { name: RoleNames.PM } } },
         },
         select: analyticsUserSelect,

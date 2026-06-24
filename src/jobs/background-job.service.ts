@@ -207,6 +207,10 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               to: data.email,
               firstName: data.firstName ?? 'there',
               dashboardUrl: data.frontendUrl,
+              roleLabel:
+                typeof data.metadata?.roleLabel === 'string'
+                  ? data.metadata.roleLabel
+                  : undefined,
             }
           : undefined,
       };
@@ -222,7 +226,15 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
           newValue: data.newValue,
         },
         email: data.email
-          ? { type: 'welcome', to: data.email, firstName: data.firstName ?? 'there' }
+          ? {
+              type: 'welcome',
+              to: data.email,
+              firstName: data.firstName ?? 'there',
+              roleLabel:
+                typeof data.metadata?.roleLabel === 'string'
+                  ? data.metadata.roleLabel
+                  : undefined,
+            }
           : undefined,
       };
 
@@ -279,6 +291,10 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
               type: 'welcome',
               to: data.email,
               firstName: data.firstName ?? 'there',
+              roleLabel:
+                typeof data.metadata?.roleLabel === 'string'
+                  ? data.metadata.roleLabel
+                  : undefined,
             }
           : undefined,
       };

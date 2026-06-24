@@ -148,6 +148,7 @@ export const DefaultRoles: RoleDefinition[] = [
       'assessmentAttempt.submit',
       'workspaces.read',
       'learningResources.read',
+      'analytics.read',
     ],
   },
   {
@@ -165,6 +166,7 @@ export const DefaultRoles: RoleDefinition[] = [
       'assessmentAttempt.submit',
       'workspaces.read',
       'learningResources.read',
+      'analytics.read',
     ],
   },
 ];

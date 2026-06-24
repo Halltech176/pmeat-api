@@ -335,9 +335,6 @@ const baseLayout = `<!doctype html>
                       </table>
                     </td>
                     <td class="header-right" align="right" valign="middle" style="vertical-align: middle;">
-                      {{#headerDate}}
-                      <div class="header-date" style="color: #5a8888; font-size: 11px; text-align: right;">{{headerDate}}</div>
-                      {{/headerDate}}
                     </td>
                   </tr>
                 </table>
@@ -352,9 +349,7 @@ const baseLayout = `<!doctype html>
             {{/stripLabel}}
             <tr>
               <td class="email-body" style="padding: 40px 32px 36px; color: #3a5252; font-size: 14px; line-height: 1.8;">
-                {{#badgeLabel}}
-                <div class="badge badge-{{badgeTone}}" style="display: inline-block; padding: 6px 12px; border-radius: 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 20px;">{{badgeLabel}}</div>
-                {{/badgeLabel}}
+
                 <p class="greeting" style="color: #7a9a9a; font-size: 13px; margin: 0 0 8px;">Hi {{firstName}},</p>
                 <h1 class="email-title" style="color: #0d2b2b; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 1.25; font-weight: 400; margin: 0 0 24px;">{{visualTitle}}</h1>
                 {{{bodyHtml}}}

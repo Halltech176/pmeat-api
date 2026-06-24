@@ -53,16 +53,16 @@ analyticsRoutes.get(
   AnalyticsController.userStatistics,
 );
 analyticsRoutes.get(
-  '/admin/assessment-flows',
+  '/assessment-flows',
   authorize('analytics.read'),
-  requireRoles(RoleNames.ADMIN),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM, RoleNames.BA, RoleNames.LCI),
   validateRequest({ query: assessmentFlowAnalyticsQuerySchema }),
   AnalyticsController.assessmentFlowOverview,
 );
 analyticsRoutes.get(
-  '/admin/insights',
+  '/insights',
   authorize('analytics.read'),
-  requireRoles(RoleNames.ADMIN),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM, RoleNames.BA, RoleNames.LCI),
   validateRequest({ query: insightAnalyticsQuerySchema }),
   AnalyticsController.insightOverview,
 );

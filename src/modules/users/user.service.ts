@@ -436,6 +436,10 @@ export const UserService = {
       regionId: dto.regionId,
     });
 
+    const userRoleName = dto.roles?.length
+      ? (await RoleRepository.findById(dto.roles[0]))?.name
+      : undefined;
+
     await BackgroundJobService.emit(JobEvents.USER_ONBOARDED, {
       actorId,
       actorRole,
@@ -443,6 +447,7 @@ export const UserService = {
       email: user.email,
       firstName: user.firstName,
       newValue: { email: user.email },
+      metadata: userRoleName ? { roleLabel: userRoleName } : undefined,
     });
 
     const created = await UserRepository.findById(user.id);

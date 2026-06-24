@@ -318,11 +318,14 @@ export const AuthService = {
     const responseUser = await publicUser(user.id);
     const tokens = await issueTokens(user.id, primaryRole(responseUser));
 
+    const roleLabel = primaryRole(responseUser);
+
     await BackgroundJobService.emit(JobEvents.INVITE_ACCEPTED, {
       userId: user.id,
       email: user.email,
       firstName: dto.firstName ?? user.firstName,
       frontendUrl: dto.frontendUrl,
+      metadata: { roleLabel },
     });
 
     return { user: responseUser, tokens };
@@ -353,6 +356,8 @@ export const AuthService = {
     const responseUser = await publicUser(user.id);
     const tokens = await issueTokens(user.id, primaryRole(responseUser), ipAddress, userAgent);
 
+    const socialAcceptRoleLabel = primaryRole(responseUser);
+
     await BackgroundJobService.emit(JobEvents.INVITE_ACCEPTED, {
       userId: user.id,
       email: user.email,
@@ -361,6 +366,7 @@ export const AuthService = {
       ipAddress,
       userAgent,
       newValue: { provider: dto.provider },
+      metadata: { roleLabel: socialAcceptRoleLabel },
     });
 
     return { user: responseUser, tokens };

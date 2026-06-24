@@ -49,13 +49,12 @@ describe('Analytics routes', () => {
       .expect((res) => {
         expect(res.body.data.role).toBe(RoleNames.SUPERVISOR);
         expect(res.body.data.summary).toMatchObject({
-          totalAssignedPms: 1,
-          totalOnboardedPms: 1,
-          totalOnboardedStakeholders: 2,
-          totalOnboardedBas: 1,
-          totalOnboardedLcis: 1,
+          totalPms: 2,
+          totalStakeholders: 2,
+          totalBas: 1,
+          totalLcis: 1,
         });
-        expect(res.body.data.onboardedStakeholders).toEqual(
+        expect(res.body.data.stakeholders).toEqual(
           expect.arrayContaining([
             expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
             expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
@@ -224,7 +223,7 @@ describe('Analytics routes', () => {
     });
 
     await request(app)
-      .get('/api/v1/analytics/admin/assessment-flows?role=pm&cycleStatus=active')
+      .get('/api/v1/analytics/assessment-flows?role=pm&cycleStatus=active')
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .expect(200)
       .expect((res) => {
@@ -299,7 +298,7 @@ describe('Analytics routes', () => {
     });
 
     await request(app)
-      .get(`/api/v1/analytics/admin/assessment-flows?regionId=${regionA.id}`)
+      .get(`/api/v1/analytics/assessment-flows?regionId=${regionA.id}`)
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .expect(200)
       .expect((res) => {
@@ -393,7 +392,7 @@ describe('Analytics routes', () => {
     });
 
     await request(app)
-      .get('/api/v1/analytics/admin/insights?role=PM')
+      .get('/api/v1/analytics/insights?role=PM')
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .expect(200)
       .expect((res) => {

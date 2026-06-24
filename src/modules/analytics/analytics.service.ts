@@ -298,48 +298,61 @@ export const AnalyticsService = {
     }
 
     if (role === RoleNames.SUPERVISOR) {
-      const [assignedPms, onboardedPms, onboardedStakeholders] = await Promise.all([
-        prisma.user.findMany({
-          where: {
-            deletedAt: null,
-            supervisorId: scope.actorId,
-            roles: { some: { role: { name: RoleNames.PM } } },
-          },
-          select: analyticsUserSelect,
-          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-        }),
-        prisma.user.findMany({
-          where: {
-            deletedAt: null,
-            onboardedById: scope.actorId,
-            roles: { some: { role: { name: RoleNames.PM } } },
-          },
-          select: analyticsUserSelect,
-          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-        }),
-        prisma.user.findMany({
-          where: {
-            deletedAt: null,
-            onboardedById: scope.actorId,
-            roles: { some: { role: { name: { in: [RoleNames.BA, RoleNames.LCI] } } } },
-          },
-          select: analyticsUserSelect,
-          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-        }),
-      ]);
+      // Get ALL PMs under this supervisor (assigned OR onboarded, deduplicated)
+      const managedPms = await prisma.user.findMany({
+        where: {
+          deletedAt: null,
+          OR: [
+            { supervisorId: scope.actorId },
+            { onboardedById: scope.actorId },
+          ],
+          roles: { some: { role: { name: RoleNames.PM } } },
+        },
+        select: analyticsUserSelect,
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+      });
+
+      const pmIds = managedPms.map((pm) => pm.id);
+
+      // Get all stakeholders (LCI/BA) assigned to those PMs via PmAssignment
+      const pmAssignments = await prisma.pmAssignment.findMany({
+        where: {
+          pmId: { in: pmIds },
+          assignee: { deletedAt: null },
+        },
+        select: {
+          assignee: { select: analyticsUserSelect },
+        },
+      });
+      const assignedStakeholders = pmAssignments.map((pa) => pa.assignee);
+
+      // Get stakeholders directly onboarded by this supervisor (BA/LCI)
+      const onboardedStakeholders = await prisma.user.findMany({
+        where: {
+          deletedAt: null,
+          onboardedById: scope.actorId,
+          roles: { some: { role: { name: { in: [RoleNames.BA, RoleNames.LCI] } } } },
+        },
+        select: analyticsUserSelect,
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+      });
+
+      // Deduplicate all stakeholders by ID
+      const stakeholderMap = new Map<string, AnalyticsUser>();
+      for (const s of assignedStakeholders) stakeholderMap.set(s.id, s);
+      for (const s of onboardedStakeholders) stakeholderMap.set(s.id, s);
+      const allStakeholders = [...stakeholderMap.values()];
 
       return {
         role,
         summary: {
-          totalAssignedPms: assignedPms.length,
-          totalOnboardedPms: onboardedPms.length,
-          totalOnboardedStakeholders: onboardedStakeholders.length,
-          totalOnboardedBas: countUsersByRole(onboardedStakeholders, RoleNames.BA),
-          totalOnboardedLcis: countUsersByRole(onboardedStakeholders, RoleNames.LCI),
+          totalPms: managedPms.length,
+          totalStakeholders: allStakeholders.length,
+          totalBas: countUsersByRole(allStakeholders, RoleNames.BA),
+          totalLcis: countUsersByRole(allStakeholders, RoleNames.LCI),
         },
-        assignedPms: assignedPms.map(serializeAnalyticsUser),
-        onboardedPms: onboardedPms.map(serializeAnalyticsUser),
-        onboardedStakeholders: onboardedStakeholders.map(serializeAnalyticsUser),
+        managedPms: managedPms.map(serializeAnalyticsUser),
+        stakeholders: allStakeholders.map(serializeAnalyticsUser),
       };
     }
 

@@ -1,6 +1,6 @@
 import { Prisma, RoleName } from '@prisma/client';
 import { RECOMMENDATION_SCORE_THRESHOLD } from '../../common/constants/assessment.constants';
-import { RoleNames, UserStatus } from '../../common/constants/app.constants';
+import { RoleNames, UserStatus, UserStatusType } from '../../common/constants/app.constants';
 import { NotFoundError } from '../../common/errors/http.errors';
 import { prisma } from '../../database/prisma';
 import { ReportRepository } from '../reports/report.repository';
@@ -64,6 +64,10 @@ function countUsersByRole(users: AnalyticsUser[], role: RoleName) {
   return users.filter((user) =>
     user.roles.some(({ role: assignedRole }) => assignedRole.name === role),
   ).length;
+}
+
+function countUsersByStatus(users: AnalyticsUser[], status: UserStatusType) {
+  return users.filter((user) => user.status === status).length;
 }
 
 const reportableStatuses = [
@@ -287,13 +291,13 @@ export const AnalyticsService = {
     };
   },
 
-  async getMyUserStatistics(scope: Scope) {
+  async getMyUserStatistics(scope: Scope, query: UserAnalyticsQuery) {
     const role = analyticsRole(scope);
 
     if (role === RoleNames.ADMIN) {
       return {
         role,
-        summary: await AnalyticsService.getUserStatistics({}),
+        summary: await AnalyticsService.getUserStatistics(query),
       };
     }
 
@@ -340,16 +344,42 @@ export const AnalyticsService = {
       for (const s of onboardedStakeholders) stakeholderMap.set(s.id, s);
       const allStakeholders = [...stakeholderMap.values()];
 
+      const allManagedUsers = [...managedPms, ...allStakeholders];
+
+      const roleFilter = typeof query.role === 'string' ? (query.role as RoleName) : undefined;
+      const statusFilter = typeof query.status === 'string' ? (query.status as UserStatusType) : undefined;
+
+      const filteredUsers = allManagedUsers.filter((user) => {
+        const roleMatch = roleFilter
+          ? user.roles.some(({ role: r }) => r.name === roleFilter)
+          : true;
+        const statusMatch = statusFilter ? user.status === statusFilter : true;
+        return roleMatch && statusMatch;
+      });
+
+      const filteredPms = filteredUsers.filter((u) => u.roles.some((r) => r.role.name === RoleNames.PM));
+      const filteredStakeholders = filteredUsers.filter((u) =>
+        u.roles.some((r) => r.role.name === RoleNames.BA || r.role.name === RoleNames.LCI),
+      );
+
       return {
         role,
         summary: {
-          totalPms: managedPms.length,
-          totalStakeholders: allStakeholders.length,
-          totalBas: countUsersByRole(allStakeholders, RoleNames.BA),
-          totalLcis: countUsersByRole(allStakeholders, RoleNames.LCI),
+          totalUsers: filteredUsers.length,
+          byStatus: {
+            active: countUsersByStatus(filteredUsers, UserStatus.ACTIVE),
+            pending: countUsersByStatus(filteredUsers, UserStatus.PENDING),
+            inactive: countUsersByStatus(filteredUsers, UserStatus.INACTIVE),
+            suspended: countUsersByStatus(filteredUsers, UserStatus.SUSPENDED),
+          },
+          byRole: {
+            [RoleNames.PM]: filteredPms.length,
+            [RoleNames.BA]: countUsersByRole(filteredStakeholders, RoleNames.BA),
+            [RoleNames.LCI]: countUsersByRole(filteredStakeholders, RoleNames.LCI),
+          },
         },
-        managedPms: managedPms.map(serializeAnalyticsUser),
-        stakeholders: allStakeholders.map(serializeAnalyticsUser),
+        managedPms: filteredPms.map(serializeAnalyticsUser),
+        stakeholders: filteredStakeholders.map(serializeAnalyticsUser),
       };
     }
 

@@ -45,7 +45,7 @@ export const AnalyticsController = {
   myUserStatistics: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'My user statistics retrieved successfully.',
-      data: await AnalyticsService.getMyUserStatistics(scope(req)),
+      data: await AnalyticsService.getMyUserStatistics(scope(req), req.query),
     }),
   ),
   assessmentFlowOverview: asyncWrapper(async (req: Request, res: Response) =>

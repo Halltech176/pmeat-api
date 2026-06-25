@@ -37,6 +37,7 @@ analyticsRoutes.get(
   '/users/me',
   authorize('analytics.read'),
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM, RoleNames.BA, RoleNames.LCI),
+  validateRequest({ query: userAnalyticsQuerySchema }),
   AnalyticsController.myUserStatistics,
 );
 analyticsRoutes.get(

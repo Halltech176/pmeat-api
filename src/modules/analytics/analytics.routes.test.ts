@@ -9,7 +9,7 @@ import { createTestUser, getAuthToken } from '../../../tests/helpers/auth.helper
 const app = createApp();
 
 describe('Analytics routes', () => {
-  it('returns role-scoped relationship stats for the authenticated user', async () => {
+  it('returns role-scoped relationship stats for the authenticated user and supports filtering for supervisors', async () => {
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
     const pm = await createTestUser(RoleNames.PM);
     const onboardedPm = await createTestUser(RoleNames.PM);
@@ -24,7 +24,7 @@ describe('Analytics routes', () => {
       data: { regionId: region.id },
     });
     await prisma.user.updateMany({
-      where: { id: { in: [pm.id] } },
+      where: { id: pm.id },
       data: { supervisorId: supervisor.id },
     });
     await prisma.user.updateMany({
@@ -32,6 +32,12 @@ describe('Analytics routes', () => {
       data: {
         onboardedById: supervisor.id,
         onboardedByRole: RoleNames.SUPERVISOR,
+      },
+    });
+    await prisma.user.update({
+      where: { id: onboardedPm.id },
+      data: {
+        status: 'pending',
       },
     });
     await prisma.pmAssignment.createMany({
@@ -48,16 +54,34 @@ describe('Analytics routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.role).toBe(RoleNames.SUPERVISOR);
-        expect(res.body.data.summary).toMatchObject({
-          totalPms: 2,
-          totalStakeholders: 2,
-          totalBas: 1,
-          totalLcis: 1,
+        expect(res.body.data.summary.totalUsers).toBe(4);
+        expect(res.body.data.summary.byStatus).toEqual({
+          active: 3,
+          pending: 1,
+          inactive: 0,
+          suspended: 0,
         });
-        expect(res.body.data.stakeholders).toEqual(
+        expect(res.body.data.summary.byRole).toEqual({ PM: 2, BA: 1, LCI: 1 });
+        expect(res.body.data.managedPms).toHaveLength(2);
+        expect(res.body.data.stakeholders).toHaveLength(2);
+      });
+
+    await request(app)
+      .get('/api/v1/analytics/users/me?role=PM&status=pending')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.role).toBe(RoleNames.SUPERVISOR);
+        expect(res.body.data.summary.totalUsers).toBe(1);
+        expect(res.body.data.summary.byStatus).toEqual({
+          active: 0,
+          pending: 1,
+          inactive: 0,
+          suspended: 0,
+        });
+        expect(res.body.data.managedPms).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
-            expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+            expect.objectContaining({ id: onboardedPm.id, status: 'pending' }),
           ]),
         );
       });

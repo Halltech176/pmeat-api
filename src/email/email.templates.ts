@@ -281,11 +281,11 @@ const baseLayout = `<!doctype html>
       body, table, td, p, a { font-family: Arial, Helvetica, sans-serif; }
       .email-shell { background: #e8eeee; padding: 24px 12px; }
       .email-card { width: 100%; max-width: 640px; background: #ffffff; border-radius: 6px; overflow: hidden; border: 1px solid #d7e4e4; }
-      .email-header { background: #0d2b2b; padding: 28px 32px; }
-      .logo-box { width: 36px; height: 36px; border: 1px solid #2a5252; border-radius: 4px; color: #7aacac; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-align: center; }
+      .email-header { background: #55B6B2; padding: 28px 32px; }
+      .logo-box { width: 36px; height: 36px; border: 1px solid #3a9a96; border-radius: 4px; color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-align: center; }
       .logo-name { color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
-      .logo-org { color: #5a8888; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
-      .header-date { color: #5a8888; font-size: 11px; text-align: right; }
+      .logo-org { color: #1a4a4a; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+      .header-date { color: #1a4a4a; font-size: 11px; text-align: right; }
       .email-strip { background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px; }
       .strip-label { color: #1a4a4a; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
       .email-body { padding: 40px 32px 36px; color: #3a5252; font-size: 14px; line-height: 1.8; }
@@ -302,10 +302,10 @@ const baseLayout = `<!doctype html>
       .detail-label { padding: 14px 16px 6px; color: #5b7676; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
       .detail-value { padding: 0 16px 14px; color: #0d2b2b; font-size: 13px; text-align: left; }
       .cta-cell { padding-top: 16px; }
-      .cta-btn { display: inline-block; padding: 14px 30px; background: #0d2b2b; color: #ffffff !important; text-decoration: none; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-      .cta-btn-urgent { background: #1b5050; }
-      .email-footer { background: #0d2b2b; padding: 24px 32px; color: #4a7070; font-size: 11px; line-height: 1.7; }
-      .footer-logo { color: #7aacac; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; }
+      .cta-btn { display: inline-block; padding: 14px 30px; background: #2E6765; color: #ffffff !important; text-decoration: none; border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+      .cta-btn-urgent { background: #1e4f4d; }
+      .email-footer { background: #55B6B2; padding: 24px 32px; color: #1a4a4a; font-size: 11px; line-height: 1.7; }
+      .footer-logo { color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; }
       @media only screen and (max-width: 680px) {
         .email-shell { padding: 16px 8px !important; }
         .email-header, .email-strip, .email-body, .email-footer { padding-left: 20px !important; padding-right: 20px !important; }
@@ -320,16 +320,16 @@ const baseLayout = `<!doctype html>
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="email-card" style="width: 100%; max-width: 640px; background: #ffffff; border: 1px solid #d7e4e4; border-radius: 6px; overflow: hidden;">
             <tr>
-              <td class="email-header" style="background: #0d2b2b; padding: 28px 32px;">
+              <td class="email-header" style="background: #55B6B2; padding: 28px 32px;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td class="header-stack" style="vertical-align: middle;">
                       <table role="presentation" cellspacing="0" cellpadding="0">
                         <tr>
-                          <td class="logo-box" align="center" valign="middle" style="width: 36px; height: 36px; border: 1px solid #2a5252; border-radius: 4px; color: #7aacac; font-size: 10px; font-weight: 700; letter-spacing: 1px;">PM</td>
+                          <td class="logo-box" align="center" valign="middle" style="width: 36px; height: 36px; border: 1px solid #3a9a96; border-radius: 4px; color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 1px;">PM</td>
                           <td style="padding-left: 12px;">
                             <div class="logo-name" style="color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;">{{appName}}</div>
-                            <div class="logo-org" style="color: #5a8888; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;">Partners Worldwide</div>
+                            <div class="logo-org" style="color: #1a4a4a; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;">Partners Worldwide</div>
                           </td>
                         </tr>
                       </table>
@@ -356,8 +356,8 @@ const baseLayout = `<!doctype html>
               </td>
             </tr>
             <tr>
-              <td class="email-footer" style="background: #0d2b2b; padding: 24px 32px; color: #4a7070; font-size: 11px; line-height: 1.7;">
-                <div class="footer-logo" style="color: #7aacac; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 8px;">{{appName}}</div>
+              <td class="email-footer" style="background: #55B6B2; padding: 24px 32px; color: #1a4a4a; font-size: 11px; line-height: 1.7;">
+                <div class="footer-logo" style="color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 8px;">{{appName}}</div>
                 <div>{{footerText}}</div>
               </td>
             </tr>

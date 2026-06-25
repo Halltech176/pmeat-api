@@ -347,7 +347,8 @@ export const AnalyticsService = {
       const allManagedUsers = [...managedPms, ...allStakeholders];
 
       const roleFilter = typeof query.role === 'string' ? (query.role as RoleName) : undefined;
-      const statusFilter = typeof query.status === 'string' ? (query.status as UserStatusType) : undefined;
+      const statusFilter =
+        typeof query.status === 'string' ? (query.status as UserStatusType) : undefined;
 
       const filteredUsers = allManagedUsers.filter((user) => {
         const roleMatch = roleFilter
@@ -357,7 +358,9 @@ export const AnalyticsService = {
         return roleMatch && statusMatch;
       });
 
-      const filteredPms = filteredUsers.filter((u) => u.roles.some((r) => r.role.name === RoleNames.PM));
+      const filteredPms = filteredUsers.filter((u) =>
+        u.roles.some((r) => r.role.name === RoleNames.PM),
+      );
       const filteredStakeholders = filteredUsers.filter((u) =>
         u.roles.some((r) => r.role.name === RoleNames.BA || r.role.name === RoleNames.LCI),
       );

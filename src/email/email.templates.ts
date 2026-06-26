@@ -282,8 +282,7 @@ const baseLayout = `<!doctype html>
       .email-shell { background: #e8eeee; padding: 24px 12px; }
       .email-card { width: 100%; max-width: 640px; background: #ffffff; border-radius: 6px; overflow: hidden; border: 1px solid #d7e4e4; }
       .email-header { background: #55B6B2; padding: 28px 32px; }
-      .logo-box { width: 40px; height: 40px; border: 2px solid #ffffff; border-radius: 6px; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-align: center; line-height: 36px; }
-      .logo-name { color: #ffffff; font-size: 15px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+      .logo-name { color: #ffffff; font-size: 16px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
       .logo-org { color: #0d2b2b; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
       .header-date { color: #0d2b2b; font-size: 11px; font-weight: 600; text-align: right; }
       .email-strip { background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px; }
@@ -327,16 +326,10 @@ const baseLayout = `<!doctype html>
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td class="header-stack" style="vertical-align: middle;">
-                      <table role="presentation" cellspacing="0" cellpadding="0">
-                        <tr>
-                          <td class="logo-box" align="center" valign="middle" style="width: 40px; height: 40px; border: 2px solid #ffffff; border-radius: 6px; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 1px; line-height: 36px;">PM</td>
-                          <td style="padding-left: 12px;">
-                            <div class="logo-name" style="color: #ffffff; font-size: 15px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;">{{appName}}</div>
-                            <div class="logo-org" style="color: #0d2b2b; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;">Partners Worldwide</div>
-
-                          </td>
-                        </tr>
-                      </table>
+                      <div>
+                        <div class="logo-name" style="color: #ffffff; font-size: 16px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;">{{appName}}</div>
+                        <div class="logo-org" style="color: #0d2b2b; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;">Partners Worldwide</div>
+                      </div>
                     </td>
                     <td class="header-right" align="right" valign="middle" style="vertical-align: middle;">
                     </td>

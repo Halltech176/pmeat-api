@@ -282,12 +282,12 @@ const baseLayout = `<!doctype html>
       .email-shell { background: #e8eeee; padding: 24px 12px; }
       .email-card { width: 100%; max-width: 640px; background: #ffffff; border-radius: 6px; overflow: hidden; border: 1px solid #d7e4e4; }
       .email-header { background: #55B6B2; padding: 28px 32px; }
-      .logo-box { width: 36px; height: 36px; border: 1px solid #3a9a96; border-radius: 4px; color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-align: center; }
-      .logo-name { color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
-      .logo-org { color: #1a4a4a; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
-      .header-date { color: #1a4a4a; font-size: 11px; text-align: right; }
+      .logo-box { width: 40px; height: 40px; border: 2px solid #ffffff; border-radius: 6px; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-align: center; line-height: 36px; }
+      .logo-name { color: #ffffff; font-size: 15px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+      .logo-org { color: #0d2b2b; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+      .header-date { color: #0d2b2b; font-size: 11px; font-weight: 600; text-align: right; }
       .email-strip { background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px; }
-      .strip-label { color: #1a4a4a; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+      .strip-label { color: #0d2b2b; font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
       .email-body { padding: 40px 32px 36px; color: #3a5252; font-size: 14px; line-height: 1.8; }
       .badge { display: inline-block; padding: 6px 12px; border-radius: 2px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 20px; }
       .badge-info { background: #e0efef; color: #0b3a3a; }
@@ -302,10 +302,13 @@ const baseLayout = `<!doctype html>
       .detail-label { padding: 14px 16px 6px; color: #5b7676; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
       .detail-value { padding: 0 16px 14px; color: #0d2b2b; font-size: 13px; text-align: left; }
       .cta-cell { padding-top: 16px; }
-      .cta-btn { display: inline-block; padding: 14px 30px; background: #2E6765; color: #ffffff !important; text-decoration: none; border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+      .cta-btn { display: inline-block; padding: 14px 30px; background: #2E6765; color: #ffffff !important; text-decoration: none; border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; transition: background-color 0.2s ease; }
+      .cta-btn:hover { background: #1e4f4d !important; }
       .cta-btn-urgent { background: #1e4f4d; }
-      .email-footer { background: #55B6B2; padding: 24px 32px; color: #1a4a4a; font-size: 11px; line-height: 1.7; }
-      .footer-logo { color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; }
+      .cta-btn-urgent:hover { background: #0d3a38 !important; }
+      .email-footer { background: #55B6B2; padding: 24px 32px; color: #0d2b2b; font-size: 11px; line-height: 1.7; font-weight: 500; }
+      .footer-logo { color: #ffffff; font-size: 12px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; }
+
       @media only screen and (max-width: 680px) {
         .email-shell { padding: 16px 8px !important; }
         .email-header, .email-strip, .email-body, .email-footer { padding-left: 20px !important; padding-right: 20px !important; }
@@ -326,10 +329,11 @@ const baseLayout = `<!doctype html>
                     <td class="header-stack" style="vertical-align: middle;">
                       <table role="presentation" cellspacing="0" cellpadding="0">
                         <tr>
-                          <td class="logo-box" align="center" valign="middle" style="width: 36px; height: 36px; border: 1px solid #3a9a96; border-radius: 4px; color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 1px;">PM</td>
+                          <td class="logo-box" align="center" valign="middle" style="width: 40px; height: 40px; border: 2px solid #ffffff; border-radius: 6px; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 1px; line-height: 36px;">PM</td>
                           <td style="padding-left: 12px;">
-                            <div class="logo-name" style="color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;">{{appName}}</div>
-                            <div class="logo-org" style="color: #1a4a4a; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;">Partners Worldwide</div>
+                            <div class="logo-name" style="color: #ffffff; font-size: 15px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;">{{appName}}</div>
+                            <div class="logo-org" style="color: #0d2b2b; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;">Partners Worldwide</div>
+
                           </td>
                         </tr>
                       </table>
@@ -343,7 +347,7 @@ const baseLayout = `<!doctype html>
             {{#stripLabel}}
             <tr>
               <td class="email-strip" style="background: #f2f8f8; border-bottom: 1px solid #d8eaea; padding: 12px 32px;">
-                <span class="strip-label" style="color: #1a4a4a; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;">{{stripLabel}}</span>
+                <span class="strip-label" style="color: #0d2b2b; font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;">{{stripLabel}}</span>
               </td>
             </tr>
             {{/stripLabel}}
@@ -356,8 +360,8 @@ const baseLayout = `<!doctype html>
               </td>
             </tr>
             <tr>
-              <td class="email-footer" style="background: #55B6B2; padding: 24px 32px; color: #1a4a4a; font-size: 11px; line-height: 1.7;">
-                <div class="footer-logo" style="color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 8px;">{{appName}}</div>
+              <td class="email-footer" style="background: #55B6B2; padding: 24px 32px; color: #0d2b2b; font-size: 11px; line-height: 1.7; font-weight: 500;">
+                <div class="footer-logo" style="color: #ffffff; font-size: 12px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 8px;">{{appName}}</div>
                 <div>{{footerText}}</div>
               </td>
             </tr>
@@ -370,7 +374,25 @@ const baseLayout = `<!doctype html>
 
 const templateBodies: Record<EmailTemplateName, string> = {
   invite: `
+    {{#isSupervisorRole}}
+    <p class="email-copy">You've been invited to join PMEAT, Partners Worldwide's platform for performance assessments, feedback, and professional development.</p>
+    <p class="email-copy">As a Supervisor, you'll use PMEAT to review assessments, provide comments, and support the development of your assigned Partnership Managers.</p>
+    {{/isSupervisorRole}}
+    {{#isBaRole}}
+    <p class="email-copy">You've been invited to join PMEAT, Partners Worldwide's platform for performance assessments, feedback, and professional development.</p>
+    <p class="email-copy">As a Business Affiliate, you'll use PMEAT to provide feedback that contributes to Partnership Manager assessments and development.</p>
+    {{/isBaRole}}
+    {{#isLciRole}}
+    <p class="email-copy">You've been invited to join PMEAT, Partners Worldwide's platform for performance assessments, feedback, and professional development.</p>
+    <p class="email-copy">As a Local Community Institution representative, you'll use PMEAT to provide feedback that supports Partnership Manager development.</p>
+    {{/isLciRole}}
+    {{#isPmRole}}
+    <p class="email-copy">You've been invited to join PMEAT, Partners Worldwide's platform for performance assessments, feedback, and professional development.</p>
+    <p class="email-copy">As a Partnership Manager, you'll use PMEAT to complete assessments, track your progress, and receive personalised recommendations for growth.</p>
+    {{/isPmRole}}
+    {{#showGenericInvite}}
     <p class="email-copy">You have been invited to join PMEAT, Partners Worldwide's platform for assessments, feedback, performance reviews, and development recommendations.</p>
+    {{/showGenericInvite}}
     <p class="email-copy">To get started, please activate your account by creating your login credentials.</p>
     {{#inviteUrl}}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="cta-cell"><a href="{{inviteUrl}}" class="cta-btn">Activate Account</a></td></tr></table>{{/inviteUrl}}
   `,
@@ -643,6 +665,10 @@ function contextFrom(data: EmailJobData): TemplateContext {
         ? 'true'
         : undefined,
     showGenericWelcome:
+      !normalizedRole || !['PM', 'SUPERVISOR', 'LCI', 'BA'].includes(normalizedRole)
+        ? 'true'
+        : undefined,
+    showGenericInvite:
       !normalizedRole || !['PM', 'SUPERVISOR', 'LCI', 'BA'].includes(normalizedRole)
         ? 'true'
         : undefined,

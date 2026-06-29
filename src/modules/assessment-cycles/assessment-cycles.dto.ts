@@ -33,11 +33,11 @@ const isoDateSchema = z.preprocess((value) => {
   return Number.isNaN(date.valueOf()) ? value : date;
 }, z.date());
 
-const targetRolesSchema = z
+const draftTargetRolesSchema = z
   .array(z.enum(AssessableRoles))
-  .min(1)
-  .refine((roles) => roles.includes(RoleNames.PM), {
-    message: 'PM must be included in targetRoles for every assessment cycle.',
+  .max(3)
+  .refine((roles) => new Set(roles).size === roles.length, {
+    message: 'Target roles must be unique.',
   });
 const regionIdsSchema = z
   .array(uuidSchema)
@@ -104,7 +104,7 @@ export const createAssessmentCycleSchema = z
     sections: z.array(cycleSectionSchema).optional().default([]),
     reviewEndDate: isoDateSchema.optional(),
     regionIds: regionIdsSchema.optional().default([]),
-    targetRoles: targetRolesSchema,
+    targetRoles: draftTargetRolesSchema.optional().default([]),
     status: z.enum(['DRAFT', 'ACTIVE']).optional(),
   })
   .strict()
@@ -221,7 +221,8 @@ export const updateAssessmentCycleSchema = z
     gradeBands: gradeBandsSchema.optional(),
     reviewEndDate: isoDateSchema.optional().nullable(),
     regionIds: regionIdsSchema.optional(),
-    targetRoles: targetRolesSchema.optional(),
+    creationMode: z.enum(CycleCreationModes).optional(),
+    targetRoles: draftTargetRolesSchema.optional(),
   })
   .strict()
   .superRefine((cycle, ctx) => {
@@ -458,7 +459,7 @@ export interface CreateAssessmentCycleDto {
   sections?: AssessmentCycleSectionOutput[];
   reviewEndDate?: Date;
   regionIds?: string[];
-  targetRoles: AssessableRole[];
+  targetRoles?: AssessableRole[];
   status?: 'DRAFT' | 'ACTIVE';
 }
 export type UpdateAssessmentCycleDto = z.input<typeof updateAssessmentCycleSchema>;

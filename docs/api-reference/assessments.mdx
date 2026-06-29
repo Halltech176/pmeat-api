@@ -17,8 +17,44 @@ description: Template, cycle, public preview, and attempt route summary.
 - publish, cancel, complete, review
 - share and revoke share
 - section and question management
+- lightweight drafts may omit both `creationMode` and `targetRoles` initially
+- drafts default to `TEMPLATE_BASED`, and `creationMode` may be changed later while still in draft
 - template-based drafts may omit `roleTemplateIds` until update/publish
 - custom section creation accepts `targetRole` or `targetRoles`
+
+## Draft Cycle Payload Guide
+
+### `POST /assessment-cycles`
+
+| Property                   | Required | Notes                                                                                                                         |
+| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `name`                     | Yes      | Human-readable cycle title.                                                                                                   |
+| `description`              | No       | Optional summary shown in admin/UI lists.                                                                                     |
+| `frequency`                | Yes      | One of `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`.                                                                     |
+| `startDate`                | Yes      | Assessment window start.                                                                                                      |
+| `endDate`                  | Yes      | Assessment window end; must be after `startDate` and not in the past.                                                         |
+| `creationMode`             | No       | Defaults to `TEMPLATE_BASED`. Can be changed later while the cycle is still `DRAFT`.                                          |
+| `targetRoles`              | No       | Drafts may start empty. Publish requires valid roles and must include `PM`.                                                   |
+| `roleTemplateIds`          | No       | Optional draft-time map like `{ "PM": "<uuid>" }`. Required for every targeted role before publishing a template-based cycle. |
+| `sections`                 | No       | Only used for `CUSTOM` cycles. Add later with section/question endpoints if preferred.                                        |
+| `classificationThresholds` | No       | Custom-cycle scoring thresholds. Validated strictly at publish time.                                                          |
+| `phiAllocation`            | No       | Custom-cycle PHI weighting. Validated strictly at publish time.                                                               |
+| `gradeBands`               | No       | Custom-cycle grade mapping. Validated strictly at publish time.                                                               |
+| `reviewEndDate`            | No       | Optional supervisor review cutoff. Defaults to 7 days after `endDate`.                                                        |
+| `regionIds`                | No       | Optional region scope. Empty means global scope.                                                                              |
+| `frontendUrl`              | No       | Optional frontend entry URL used in notifications and deep links.                                                             |
+| `status`                   | No       | `DRAFT` by default. `ACTIVE` is allowed only when the cycle is already publishable.                                           |
+
+### `PATCH /assessment-cycles/:id`
+
+| Property                                                       | When to use it                            | Notes                                                       |
+| -------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| `creationMode`                                                 | Choose `CUSTOM` or `TEMPLATE_BASED` later | Only editable while the cycle is `DRAFT`.                   |
+| `targetRoles`                                                  | Add or refine audience later              | Drafts may keep this empty until publish-time validation.   |
+| `roleTemplateIds`                                              | Attach templates after draft creation     | Only meaningful for `TEMPLATE_BASED` drafts.                |
+| `name`, `description`, `startDate`, `endDate`, `reviewEndDate` | Basic draft scheduling updates            | Date validation still applies immediately.                  |
+| `classificationThresholds`, `phiAllocation`, `gradeBands`      | Configure custom scoring                  | Only editable directly when the effective mode is `CUSTOM`. |
+| `regionIds`, `frontendUrl`                                     | Scope and app-link updates                | Safe to defer until later in draft authoring.               |
 
 ## Public preview
 
@@ -39,8 +75,8 @@ description: Template, cycle, public preview, and attempt route summary.
 
 ## Recommended integration sequence
 
-1. Create draft cycle.
-2. Update draft with `roleTemplateIds` if template-based.
+1. Create a draft cycle with the minimal scheduling fields.
+2. Update draft with `creationMode`, `targetRoles`, and `roleTemplateIds` or custom structure when ready.
 3. Publish cycle.
 4. Discover participant work with `GET /assessment-cycles/active/me`.
 5. Start, save, and submit attempts.

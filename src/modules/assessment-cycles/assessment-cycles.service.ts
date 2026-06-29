@@ -804,9 +804,10 @@ async function validateDraft(cycle: {
   endDate: Date;
   regionIds?: string[];
   regions?: Array<{ region: { id: string } }>;
+  roleTemplateIds?: unknown;
 }) {
   AssessmentCyclePolicy.validateCycle(cycle);
-  AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
+  AssessmentCyclePolicy.assertDraftTargetRoles(cycle.targetRoles);
   assertEndDateNotPast(cycle.endDate);
   await assertRegionScopeValid(scopedRegionIds(cycle));
   await assertProvidedCycleTemplatesActive(cycle);
@@ -817,6 +818,7 @@ export const AssessmentCycleService = {
     const normalized = withDefaultReviewEndDate({
       ...dto,
       creationMode: dto.creationMode ?? 'TEMPLATE_BASED',
+      targetRoles: dto.targetRoles ?? [],
       regionIds: dto.regionIds ?? [],
       sections: dto.sections ?? [],
     });
@@ -875,17 +877,31 @@ export const AssessmentCycleService = {
   async updateAssessmentCycle(id: string, dto: UpdateAssessmentCycleDto, actorId: string) {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertEditable(existing, dto);
-    if (dto.classificationThresholds && existing.creationMode !== 'CUSTOM') {
+    const nextCreationMode = dto.creationMode ?? existing.creationMode;
+    if (dto.classificationThresholds && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError(
         'Classification thresholds can only be edited directly on custom cycles.',
       );
     }
+    if (dto.phiAllocation && nextCreationMode !== 'CUSTOM') {
+      throw UnprocessableError('PHI allocation can only be edited directly on custom cycles.');
+    }
+    if (dto.gradeBands && nextCreationMode !== 'CUSTOM') {
+      throw UnprocessableError('Grade bands can only be edited directly on custom cycles.');
+    }
     const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, dto));
+    const nextDraftValidationCycle =
+      existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM' && !dto.roleTemplateIds
+        ? { ...next, roleTemplateIds: {} }
+        : next;
     AssessmentCyclePolicy.validateCycle(next);
     if (dto.endDate instanceof Date) assertEndDateNotPast(dto.endDate);
-    if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
-    if (dto.targetRoles || dto.roleTemplateIds) {
-      await assertCycleTemplatesActive(next);
+    if (dto.targetRoles) AssessmentCyclePolicy.assertDraftTargetRoles(dto.targetRoles);
+    if (
+      existing.status === 'DRAFT' &&
+      (dto.creationMode || dto.targetRoles || dto.roleTemplateIds)
+    ) {
+      await assertProvidedCycleTemplatesActive(nextDraftValidationCycle);
     }
 
     if (

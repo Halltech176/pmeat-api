@@ -164,6 +164,56 @@ describe('AssessmentCycleService', () => {
     ).resolves.toHaveProperty('status', 'SCHEDULED');
   });
 
+  it('supports lightweight draft creation and selecting creation mode later', async () => {
+    const { actor, template } = await seedContext();
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Lightweight Draft',
+        frequency: 'AD_HOC',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+      },
+      actor.id,
+    );
+
+    expect(created).toMatchObject({
+      status: 'DRAFT',
+      creationMode: 'TEMPLATE_BASED',
+      targetRoles: [],
+      roleTemplateIds: {},
+    });
+
+    const custom = await AssessmentCycleService.updateAssessmentCycle(
+      created.id,
+      { creationMode: 'CUSTOM', targetRoles: [RoleNames.PM] },
+      actor.id,
+    );
+
+    expect(custom).toMatchObject({
+      creationMode: 'CUSTOM',
+      targetRoles: [RoleNames.PM],
+      roleTemplateIds: {},
+    });
+
+    const templateBased = await AssessmentCycleService.updateAssessmentCycle(
+      created.id,
+      {
+        creationMode: 'TEMPLATE_BASED',
+        targetRoles: [RoleNames.PM],
+        roleTemplateIds: { PM: template.id },
+      },
+      actor.id,
+    );
+
+    expect(templateBased).toMatchObject({
+      creationMode: 'TEMPLATE_BASED',
+      targetRoles: [RoleNames.PM],
+      roleTemplateIds: { PM: template.id },
+    });
+    expect(templateBased.sections).toHaveLength(1);
+  });
+
   it('creates a region-scoped draft cycle', async () => {
     const { region, actor, template } = await seedContext();
 
@@ -850,15 +900,17 @@ describe('AssessmentCycleService', () => {
       ),
     ).rejects.toThrow('Target roles must contain only valid assessment-taking roles.');
 
+    const missingPmDraft = await AssessmentCycleService.createAssessmentCycle(
+      {
+        ...cycle(template.id),
+        targetRoles: [RoleNames.BA, RoleNames.LCI] as never,
+        roleTemplateIds: { BA: template.id, LCI: template.id },
+      },
+      actor.id,
+    );
+
     await expect(
-      AssessmentCycleService.createAssessmentCycle(
-        {
-          ...cycle(template.id),
-          targetRoles: [RoleNames.BA, RoleNames.LCI] as never,
-          roleTemplateIds: { BA: template.id, LCI: template.id },
-        },
-        actor.id,
-      ),
+      AssessmentCycleService.publishAssessmentCycle(missingPmDraft.id, actor.id),
     ).rejects.toThrow('PM must be included in targetRoles for every assessment cycle.');
   });
 

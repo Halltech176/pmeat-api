@@ -66,10 +66,39 @@ Generated from Express routers. Total: **122**.
 - `DELETE /api/v1/assessment-templates/questions/:id` - Delete /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-cycles` - List assessment-cycle snapshots and lifecycle status.
 - `GET /api/v1/assessment-cycles/active/me` - List active cycles available to the signed-in user based on participation snapshots and pending feedback assignments.
-- `POST /api/v1/assessment-cycles` - Create a draft, scheduled, or active cycle. Template-based drafts can omit roleTemplateIds until publish time; custom cycles can inline sections, including one payload section targeting multiple roles.
+- `POST /api/v1/assessment-cycles` - Create a draft, scheduled, or active cycle.
+
+Drafts can start lightweight: the UI may send only `name`, `description`, `frequency`, `startDate`, and `endDate` first, then choose `creationMode`, `targetRoles`, and structure later.
+
+| Property | Required | Notes |
+| --- | --- | --- |
+| `name` | Yes | Human-readable cycle title. |
+| `description` | No | Optional summary for admins. |
+| `frequency` | Yes | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`. |
+| `startDate` | Yes | Assessment start timestamp. |
+| `endDate` | Yes | Assessment end timestamp. Must be after `startDate`. |
+| `creationMode` | No | Defaults to `TEMPLATE_BASED`. May be changed later while the cycle is still in `DRAFT`. |
+| `targetRoles` | No | Optional for drafts. Publish requires valid roles and `PM` must be included. |
+| `roleTemplateIds` | No | Needed only for `TEMPLATE_BASED` cycles before publish. |
+| `sections` | No | Inline custom structure for `CUSTOM` cycles. |
+| `classificationThresholds` / `phiAllocation` / `gradeBands` | No | Custom scoring inputs validated fully at publish time. |
+| `reviewEndDate` | No | Defaults to 7 days after `endDate`. |
+| `regionIds` | No | Optional regional scope. |
+| `frontendUrl` | No | Optional app deep link used in notifications. |
 - `GET /api/v1/assessment-cycles/:id` - Retrieve /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `PATCH /api/v1/assessment-cycles/:id` - Update /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `POST /api/v1/assessment-cycles/:id/publish` - Validate and publish a draft cycle. Missing roleTemplateIds, incomplete custom sections, invalid thresholds, or overlaps are rejected here.
+- `PATCH /api/v1/assessment-cycles/:id` - Update a cycle draft or mutable published fields.
+
+This route is the main draft-authoring step after lightweight creation.
+
+| Property | Use | Notes |
+| --- | --- | --- |
+| `creationMode` | Choose `CUSTOM` or `TEMPLATE_BASED` later | Only editable while the cycle is `DRAFT`. |
+| `targetRoles` | Add or revise audience later | Drafts may keep this empty until publish validation. |
+| `roleTemplateIds` | Attach templates later | Used for `TEMPLATE_BASED` drafts. |
+| `name`, `description`, `startDate`, `endDate`, `reviewEndDate` | Basic draft edits | Date validation still applies immediately. |
+| `classificationThresholds`, `phiAllocation`, `gradeBands` | Configure scoring | Editable directly only when the effective mode is `CUSTOM`. |
+| `regionIds`, `frontendUrl` | Scope and deep-link edits | Safe to defer until later in drafting. |
+- `POST /api/v1/assessment-cycles/:id/publish` - Validate and publish a draft cycle. This is where the strict rules apply: targetRoles must be valid and include PM, template-based cycles must have roleTemplateIds for every targeted role, custom cycles must have complete sections/questions, thresholds must be valid, and overlaps are rejected.
 - `POST /api/v1/assessment-cycles/:id/cancel` - Create or execute /assessment-cycles/:id/cancel. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-cycles/:id/complete` - Create or execute /assessment-cycles/:id/complete. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-cycles/:id/review` - Move an active cycle into supervisor review before the scheduled end transition.

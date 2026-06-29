@@ -550,7 +550,7 @@ export const AssessmentCycleRepository = {
         const roleTemplateIds: Partial<Record<RoleName, string>> = requestedRoleTemplateIds ?? {};
         const { thresholdTemplate, copiedSections } = await loadTemplateDraftSnapshot(
           tx,
-          data.targetRoles,
+          data.targetRoles ?? [],
           roleTemplateIds,
         );
         cycle = (await tx.assessmentCycle.create({
@@ -598,14 +598,18 @@ export const AssessmentCycleRepository = {
     });
     if (!existing) return null;
     const { regionIds, updatedById, ...cycleData } = data;
+    const nextCreationMode = cycleData.creationMode ?? existing.creationMode;
     return prisma.$transaction(async (tx) => {
       if (regionIds) {
         await tx.assessmentCycleRegion.deleteMany({ where: { assessmentCycleId: id } });
       }
       if (
-        existing.creationMode === 'TEMPLATE_BASED' &&
         existing.status === 'DRAFT' &&
-        (cycleData.roleTemplateIds || cycleData.targetRoles)
+        nextCreationMode === 'TEMPLATE_BASED' &&
+        (existing.creationMode !== 'TEMPLATE_BASED' ||
+          cycleData.creationMode ||
+          cycleData.roleTemplateIds ||
+          cycleData.targetRoles)
       ) {
         const nextTargetRoles = (cycleData.targetRoles ?? existing.targetRoles) as RoleName[];
         const nextRoleTemplateIds = {
@@ -618,6 +622,14 @@ export const AssessmentCycleRepository = {
           nextRoleTemplateIds,
         );
         await tx.assessmentCycleSection.deleteMany({ where: { cycleId: id } });
+        const thresholdData = thresholdTemplate
+          ? {
+              classificationThresholds:
+                thresholdTemplate.classificationThresholds as Prisma.InputJsonValue,
+              phiAllocation: thresholdTemplate.phiAllocation as Prisma.InputJsonValue,
+              gradeBands: thresholdTemplate.gradeBands as Prisma.InputJsonValue,
+            }
+          : {};
         return (await tx.assessmentCycle.update({
           where: { id },
           data: {
@@ -625,16 +637,20 @@ export const AssessmentCycleRepository = {
             updatedBy: updatedById ? { connect: { id: updatedById } } : undefined,
             regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
             roleTemplateIds: nextRoleTemplateIds as Prisma.InputJsonValue,
-            classificationThresholds: thresholdTemplate
-              ? (thresholdTemplate.classificationThresholds as Prisma.InputJsonValue)
-              : undefined,
-            phiAllocation: thresholdTemplate
-              ? (thresholdTemplate.phiAllocation as Prisma.InputJsonValue)
-              : undefined,
-            gradeBands: thresholdTemplate
-              ? (thresholdTemplate.gradeBands as Prisma.InputJsonValue)
-              : undefined,
+            ...thresholdData,
             sections: copiedSections.length ? { create: copiedSections } : undefined,
+          } as Prisma.AssessmentCycleUpdateInput,
+          include: cycleStructureInclude,
+        })) as IAssessmentCycle;
+      }
+      if (existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM') {
+        return (await tx.assessmentCycle.update({
+          where: { id },
+          data: {
+            ...cycleData,
+            updatedBy: updatedById ? { connect: { id: updatedById } } : undefined,
+            regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
+            roleTemplateIds: {} as Prisma.InputJsonValue,
           } as Prisma.AssessmentCycleUpdateInput,
           include: cycleStructureInclude,
         })) as IAssessmentCycle;

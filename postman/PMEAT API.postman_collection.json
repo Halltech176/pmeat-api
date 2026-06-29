@@ -2150,7 +2150,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PMEAT Quarter 3 Draft\",\n  \"description\": \"Template-based draft created before role templates are fully attached.\",\n  \"frequency\": \"QUARTERLY\",\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"PMEAT Quarter 3 Draft\",\n  \"description\": \"Lightweight draft created before choosing mode or target roles.\",\n  \"frequency\": \"QUARTERLY\",\n  \"startDate\": \"2026-07-01T00:00:00.000Z\",\n  \"endDate\": \"2026-09-30T23:59:59.999Z\",\n  \"reviewEndDate\": \"2026-10-07T23:59:59.999Z\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2167,7 +2167,7 @@
               ],
               "query": []
             },
-            "description": "Create a draft, scheduled, or active cycle. Template-based drafts can omit roleTemplateIds until publish time; custom cycles can inline sections, including one payload section targeting multiple roles."
+            "description": "Create a draft, scheduled, or active cycle.\n\nDrafts can start lightweight: the UI may send only `name`, `description`, `frequency`, `startDate`, and `endDate` first, then choose `creationMode`, `targetRoles`, and structure later.\n\n| Property | Required | Notes |\n| --- | --- | --- |\n| `name` | Yes | Human-readable cycle title. |\n| `description` | No | Optional summary for admins. |\n| `frequency` | Yes | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`. |\n| `startDate` | Yes | Assessment start timestamp. |\n| `endDate` | Yes | Assessment end timestamp. Must be after `startDate`. |\n| `creationMode` | No | Defaults to `TEMPLATE_BASED`. May be changed later while the cycle is still in `DRAFT`. |\n| `targetRoles` | No | Optional for drafts. Publish requires valid roles and `PM` must be included. |\n| `roleTemplateIds` | No | Needed only for `TEMPLATE_BASED` cycles before publish. |\n| `sections` | No | Inline custom structure for `CUSTOM` cycles. |\n| `classificationThresholds` / `phiAllocation` / `gradeBands` | No | Custom scoring inputs validated fully at publish time. |\n| `reviewEndDate` | No | Defaults to 7 days after `endDate`. |\n| `regionIds` | No | Optional regional scope. |\n| `frontendUrl` | No | Optional app deep link used in notifications. |"
           }
         },
         {
@@ -2207,7 +2207,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\"\n  }\n}",
+              "raw": "{\n  \"creationMode\": \"TEMPLATE_BASED\",\n  \"targetRoles\": [\n    \"PM\",\n    \"BA\"\n  ],\n  \"roleTemplateIds\": {\n    \"PM\": \"{{pmTemplateId}}\",\n    \"BA\": \"{{baTemplateId}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2225,7 +2225,7 @@
               ],
               "query": []
             },
-            "description": "Update /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+            "description": "Update a cycle draft or mutable published fields.\n\nThis route is the main draft-authoring step after lightweight creation.\n\n| Property | Use | Notes |\n| --- | --- | --- |\n| `creationMode` | Choose `CUSTOM` or `TEMPLATE_BASED` later | Only editable while the cycle is `DRAFT`. |\n| `targetRoles` | Add or revise audience later | Drafts may keep this empty until publish validation. |\n| `roleTemplateIds` | Attach templates later | Used for `TEMPLATE_BASED` drafts. |\n| `name`, `description`, `startDate`, `endDate`, `reviewEndDate` | Basic draft edits | Date validation still applies immediately. |\n| `classificationThresholds`, `phiAllocation`, `gradeBands` | Configure scoring | Editable directly only when the effective mode is `CUSTOM`. |\n| `regionIds`, `frontendUrl` | Scope and deep-link edits | Safe to defer until later in drafting. |"
           }
         },
         {
@@ -2256,7 +2256,7 @@
               ],
               "query": []
             },
-            "description": "Validate and publish a draft cycle. Missing roleTemplateIds, incomplete custom sections, invalid thresholds, or overlaps are rejected here."
+            "description": "Validate and publish a draft cycle. This is where the strict rules apply: targetRoles must be valid and include PM, template-based cycles must have roleTemplateIds for every targeted role, custom cycles must have complete sections/questions, thresholds must be valid, and overlaps are rejected."
           }
         },
         {

@@ -210,6 +210,65 @@ describe('AssessmentCycle routes', () => {
 
     expect(draft.body.data.roleTemplateIds).toEqual({});
 
+    const lightweightDraft = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Lightweight Draft',
+        description: 'Created before roles or mode are selected.',
+        frequency: 'AD_HOC',
+        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        endDate: new Date(Date.now() + 172_800_000).toISOString(),
+      })
+      .expect(201);
+
+    expect(lightweightDraft.body.data.creationMode).toBe('TEMPLATE_BASED');
+    expect(lightweightDraft.body.data.targetRoles).toEqual([]);
+
+    await request(app)
+      .patch(`/api/v1/assessment-cycles/${lightweightDraft.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM],
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.creationMode).toBe('CUSTOM');
+        expect(res.body.data.targetRoles).toEqual([RoleNames.PM]);
+      });
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${lightweightDraft.body.data.id}/sections`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Late Custom Section',
+        order: 1,
+        audience: 'SELF',
+        questions: [
+          {
+            questionText: 'Was the draft flexible enough?',
+            questionType: 'BOOLEAN',
+            trueOptionValue: 'true',
+            order: 1,
+            options: [
+              { label: 'No', value: 'false', score: 0, order: 1 },
+              { label: 'Yes', value: 'true', score: 1, order: 2 },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${lightweightDraft.body.data.id}/publish`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.creationMode).toBe('CUSTOM');
+        expect(['SCHEDULED', 'ACTIVE']).toContain(res.body.data.status);
+      });
+
     await request(app)
       .post(`/api/v1/assessment-cycles/${draft.body.data.id}/publish`)
       .set('Authorization', `Bearer ${token}`)
@@ -222,6 +281,16 @@ describe('AssessmentCycle routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.roleTemplateIds).toEqual({ PM: template.id, BA: template.id });
+      });
+
+    await request(app)
+      .patch(`/api/v1/assessment-cycles/${draft.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ creationMode: 'CUSTOM' })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.creationMode).toBe('CUSTOM');
+        expect(res.body.data.roleTemplateIds).toEqual({});
       });
 
     const custom = await request(app)

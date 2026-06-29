@@ -42,10 +42,14 @@ export const AssessmentCyclePolicy = {
     if (existing.status === 'CANCELLED') {
       throw ForbiddenError('Cancelled cycles cannot be updated.');
     }
+    if (existing.status !== 'DRAFT' && attempted(dto, ['creationMode'])) {
+      throw UnprocessableError('Only draft cycles can update creationMode');
+    }
 
     if (existing.status === 'ACTIVE') {
       const blocked = attempted(dto, [
         'classificationThresholds',
+        'creationMode',
         'targetRoles',
         'startDate',
         'regionIds',
@@ -58,6 +62,7 @@ export const AssessmentCyclePolicy = {
         'startDate',
         'endDate',
         'classificationThresholds',
+        'creationMode',
         'targetRoles',
         'reviewEndDate',
         'regionIds',
@@ -115,6 +120,16 @@ export const AssessmentCyclePolicy = {
     }
     if (!roles.includes(RoleNames.PM)) {
       throw UnprocessableError('PM must be included in targetRoles for every assessment cycle.');
+    }
+  },
+
+  assertDraftTargetRoles(roles: RoleName[]): void {
+    const allowed = new Set<RoleName>(AssessableRoles);
+    if (roles.some((role) => !allowed.has(role))) {
+      throw UnprocessableError('Target roles must contain only valid assessment-taking roles.');
+    }
+    if (new Set(roles).size !== roles.length) {
+      throw UnprocessableError('Target roles must be unique.');
     }
   },
 };

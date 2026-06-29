@@ -510,113 +510,143 @@ components:
           enum: [active, inactive]
     CreateAssessmentCycleRequest:
       type: object
-      required: [name, frequency, startDate, endDate, targetRoles]
+      required: [name, frequency, startDate, endDate]
       properties:
         name:
           type: string
+          description: Human-readable cycle name.
         description:
           type: string
           nullable: true
+          description: Optional admin-facing summary for this cycle draft.
         frequency:
           type: string
           enum: [QUARTERLY, HALF_YEARLY, ANNUAL, AD_HOC]
+          description: Recurrence label used for reporting and scheduling context.
         startDate:
           type: string
           format: date-time
+          description: Assessment window start timestamp.
         endDate:
           type: string
           format: date-time
+          description: Assessment window end timestamp. Must be after startDate and not in the past.
         creationMode:
           type: string
           enum: [TEMPLATE_BASED, CUSTOM]
+          description: Optional at draft creation. Defaults to TEMPLATE_BASED and may be changed later while the cycle stays in DRAFT.
         roleTemplateIds:
           type: object
-          description: Optional for template-based draft creation. Required for every targeted role before publish or immediate activation.
+          description: Optional at draft time. For TEMPLATE_BASED cycles, provide one template UUID per targeted role before publish or immediate activation.
           additionalProperties:
             type: string
             format: uuid
         frontendUrl:
           type: string
           format: uri
+          description: Optional frontend route used when building notifications and deep links.
         classificationThresholds:
           type: array
+          description: Optional custom-cycle scoring thresholds. Drafts may be incomplete, but publish requires a valid four-band configuration.
           items:
             $ref: '#/components/schemas/GenericObject'
         phiAllocation:
           $ref: '#/components/schemas/GenericObject'
+          description: Optional custom-cycle PHI weighting. Publish validates the final structure.
         gradeBands:
           type: array
+          description: Optional custom-cycle grade mapping. Publish validates the final structure.
           items:
             $ref: '#/components/schemas/GenericObject'
         sections:
           type: array
-          description: Custom cycle sections. Each section may use targetRole or targetRoles; multiple targetRoles are expanded into role-specific stored sections.
+          description: Optional custom-cycle sections. Each section may use targetRole or targetRoles; multiple targetRoles are expanded into role-specific stored sections.
           items:
             $ref: '#/components/schemas/GenericObject'
         reviewEndDate:
           type: string
           format: date-time
+          description: Optional supervisor review cutoff. Defaults to seven days after endDate when omitted.
         regionIds:
           type: array
+          description: Optional region scope. Omit or send an empty array for a global cycle.
           items:
             type: string
             format: uuid
         targetRoles:
           type: array
+          description: Optional at draft creation. Publish requires valid assessable roles and PM must be included.
           items:
             type: string
             enum: [PM, BA, LCI]
         status:
           type: string
           enum: [DRAFT, ACTIVE]
+          description: Defaults to DRAFT. ACTIVE creation succeeds only when the payload is already publishable.
     UpdateAssessmentCycleRequest:
       type: object
       properties:
         name:
           type: string
+          description: Update the cycle name.
         description:
           type: string
           nullable: true
+          description: Update or clear the cycle summary.
         frequency:
           type: string
           enum: [QUARTERLY, HALF_YEARLY, ANNUAL, AD_HOC]
+          description: Update the recurrence label.
         startDate:
           type: string
           format: date-time
+          description: Update the assessment window start timestamp.
         endDate:
           type: string
           format: date-time
+          description: Update the assessment window end timestamp.
+        creationMode:
+          type: string
+          enum: [TEMPLATE_BASED, CUSTOM]
+          description: Select or switch the draft authoring mode later. Only editable while the cycle is still DRAFT.
         frontendUrl:
           type: string
           format: uri
           nullable: true
+          description: Update or clear the frontend deep-link URL.
         roleTemplateIds:
           type: object
-          description: Update or attach template IDs for a template-based draft before publish.
+          description: Attach or revise template IDs for a TEMPLATE_BASED draft before publish.
           additionalProperties:
             type: string
             format: uuid
         classificationThresholds:
           type: array
+          description: Update custom-cycle thresholds. Only editable directly when the effective mode is CUSTOM.
           items:
             $ref: '#/components/schemas/GenericObject'
         phiAllocation:
           $ref: '#/components/schemas/GenericObject'
+          description: Update custom-cycle PHI weighting. Only editable directly when the effective mode is CUSTOM.
         gradeBands:
           type: array
+          description: Update custom-cycle grade mapping. Only editable directly when the effective mode is CUSTOM.
           items:
             $ref: '#/components/schemas/GenericObject'
         reviewEndDate:
           type: string
           format: date-time
           nullable: true
+          description: Update or clear the supervisor review cutoff.
         regionIds:
           type: array
+          description: Replace the current region scope.
           items:
             type: string
             format: uuid
         targetRoles:
           type: array
+          description: Update the targeted respondent roles. Drafts may keep this empty until publish-time validation.
           items:
             type: string
             enum: [PM, BA, LCI]

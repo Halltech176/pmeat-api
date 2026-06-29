@@ -11,8 +11,9 @@ An assessment cycle is the executable snapshot of a questionnaire, audience, dat
 
 ## Creation modes
 
-- `TEMPLATE_BASED`: draft creation can omit `roleTemplateIds`, but every targeted role must have an active template before the cycle can become `ACTIVE` or be published
+- `TEMPLATE_BASED`: draft creation can omit both `targetRoles` and `roleTemplateIds`, but every targeted role must have an active template before the cycle can become `ACTIVE` or be published
 - `CUSTOM`: stores inline sections and questions directly on the cycle
+- Drafts default to `TEMPLATE_BASED`, but admins can switch `creationMode` later while the cycle is still in `DRAFT`
 - Custom sections accept either `targetRole` or `targetRoles`; when multiple target roles are supplied, the API expands one payload section into one stored section per role
 
 ## Publication rules
@@ -38,8 +39,8 @@ An assessment cycle is the executable snapshot of a questionnaire, audience, dat
 
 ## End-to-end lifecycle
 
-1. Admin creates a draft cycle using either `TEMPLATE_BASED` or `CUSTOM`.
-2. For template-based drafts, admin optionally adds `roleTemplateIds` later with `PATCH /assessment-cycles/:id`.
+1. Admin creates a lightweight draft cycle with just core scheduling fields, or chooses `TEMPLATE_BASED` or `CUSTOM` up front.
+2. While the cycle is still in `DRAFT`, admin can add `targetRoles`, switch `creationMode`, and attach `roleTemplateIds` later with `PATCH /assessment-cycles/:id`.
 3. For custom drafts, admin adds sections and questions until every targeted role is covered.
 4. Admin publishes the draft with `POST /assessment-cycles/:id/publish`.
 5. If `startDate` is in the future, the cycle becomes `SCHEDULED`; otherwise it becomes `ACTIVE`.

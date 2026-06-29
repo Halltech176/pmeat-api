@@ -14,6 +14,7 @@ import {
   CreateAssessmentCycleQuestionDto,
   CreateAssessmentCycleQuestionsDto,
   CreateAssessmentCycleSectionDto,
+  CreateAssessmentCycleSectionsDto,
   IAssessmentCycle,
   IAssessmentTemplate,
   UpdateAssessmentCycleQuestionDto,
@@ -237,6 +238,10 @@ function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto[
       },
     }));
   });
+}
+
+function singleOrManySections(dto: CreateAssessmentCycleSectionsDto): CreateAssessmentCycleSectionDto[] {
+  return Array.isArray(dto) ? dto : [dto];
 }
 
 function singleOrManyQuestions(
@@ -985,39 +990,13 @@ export const AssessmentCycleRepository = {
     });
   },
 
-  async addSection(cycleId: string, dto: CreateAssessmentCycleSectionDto, actorId: string) {
-    const requestedTargetRoles: Array<AssessableRole | null> = dto.targetRoles?.length
-      ? dto.targetRoles
-      : dto.targetRole
-        ? [dto.targetRole]
-        : [dto.audience === 'SELF' ? RoleNames.PM : null];
+  async addSection(cycleId: string, dto: CreateAssessmentCycleSectionsDto, actorId: string) {
     await prisma.assessmentCycle.update({
       where: { id: cycleId },
       data: {
         updatedById: actorId,
         sections: {
-          create: requestedTargetRoles.map((targetRole) => ({
-            title: dto.title,
-            description: dto.description,
-            order: dto.order,
-            audience: dto.audience,
-            targetRole,
-            questions: (dto.questions ?? []).length
-              ? {
-                  create: (dto.questions ?? []).map((question) =>
-                    questionCreateData(
-                      {
-                        ...question,
-                        requiresNarrative:
-                          question.requiresNarrative ??
-                          (targetRole ? targetRole === RoleNames.PM : dto.audience === 'SELF'),
-                      } as never,
-                      true,
-                    ),
-                  ),
-                }
-              : undefined,
-          })),
+          create: customSectionCreateData(singleOrManySections(dto)),
         },
       },
     });

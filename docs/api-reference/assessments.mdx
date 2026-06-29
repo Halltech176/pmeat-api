@@ -1,84 +1,491 @@
 ---
 title: Assessments Reference
-description: Template, cycle, public preview, and attempt route summary.
+description: Integration-facing request contracts for templates, cycles, public preview, and attempts.
 ---
 
 # Assessments Reference
 
+This page focuses on the assessment endpoints that frontend and integration clients usually need to build against.
+
 ## Templates
 
-- list, create, get, update, delete
-- activate, draft, deactivate, clone
-- section and question management
+Supported template routes:
+
+- `GET /assessment-templates`
+- `POST /assessment-templates`
+- `GET /assessment-templates/:id`
+- `PATCH /assessment-templates/:id`
+- `DELETE /assessment-templates/:id`
+- `POST /assessment-templates/:id/activate`
+- `POST /assessment-templates/:id/draft`
+- `POST /assessment-templates/:id/deactivate`
+- `POST /assessment-templates/:id/clone`
+- `POST /assessment-templates/:id/sections`
+- `PATCH /assessment-templates/sections/:id`
+- `DELETE /assessment-templates/sections/:id`
+- `POST /assessment-templates/sections/:id/questions`
+- `PATCH /assessment-templates/questions/:id`
+- `DELETE /assessment-templates/questions/:id`
+
+### `POST /assessment-templates`
+
+Creates a new assessment template.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `name` | string | Yes | 2 to 120 characters |
+| `description` | string | No | 3 to 500 characters when provided |
+| `targetRoles` | string[] | No | Up to 3 values from `PM`, `BA`, `LCI` |
+| `classificationThresholds` | array | No | See scoring config below |
+| `phiAllocation` | object | No | See scoring config below |
+| `gradeBands` | array | No | See scoring config below |
+| `sections` | array | No | Uses the template section create body below |
+
+Rules:
+
+- section `order` must be unique and sequential across the template
+- question `order` must be unique and sequential within each section
+
+### Template Section Create Body
+
+Used by `POST /assessment-templates/:id/sections` and by inline `sections` in `POST /assessment-templates`.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `title` | string | Yes | 2 to 120 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `order` | integer | Yes | Positive integer; sequential within the template |
+| `questions` | array | No | Uses the create question body below |
+
+Example:
+
+```json
+{
+  "title": "Self Assessment",
+  "description": "Questions answered by the PM.",
+  "order": 1,
+  "questions": [
+    {
+      "questionText": "How effectively did you manage stakeholder communication?",
+      "description": "Rate the overall quality of communication.",
+      "helpText": "Use concrete examples from the cycle.",
+      "narrativePrompt": "Describe one communication outcome that supports your rating.",
+      "requiresNarrative": true,
+      "questionType": "RATING",
+      "scoringMode": "MANUAL",
+      "isRequired": true,
+      "order": 1,
+      "scaleSize": 5,
+      "options": [
+        { "label": "Poor", "value": "poor", "score": 1, "order": 1 },
+        { "label": "Fair", "value": "fair", "score": 2, "order": 2 },
+        { "label": "Average", "value": "average", "score": 3, "order": 3 },
+        { "label": "Good", "value": "good", "score": 4, "order": 4 },
+        { "label": "Excellent", "value": "excellent", "score": 5, "order": 5 }
+      ]
+    }
+  ]
+}
+```
+
+### Template Section Update Body
+
+Used by `PATCH /assessment-templates/sections/:id`.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `title` | string | No | 2 to 120 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `order` | integer | No | Positive integer |
+
+Rules:
+
+- only `DRAFT` templates can be structurally changed
+- if the template is already used by one or more cycles, `order` cannot be changed
 
 ## Cycles
 
-- list, active-for-me, create, get, update
-- publish, cancel, complete, review
-- share and revoke share
-- section and question management
-- lightweight drafts may omit both `creationMode` and `targetRoles` initially
-- drafts default to `TEMPLATE_BASED`, and `creationMode` may be changed later while still in draft
-- template-based drafts may omit `roleTemplateIds` until update/publish
-- custom section creation accepts `targetRole` or `targetRoles`
+Supported cycle routes:
 
-## Draft Cycle Payload Guide
+- `GET /assessment-cycles`
+- `GET /assessment-cycles/active/me`
+- `POST /assessment-cycles`
+- `GET /assessment-cycles/:id`
+- `PATCH /assessment-cycles/:id`
+- `POST /assessment-cycles/:id/publish`
+- `POST /assessment-cycles/:id/cancel`
+- `POST /assessment-cycles/:id/complete`
+- `POST /assessment-cycles/:id/review`
+- `POST /assessment-cycles/:id/share`
+- `DELETE /assessment-cycles/:id/share`
+- `DELETE /assessment-cycles/:id`
+- `POST /assessment-cycles/:id/sections`
+- `PATCH /assessment-cycles/sections/:id`
+- `DELETE /assessment-cycles/sections/:id`
+- `POST /assessment-cycles/sections/:id/questions`
+- `PATCH /assessment-cycles/questions/:id`
+- `DELETE /assessment-cycles/questions/:id`
 
 ### `POST /assessment-cycles`
 
-| Property                   | Required | Notes                                                                                                                         |
-| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `name`                     | Yes      | Human-readable cycle title.                                                                                                   |
-| `description`              | No       | Optional summary shown in admin/UI lists.                                                                                     |
-| `frequency`                | Yes      | One of `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`.                                                                     |
-| `startDate`                | Yes      | Assessment window start.                                                                                                      |
-| `endDate`                  | Yes      | Assessment window end; must be after `startDate` and not in the past.                                                         |
-| `creationMode`             | No       | Defaults to `TEMPLATE_BASED`. Can be changed later while the cycle is still `DRAFT`.                                          |
-| `targetRoles`              | No       | Drafts may start empty. Publish requires valid roles and must include `PM`.                                                   |
-| `roleTemplateIds`          | No       | Optional draft-time map like `{ "PM": "<uuid>" }`. Required for every targeted role before publishing a template-based cycle. |
-| `sections`                 | No       | Only used for `CUSTOM` cycles. Add later with section/question endpoints if preferred.                                        |
-| `classificationThresholds` | No       | Custom-cycle scoring thresholds. Validated strictly at publish time.                                                          |
-| `phiAllocation`            | No       | Custom-cycle PHI weighting. Validated strictly at publish time.                                                               |
-| `gradeBands`               | No       | Custom-cycle grade mapping. Validated strictly at publish time.                                                               |
-| `reviewEndDate`            | No       | Optional supervisor review cutoff. Defaults to 7 days after `endDate`.                                                        |
-| `regionIds`                | No       | Optional region scope. Empty means global scope.                                                                              |
-| `frontendUrl`              | No       | Optional frontend entry URL used in notifications and deep links.                                                             |
-| `status`                   | No       | `DRAFT` by default. `ACTIVE` is allowed only when the cycle is already publishable.                                           |
+Creates a draft cycle or, when the payload is already publishable, an immediate active cycle.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `name` | string | Yes | 2 to 120 characters |
+| `description` | string | No | 3 to 500 characters when provided |
+| `frequency` | enum | Yes | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, `AD_HOC` |
+| `startDate` | ISO 8601 datetime | Yes | Must be before `endDate` |
+| `endDate` | ISO 8601 datetime | Yes | Cannot be in the past |
+| `creationMode` | enum | No | `TEMPLATE_BASED` or `CUSTOM`; defaults to `TEMPLATE_BASED` |
+| `roleTemplateIds` | object | No | Template-based cycles only; keys may include `PM`, `BA`, `LCI`, each with one template UUID |
+| `frontendUrl` | string | No | Optional app deep link |
+| `classificationThresholds` | array | No | Custom cycles only |
+| `phiAllocation` | object | No | Custom cycles only |
+| `gradeBands` | array | No | Custom cycles only |
+| `sections` | array | No | Custom cycles only; uses the cycle section create body below |
+| `reviewEndDate` | ISO 8601 datetime | No | Review cutoff |
+| `regionIds` | string[] | No | Unique UUIDs; maximum 100 |
+| `targetRoles` | string[] | No | Up to 3 unique values from `PM`, `BA`, `LCI` |
+| `status` | enum | No | `DRAFT` or `ACTIVE` |
+
+Rules:
+
+- `TEMPLATE_BASED` cycles cannot include inline `sections`, `classificationThresholds`, `phiAllocation`, or `gradeBands`
+- `CUSTOM` cycles cannot include `roleTemplateIds`
+- immediate `ACTIVE` creation works only when the cycle is already publishable
 
 ### `PATCH /assessment-cycles/:id`
 
-| Property                                                       | When to use it                            | Notes                                                       |
-| -------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------- |
-| `creationMode`                                                 | Choose `CUSTOM` or `TEMPLATE_BASED` later | Only editable while the cycle is `DRAFT`.                   |
-| `targetRoles`                                                  | Add or refine audience later              | Drafts may keep this empty until publish-time validation.   |
-| `roleTemplateIds`                                              | Attach templates after draft creation     | Only meaningful for `TEMPLATE_BASED` drafts.                |
-| `name`, `description`, `startDate`, `endDate`, `reviewEndDate` | Basic draft scheduling updates            | Date validation still applies immediately.                  |
-| `classificationThresholds`, `phiAllocation`, `gradeBands`      | Configure custom scoring                  | Only editable directly when the effective mode is `CUSTOM`. |
-| `regionIds`, `frontendUrl`                                     | Scope and app-link updates                | Safe to defer until later in draft authoring.               |
+Updates draft fields or the subset of mutable lifecycle fields allowed by the service.
 
-## Public preview
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `name` | string | No | 2 to 120 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `frequency` | enum | No | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, `AD_HOC` |
+| `startDate` | ISO 8601 datetime | No | Must remain valid for lifecycle rules |
+| `endDate` | ISO 8601 datetime | No | Cannot be in the past |
+| `frontendUrl` | string or null | No | App deep link |
+| `roleTemplateIds` | object | No | Keys may include `PM`, `BA`, `LCI`, each with one template UUID |
+| `classificationThresholds` | array | No | Same schema as create |
+| `phiAllocation` | object | No | Same schema as create |
+| `gradeBands` | array | No | Same schema as create |
+| `reviewEndDate` | ISO 8601 datetime or null | No | Review cutoff |
+| `regionIds` | string[] | No | Unique UUIDs; maximum 100 |
+| `creationMode` | enum | No | `TEMPLATE_BASED` or `CUSTOM` |
+| `targetRoles` | string[] | No | Up to 3 unique values from `PM`, `BA`, `LCI` |
+
+Rules:
+
+- completed cycles cannot be updated
+- cancelled cycles cannot be updated
+- only `DRAFT` cycles can change `creationMode`
+- structural edits are not done through this route; use the section and question routes below
+
+### Cycle Section Create Body
+
+Used by `POST /assessment-cycles/:id/sections` and by inline `sections` in `POST /assessment-cycles` when `creationMode` is `CUSTOM`.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `title` | string | Yes | 2 to 120 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `order` | integer | Yes | Positive integer |
+| `questions` | array | No | Uses the create question body below |
+| `audience` | enum | No | `SELF` or `STAKEHOLDER`; defaults to `SELF` |
+| `targetRole` | enum | No | One of `PM`, `BA`, `LCI` |
+| `targetRoles` | string[] | No | 1 to 3 unique values from `PM`, `BA`, `LCI` |
+
+Rules:
+
+- cycle structure can only be changed while the cycle is in `DRAFT`
+- if both `targetRole` and `targetRoles` are sent, `targetRoles` must include `targetRole`
+- for custom cycles, one request section with multiple `targetRoles` is expanded into separate stored role-specific sections
+- `order` must be unique and sequential within each effective group
+
+Example:
+
+```json
+{
+  "title": "Stakeholder Feedback",
+  "description": "Questions answered by BA or LCI stakeholders.",
+  "order": 1,
+  "audience": "STAKEHOLDER",
+  "targetRoles": ["BA", "LCI"],
+  "questions": [
+    {
+      "questionText": "How effective was the PM in follow-through?",
+      "description": "Use the most recent cycle as your reference.",
+      "helpText": "Consider timeliness, clarity, and consistency.",
+      "narrativePrompt": "Describe one example that supports your answer.",
+      "requiresNarrative": true,
+      "questionType": "BOOLEAN",
+      "scoringMode": "MANUAL",
+      "isRequired": true,
+      "order": 1,
+      "trueOptionValue": "yes",
+      "options": [
+        { "label": "Yes", "value": "yes", "score": 1, "order": 1 },
+        { "label": "No", "value": "no", "score": 0, "order": 2 }
+      ]
+    }
+  ]
+}
+```
+
+### Cycle Section Update Body
+
+Used by `PATCH /assessment-cycles/sections/:id`.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `title` | string | No | 2 to 120 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `order` | integer | No | Positive integer |
+
+Rules:
+
+- cycle structure can only be changed while the cycle is in `DRAFT`
+
+## Question Bodies
+
+### Create Question Body
+
+Used by:
+
+- `POST /assessment-templates/sections/:id/questions`
+- `POST /assessment-cycles/sections/:id/questions`
+- inline `questions` inside template or cycle section create payloads
+
+The request body can be either:
+
+- one question object
+- a non-empty array of question objects
+
+Question object fields:
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `questionText` | string | Yes | 2 to 500 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `helpText` | string or null | No | 3 to 500 characters when provided |
+| `narrativePrompt` | string or null | No | 3 to 500 characters when provided |
+| `requiresNarrative` | boolean | No | Defaults from audience/target role when omitted |
+| `questionType` | enum | Yes | `RATING`, `BOOLEAN`, `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `DROPDOWN` |
+| `scoringMode` | enum | No | `NONE` or `MANUAL`; defaults to `MANUAL` |
+| `isRequired` | boolean | No | Defaults to `true` |
+| `order` | integer | Yes | Positive integer; unique within the section |
+| `scaleSize` | integer | Conditional | Required for `RATING`; minimum `2` |
+| `trueOptionValue` | string | Conditional | Required for `BOOLEAN` |
+| `options` | array | Yes | See option fields below |
+
+Option fields:
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `label` | string | Yes | 2 to 120 characters |
+| `value` | string | No | 1 to 80 characters; backend derives one from `label` when omitted |
+| `score` | number | Yes | Numeric score for the option |
+| `order` | integer | Yes | Positive integer; unique within the question |
+
+Question rules:
+
+- each question `order` inside the same create request must be unique
+- `options` must not be empty
+- option `value` must be unique within the question when explicitly sent
+- `RATING` questions must include `scaleSize`, and `options.length` must equal `scaleSize`
+- `BOOLEAN` questions must define exactly 2 options, and `trueOptionValue` must match one option `value`
+- `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, and `DROPDOWN` questions must define at least 2 options
+- `minScore`, `maxScore`, `minLabel`, and `maxLabel` are not supported
+
+Example: single question body
+
+```json
+{
+  "questionText": "How would you rate delivery quality?",
+  "description": "Choose the rating that best reflects the overall outcome.",
+  "helpText": "Base your answer on this cycle only.",
+  "narrativePrompt": "Describe one delivery result that supports your rating.",
+  "requiresNarrative": true,
+  "questionType": "RATING",
+  "scoringMode": "MANUAL",
+  "isRequired": true,
+  "order": 1,
+  "scaleSize": 5,
+  "options": [
+    { "label": "Poor", "value": "poor", "score": 1, "order": 1 },
+    { "label": "Fair", "value": "fair", "score": 2, "order": 2 },
+    { "label": "Average", "value": "average", "score": 3, "order": 3 },
+    { "label": "Good", "value": "good", "score": 4, "order": 4 },
+    { "label": "Excellent", "value": "excellent", "score": 5, "order": 5 }
+  ]
+}
+```
+
+Example: array body
+
+```json
+[
+  {
+    "questionText": "Was the PM responsive?",
+    "questionType": "BOOLEAN",
+    "scoringMode": "MANUAL",
+    "isRequired": true,
+    "order": 1,
+    "trueOptionValue": "yes",
+    "options": [
+      { "label": "Yes", "value": "yes", "score": 1, "order": 1 },
+      { "label": "No", "value": "no", "score": 0, "order": 2 }
+    ]
+  },
+  {
+    "questionText": "Which area needs the most improvement?",
+    "questionType": "DROPDOWN",
+    "scoringMode": "MANUAL",
+    "isRequired": true,
+    "order": 2,
+    "options": [
+      { "label": "Communication", "value": "communication", "score": 1, "order": 1 },
+      { "label": "Planning", "value": "planning", "score": 2, "order": 2 },
+      { "label": "Escalation", "value": "escalation", "score": 3, "order": 3 }
+    ]
+  }
+]
+```
+
+### `POST /assessment-cycles/sections/:id/questions`
+
+Adds one or many questions to one draft cycle section.
+
+Extra route rules:
+
+- cycle structure can only be changed while the cycle is in `DRAFT`
+- if a question omits `requiresNarrative`, the default becomes `true` for `PM` or `SELF` sections, otherwise `false`
+- if a question requires narrative and omits `narrativePrompt`, the backend supplies a default prompt
+- question `order` must remain unique within the destination section
+
+### `POST /assessment-templates/sections/:id/questions`
+
+Adds one or many questions to one draft template section.
+
+Extra route rules:
+
+- only `DRAFT` templates can be changed
+- if the template is already used by one or more cycles, question creation is rejected and the template must be cloned first
+- if a question omits `requiresNarrative`, the default becomes `true` when the template targets `PM`, otherwise `false`
+
+### Update Question Body
+
+Used by:
+
+- `PATCH /assessment-templates/questions/:id`
+- `PATCH /assessment-cycles/questions/:id`
+
+This payload accepts any subset of the following fields:
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `questionText` | string | No | 2 to 500 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `helpText` | string or null | No | 3 to 500 characters when provided |
+| `narrativePrompt` | string or null | No | 3 to 500 characters when provided |
+| `requiresNarrative` | boolean | No | Whether narrative evidence is required |
+| `questionType` | enum | No | `RATING`, `BOOLEAN`, `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `DROPDOWN` |
+| `scoringMode` | enum | No | `NONE` or `MANUAL` |
+| `isRequired` | boolean | No | Whether the answer is mandatory |
+| `order` | integer | No | Positive integer |
+| `scaleSize` | integer | No | Only for `RATING` |
+| `trueOptionValue` | string | No | Only for `BOOLEAN` |
+| `options` | array | No | Replaces the full final option set when sent |
+
+Rules:
+
+- when changing `questionType`, send the dependent fields that match the new type in the same request
+- if `options` is sent on cycle question update, the backend deletes the old options and recreates the full list you provide
+- question `order` must remain unique within the section
+
+Template-specific update rules:
+
+- only `DRAFT` templates can be changed
+- if the template is already used by one or more cycles, these fields cannot be changed: `questionText`, `questionType`, `scoringMode`, `requiresNarrative`, `isRequired`, `order`, `scaleSize`, `trueOptionValue`, and `options`
+
+Cycle-specific update rules:
+
+- cycle structure can only be changed while the cycle is in `DRAFT`
+
+## Public Preview
 
 - `GET /public/assessment-cycles/:token`
 
+The `token` path parameter must be exactly 64 characters.
+
 ## Attempts
 
-- start
-- my attempts
-- my attempt by ID
-- save responses
-- answer AI follow-up
-- submit
-- cycle roster
-- cycle aggregation
-- cycle progress
-- global list and detail
+Supported attempt routes:
 
-## Recommended integration sequence
+- `POST /assessment-attempts/start`
+- `GET /assessment-attempts/me`
+- `GET /assessment-attempts/me/:id`
+- `PATCH /assessment-attempts/:id/responses`
+- `PATCH /assessment-attempts/:id/follow-up-responses/:followUpId`
+- `POST /assessment-attempts/:id/submit`
+- `GET /assessment-attempts/cycle/:id`
+- `GET /assessment-attempts/cycle/:id/aggregation`
+- `GET /assessment-attempts/cycle/:id/progress`
+- `GET /assessment-attempts`
+- `GET /assessment-attempts/:id`
 
-1. Create a draft cycle with the minimal scheduling fields.
-2. Update draft with `creationMode`, `targetRoles`, and `roleTemplateIds` or custom structure when ready.
-3. Publish cycle.
+### `PATCH /assessment-attempts/:id/responses`
+
+The save route accepts either:
+
+```json
+{
+  "response": {
+    "cycleQuestionId": "uuid",
+    "ratingValue": 4,
+    "narrativeEvidence": "At least 20 characters when narrative is required."
+  }
+}
+```
+
+Or:
+
+```json
+{
+  "responses": [
+    {
+      "cycleQuestionId": "uuid",
+      "selectedOptionValue": "communication",
+      "narrativeEvidence": "Evidence text"
+    }
+  ]
+}
+```
+
+Response object fields:
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `cycleQuestionId` | string | Yes | Question UUID |
+| `ratingValue` | integer | Conditional | Use for `RATING` questions |
+| `booleanValue` | boolean | Conditional | Use for `BOOLEAN` questions |
+| `selectedOptionValue` | string | Conditional | Use for `SINGLE_CHOICE` and `DROPDOWN` questions |
+| `selectedOptionValues` | string[] | Conditional | Use for `MULTIPLE_CHOICE` questions |
+| `narrativeEvidence` | string | Conditional | Required when the question requires narrative evidence |
+
+Rules:
+
+- `responses` is intentionally limited to one logical response item at a time
+- the value field must match the target question type
+- submitted option values must exist on the target question
+
+## Recommended Integration Sequence
+
+1. Create a draft cycle with the minimum scheduling fields.
+2. Update the draft with `creationMode`, `targetRoles`, and either `roleTemplateIds` or custom sections/questions.
+3. Publish the cycle.
 4. Discover participant work with `GET /assessment-cycles/active/me`.
 5. Start, save, and submit attempts.
-6. Track status with cycle progress and aggregation endpoints.
-7. Generate reports after submissions and review.
+6. Track cycle progress and aggregation after submissions begin.

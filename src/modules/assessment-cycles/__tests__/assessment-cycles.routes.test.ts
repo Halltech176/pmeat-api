@@ -386,6 +386,83 @@ describe('AssessmentCycle routes', () => {
           ]),
         );
       });
+
+    const batchDraft = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Custom Batch Route Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        endDate: new Date(Date.now() + 172_800_000).toISOString(),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${batchDraft.body.data.id}/sections`)
+      .set('Authorization', `Bearer ${token}`)
+      .send([
+        {
+          title: 'BA Stakeholder Feedback',
+          order: 1,
+          audience: 'STAKEHOLDER',
+          targetRole: RoleNames.BA,
+        },
+        {
+          title: 'BA Follow-up',
+          order: 2,
+          audience: 'STAKEHOLDER',
+          targetRole: RoleNames.BA,
+          questions: [
+            {
+              questionText: 'How effectively did the PM coordinate delivery?',
+              questionType: 'RATING',
+              order: 1,
+              scaleSize: 5,
+              requiresNarrative: true,
+              isRequired: true,
+              options: [
+                { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+                { label: 'Poor', value: 'poor', score: 2, order: 2 },
+                { label: 'Average', value: 'average', score: 3, order: 3 },
+                { label: 'Good', value: 'good', score: 4, order: 4 },
+                { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+              ],
+            },
+          ],
+        },
+      ])
+      .expect(201)
+      .expect((res) => {
+        const stakeholderSections = (
+          res.body.data.sections as Array<Record<string, unknown>>
+        ).filter((section) => section.audience === 'STAKEHOLDER');
+        expect(stakeholderSections).toHaveLength(2);
+        expect(stakeholderSections.map((section) => section.order).sort()).toEqual([1, 2]);
+      });
   });
 
   it('returns active cycles assigned to the current user role', async () => {

@@ -16,7 +16,7 @@ import { RegionRepository } from '../regions/region.repository';
 import {
   CancelAssessmentCycleDto,
   CreateAssessmentCycleQuestionsDto,
-  CreateAssessmentCycleSectionDto,
+  CreateAssessmentCycleSectionsDto,
   CreateAssessmentCycleDto,
   IAssessmentCycle,
   UpdateAssessmentCycleDto,
@@ -1148,14 +1148,21 @@ export const AssessmentCycleService = {
     };
   },
 
-  async addSection(cycleId: string, dto: CreateAssessmentCycleSectionDto, actorId: string) {
+  async addSection(cycleId: string, dto: CreateAssessmentCycleSectionsDto, actorId: string) {
     const existing = await getExisting(cycleId);
     if (existing.status !== 'DRAFT') {
       throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
     }
-    const updated = await AssessmentCycleRepository.addSection(cycleId, dto, actorId);
-    if (!updated) throw NotFoundError('Assessment cycle not found.');
-    return updated;
+    try {
+      const updated = await AssessmentCycleRepository.addSection(cycleId, dto, actorId);
+      if (!updated) throw NotFoundError('Assessment cycle not found.');
+      return updated;
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw ConflictError('Section order already exists in this cycle.');
+      }
+      throw error;
+    }
   },
 
   async updateSection(sectionId: string, dto: UpdateAssessmentCycleSectionDto, actorId: string) {

@@ -1,23 +1,105 @@
 ---
 title: Question Structure
-description: Shared properties for assessment template and cycle questions.
+description: Exact field definitions for template and cycle question payloads.
 ---
 
 # Question Structure
 
-Questions can include:
+This page documents the exact request shape used when creating or updating assessment template questions and assessment cycle questions.
 
-- `questionText`
-- `description`
-- `helpText`
-- `narrativePrompt`
-- `requiresNarrative`
-- `questionType`
-- `scoringMode`
-- `trueOptionValue`
-- `isRequired`
-- `order`
-- `scaleSize`
-- `options`
+## Create Question Fields
 
-Cycle questions are snapshots copied from templates or authored inline for custom cycles.
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `questionText` | string | Yes | 2 to 500 characters |
+| `description` | string or null | No | 3 to 500 characters when provided |
+| `helpText` | string or null | No | 3 to 500 characters when provided |
+| `narrativePrompt` | string or null | No | 3 to 500 characters when provided |
+| `requiresNarrative` | boolean | No | Defaults from target audience when omitted |
+| `questionType` | enum | Yes | `RATING`, `BOOLEAN`, `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `DROPDOWN` |
+| `scoringMode` | enum | No | `NONE` or `MANUAL`; defaults to `MANUAL` |
+| `isRequired` | boolean | No | Defaults to `true` |
+| `order` | integer | Yes | Positive integer; unique within the section |
+| `scaleSize` | integer | Conditional | Required for `RATING`; minimum `2` |
+| `trueOptionValue` | string | Conditional | Required for `BOOLEAN`; must match one option `value` |
+| `options` | array | Yes | Non-empty array of option objects |
+
+## Update Question Fields
+
+Question update routes accept any subset of the same fields, with these important behaviors:
+
+- when changing `questionType`, also send the dependent fields required by the new type
+- when sending `options`, send the complete final option list for the question
+- cycle question updates replace stored option rows with the list you send
+
+## Type-Specific Rules
+
+### `RATING`
+
+- `scaleSize` is required
+- `scaleSize` must be at least `2`
+- `options.length` must equal `scaleSize`
+
+### `BOOLEAN`
+
+- exactly 2 options are required
+- `trueOptionValue` is required
+- `trueOptionValue` must match one option `value`
+
+### `SINGLE_CHOICE`
+
+- at least 2 options are required
+
+### `MULTIPLE_CHOICE`
+
+- at least 2 options are required
+
+### `DROPDOWN`
+
+- at least 2 options are required
+
+## Narrative Defaults
+
+Template question create:
+
+- if `requiresNarrative` is omitted, the backend defaults it to `true` when the template targets `PM`
+- otherwise it defaults to `false`
+
+Cycle question create:
+
+- if `requiresNarrative` is omitted, the backend defaults it to `true` for `PM` or `SELF` sections
+- otherwise it defaults to `false`
+- if narrative is required and `narrativePrompt` is omitted, the backend supplies a default narrative prompt
+
+## Unsupported Legacy Fields
+
+These fields are no longer supported and should not be sent:
+
+- `minScore`
+- `maxScore`
+- `minLabel`
+- `maxLabel`
+
+## Example
+
+```json
+{
+  "questionText": "How effectively did the PM manage execution risk?",
+  "description": "Choose one rating for this assessment cycle.",
+  "helpText": "Use observable examples where possible.",
+  "narrativePrompt": "Describe one example that supports your answer.",
+  "requiresNarrative": true,
+  "questionType": "RATING",
+  "scoringMode": "MANUAL",
+  "isRequired": true,
+  "order": 1,
+  "scaleSize": 5,
+  "options": [
+    { "label": "Poor", "value": "poor", "score": 1, "order": 1 },
+    { "label": "Fair", "value": "fair", "score": 2, "order": 2 },
+    { "label": "Average", "value": "average", "score": 3, "order": 3 },
+    { "label": "Good", "value": "good", "score": 4, "order": 4 },
+    { "label": "Excellent", "value": "excellent", "score": 5, "order": 5 }
+  ]
+}
+```

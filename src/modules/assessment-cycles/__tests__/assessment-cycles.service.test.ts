@@ -457,6 +457,75 @@ describe('AssessmentCycleService', () => {
     ).resolves.toHaveProperty('status', 'SCHEDULED');
   });
 
+  it('accepts multiple section payloads in one add-section request', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Batch Section Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const updated = await AssessmentCycleService.addSection(
+      custom.id,
+      [
+        {
+          title: 'BA Stakeholder Feedback',
+          order: 1,
+          audience: 'STAKEHOLDER',
+          targetRole: RoleNames.BA,
+        },
+        {
+          title: 'Follow-up Evidence',
+          order: 2,
+          audience: 'STAKEHOLDER',
+          targetRole: RoleNames.BA,
+          questions: [
+            {
+              questionText: 'How well did the PM close the feedback loop?',
+              questionType: 'RATING',
+              order: 1,
+              scaleSize: 5,
+              requiresNarrative: true,
+              isRequired: true,
+              options: ratingOptions(),
+            },
+          ],
+        },
+      ],
+      actor.id,
+    );
+
+    const baSections =
+      updated.sections?.filter((section) => section.audience === 'STAKEHOLDER') ?? [];
+    expect(baSections).toHaveLength(2);
+    expect(baSections.map((section) => section.order).sort((a, b) => a - b)).toEqual([1, 2]);
+    expect(baSections.every((section) => section.targetRole === RoleNames.BA)).toBe(true);
+  });
+
   it('rejects publishing custom cycles when section or question orders have gaps', async () => {
     const { actor } = await seedContext();
     const custom = await AssessmentCycleService.createAssessmentCycle(

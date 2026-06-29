@@ -1,19 +1,71 @@
 ---
 title: Option Structure
-description: Option field rules used by scoring question types.
+description: Exact option-object fields and validation rules for assessment questions.
 ---
 
 # Option Structure
 
-Each option includes:
+Every scoreable assessment question uses an `options` array.
 
-- `label`
-- `value`
-- `score`
-- `order`
+## Option Fields
 
-Rules:
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `label` | string | Yes | 2 to 120 characters |
+| `value` | string | No | 1 to 80 characters; backend generates one from `label` when omitted |
+| `score` | number | Yes | Numeric score stored for that option |
+| `order` | integer | Yes | Positive integer; unique within the question |
 
-- `value` must match `^[A-Za-z0-9][A-Za-z0-9_.-]*$`
-- `order` must be unique and sequential within the question
-- `value` must be unique within the question
+## Validation Rules
+
+- `options` must not be empty
+- `order` must be unique within the question
+- explicit `value` entries must be unique within the question
+- `RATING` question option count must exactly match `scaleSize`
+- `BOOLEAN` questions must have exactly 2 options
+- `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, and `DROPDOWN` questions must have at least 2 options
+
+## Value Generation
+
+If `value` is omitted, the backend normalizes it from `label`.
+
+Examples:
+
+| Label | Generated value |
+| --- | --- |
+| `Strongly Agree` | `strongly_agree` |
+| `Needs Support` | `needs_support` |
+| `A+` | `a` |
+
+## Example Option Arrays
+
+### Rating
+
+```json
+[
+  { "label": "Poor", "value": "poor", "score": 1, "order": 1 },
+  { "label": "Fair", "value": "fair", "score": 2, "order": 2 },
+  { "label": "Average", "value": "average", "score": 3, "order": 3 },
+  { "label": "Good", "value": "good", "score": 4, "order": 4 },
+  { "label": "Excellent", "value": "excellent", "score": 5, "order": 5 }
+]
+```
+
+### Boolean
+
+```json
+[
+  { "label": "Yes", "value": "yes", "score": 1, "order": 1 },
+  { "label": "No", "value": "no", "score": 0, "order": 2 }
+]
+```
+
+### Dropdown
+
+```json
+[
+  { "label": "Communication", "value": "communication", "score": 1, "order": 1 },
+  { "label": "Planning", "value": "planning", "score": 2, "order": 2 },
+  { "label": "Escalation", "value": "escalation", "score": 3, "order": 3 }
+]
+```

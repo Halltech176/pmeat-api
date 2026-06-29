@@ -244,11 +244,15 @@ export const cancelAssessmentCycleSchema = z
   })
   .strict();
 
-export const createAssessmentCycleSectionSchema = z.preprocess((value) => {
+const createAssessmentCycleSectionItemSchema = z.preprocess((value) => {
   if (!value || typeof value !== 'object') return value;
   const section = value as Record<string, unknown>;
   return { ...section, audience: section.audience ?? 'SELF' };
 }, cycleSectionSchema);
+export const createAssessmentCycleSectionSchema = z.union([
+  createAssessmentCycleSectionItemSchema,
+  z.array(createAssessmentCycleSectionItemSchema).min(1),
+]);
 export const updateAssessmentCycleSectionSchema = updateAssessmentTemplateSectionSchema;
 export const createAssessmentCycleQuestionSchema = createAssessmentTemplateQuestionSchema;
 export const createAssessmentCycleQuestionsSchema = createAssessmentTemplateQuestionsSchema;
@@ -466,6 +470,9 @@ export type UpdateAssessmentCycleDto = z.input<typeof updateAssessmentCycleSchem
 export type CancelAssessmentCycleDto = z.input<typeof cancelAssessmentCycleSchema>;
 export type ListAssessmentCyclesQueryDto = z.input<typeof listAssessmentCyclesQuerySchema>;
 export type CreateAssessmentCycleSectionDto = AssessmentCycleSectionOutput;
+export type CreateAssessmentCycleSectionsDto =
+  | CreateAssessmentCycleSectionDto
+  | CreateAssessmentCycleSectionDto[];
 export type UpdateAssessmentCycleSectionDto = z.input<typeof updateAssessmentCycleSectionSchema>;
 export type CreateAssessmentCycleQuestionDto = z.input<typeof createAssessmentCycleQuestionSchema>;
 export type CreateAssessmentCycleQuestionsDto = z.input<

@@ -192,6 +192,107 @@ describe('AssessmentCycle routes', () => {
       .expect((res) => expect(res.body.data.status).toBe('CANCELLED'));
   });
 
+  it('allows template-based drafts without roleTemplateIds, supports updating them later, and accepts multi-role custom sections', async () => {
+    const { token, template } = await authContext();
+
+    const draft = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Draft Without Templates',
+        frequency: 'QUARTERLY',
+        creationMode: 'TEMPLATE_BASED',
+        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        endDate: new Date(Date.now() + 172_800_000).toISOString(),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+      })
+      .expect(201);
+
+    expect(draft.body.data.roleTemplateIds).toEqual({});
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${draft.body.data.id}/publish`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(422);
+
+    await request(app)
+      .patch(`/api/v1/assessment-cycles/${draft.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ roleTemplateIds: { PM: template.id, BA: template.id } })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.roleTemplateIds).toEqual({ PM: template.id, BA: template.id });
+      });
+
+    const custom = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Custom Multi Role Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        endDate: new Date(Date.now() + 172_800_000).toISOString(),
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${custom.body.data.id}/sections`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Shared Stakeholder Feedback',
+        order: 1,
+        audience: 'STAKEHOLDER',
+        targetRoles: [RoleNames.BA, RoleNames.LCI],
+        questions: [
+          {
+            questionText: 'How effectively did the PM coordinate delivery?',
+            questionType: 'RATING',
+            order: 1,
+            scaleSize: 5,
+            requiresNarrative: true,
+            isRequired: true,
+            options: [
+              { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+              { label: 'Poor', value: 'poor', score: 2, order: 2 },
+              { label: 'Average', value: 'average', score: 3, order: 3 },
+              { label: 'Good', value: 'good', score: 4, order: 4 },
+              { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+            ],
+          },
+        ],
+      })
+      .expect(201)
+      .expect((res) => {
+        const stakeholderSections = (
+          res.body.data.sections as Array<Record<string, unknown>>
+        ).filter((section) => section.audience === 'STAKEHOLDER');
+        expect(stakeholderSections).toHaveLength(2);
+      });
+  });
+
   it('returns active cycles assigned to the current user role', async () => {
     const { token, template } = await authContext();
     const pm = await createTestUser(RoleNames.PM);

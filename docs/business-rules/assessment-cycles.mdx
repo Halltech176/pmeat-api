@@ -11,12 +11,14 @@ An assessment cycle is the executable snapshot of a questionnaire, audience, dat
 
 ## Creation modes
 
-- `TEMPLATE_BASED`: requires active templates for every targeted role
+- `TEMPLATE_BASED`: draft creation can omit `roleTemplateIds`, but every targeted role must have an active template before the cycle can become `ACTIVE` or be published
 - `CUSTOM`: stores inline sections and questions directly on the cycle
+- Custom sections accept either `targetRole` or `targetRoles`; when multiple target roles are supplied, the API expands one payload section into one stored section per role
 
 ## Publication rules
 
 - `targetRoles` must include `PM`
+- Template-based cycles must provide a valid active template for every targeted role before publish or activation
 - Every targeted role must have at least one matching section
 - PM targeting requires at least one `SELF` section
 - BA or LCI targeting requires `STAKEHOLDER` sections
@@ -29,9 +31,21 @@ An assessment cycle is the executable snapshot of a questionnaire, audience, dat
 ## Side effects
 
 - Publishing active cycles emits email and notification jobs for participants
+- Publishing template-based cycles snapshots template structure, thresholds, PHI allocation, and grade bands onto the cycle
 - Starting review emits review-started jobs
 - Public share generates a hashed token and share URL
 - Status synchronization can auto-advance scheduled lifecycle edges
+
+## End-to-end lifecycle
+
+1. Admin creates a draft cycle using either `TEMPLATE_BASED` or `CUSTOM`.
+2. For template-based drafts, admin optionally adds `roleTemplateIds` later with `PATCH /assessment-cycles/:id`.
+3. For custom drafts, admin adds sections and questions until every targeted role is covered.
+4. Admin publishes the draft with `POST /assessment-cycles/:id/publish`.
+5. If `startDate` is in the future, the cycle becomes `SCHEDULED`; otherwise it becomes `ACTIVE`.
+6. When active, participant snapshots and feedback requests are created and launch notifications are emitted.
+7. Admin can move the cycle to review early with `POST /assessment-cycles/:id/review`, or it auto-transitions to `UNDER_REVIEW` after `endDate`.
+8. After `reviewEndDate`, the cycle auto-transitions to `COMPLETED`.
 
 ## Protected changes
 

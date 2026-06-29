@@ -130,6 +130,40 @@ describe('AssessmentCycleService', () => {
     ).toBe(false);
   });
 
+  it('allows template-based drafts without role template IDs until publish time', async () => {
+    const { actor, template } = await seedContext();
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Template Draft Without Role Templates',
+        frequency: 'QUARTERLY',
+        creationMode: 'TEMPLATE_BASED',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+      },
+      actor.id,
+    );
+
+    expect(created.status).toBe('DRAFT');
+    expect(created.roleTemplateIds).toEqual({});
+
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(created.id, actor.id),
+    ).rejects.toThrow('A PM assessment template is required when PM is targeted.');
+
+    const updated = await AssessmentCycleService.updateAssessmentCycle(
+      created.id,
+      { roleTemplateIds: { PM: template.id, BA: template.id } },
+      actor.id,
+    );
+
+    expect(updated.roleTemplateIds).toEqual({ PM: template.id, BA: template.id });
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(created.id, actor.id),
+    ).resolves.toHaveProperty('status', 'SCHEDULED');
+  });
+
   it('creates a region-scoped draft cycle', async () => {
     const { region, actor, template } = await seedContext();
 
@@ -302,6 +336,71 @@ describe('AssessmentCycleService', () => {
         expect.objectContaining({ audience: 'SELF' }),
         expect.objectContaining({ audience: 'STAKEHOLDER' }),
       ]),
+    );
+    await expect(
+      AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
+    ).resolves.toHaveProperty('status', 'SCHEDULED');
+  });
+
+  it('accepts targetRoles arrays for one custom section payload and expands them per role', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Multi Role Section Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        sections: [
+          {
+            title: 'Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const updated = await AssessmentCycleService.addSection(
+      custom.id,
+      {
+        title: 'Shared Stakeholder Feedback',
+        order: 1,
+        audience: 'STAKEHOLDER',
+        targetRoles: [RoleNames.BA, RoleNames.LCI],
+        questions: [
+          {
+            questionText: 'How effectively did the PM coordinate delivery?',
+            questionType: 'RATING',
+            order: 1,
+            scaleSize: 5,
+            requiresNarrative: true,
+            isRequired: true,
+            options: ratingOptions(),
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const stakeholderSections =
+      updated.sections?.filter((section) => section.audience === 'STAKEHOLDER') ?? [];
+    expect(stakeholderSections).toHaveLength(2);
+    expect(stakeholderSections.map((section) => section.targetRole).sort()).toEqual(
+      [RoleNames.BA, RoleNames.LCI].sort(),
     );
     await expect(
       AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),

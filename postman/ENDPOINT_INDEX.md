@@ -1,6 +1,6 @@
 # PMEAT Generated Endpoint Index
 
-Generated from Express routers. Total: **119**.
+Generated from Express routers. Total: **122**.
 
 - `GET /api/v1/health` - Service liveness check.
 - `GET /api/v1/` - Service discovery root.
@@ -18,6 +18,7 @@ Generated from Express routers. Total: **119**.
 - `GET /api/v1/auth/me` - Retrieve /auth/me. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/users/me` - Return the authenticated user profile with region, supervisor, permissions, and assignment context.
 - `GET /api/v1/users` - List users with search, filtering, sorting, pagination, and optional region grouping.
+- `GET /api/v1/users/scoped` - Retrieve /users/scoped. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/users/stakeholders` - List BA and LCI stakeholders for admins or supervisors, including supervisor-onboarded users without a PM yet.
 - `GET /api/v1/users/:id` - Retrieve /users/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/users` - Create or execute /users. See the PMEAT Postman API documentation for fields, permissions, and business rules.
@@ -64,18 +65,18 @@ Generated from Express routers. Total: **119**.
 - `PATCH /api/v1/assessment-templates/questions/:id` - Update /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/assessment-templates/questions/:id` - Delete /assessment-templates/questions/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-cycles` - List assessment-cycle snapshots and lifecycle status.
-- `GET /api/v1/assessment-cycles/active/me` - Retrieve /assessment-cycles/active/me. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `POST /api/v1/assessment-cycles` - Create a draft, scheduled, or active cycle using roleTemplateIds or custom sections.
+- `GET /api/v1/assessment-cycles/active/me` - List active cycles available to the signed-in user based on participation snapshots and pending feedback assignments.
+- `POST /api/v1/assessment-cycles` - Create a draft, scheduled, or active cycle. Template-based drafts can omit roleTemplateIds until publish time; custom cycles can inline sections, including one payload section targeting multiple roles.
 - `GET /api/v1/assessment-cycles/:id` - Retrieve /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `PATCH /api/v1/assessment-cycles/:id` - Update /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `POST /api/v1/assessment-cycles/:id/publish` - Validate and publish a draft cycle; future cycles become scheduled.
+- `POST /api/v1/assessment-cycles/:id/publish` - Validate and publish a draft cycle. Missing roleTemplateIds, incomplete custom sections, invalid thresholds, or overlaps are rejected here.
 - `POST /api/v1/assessment-cycles/:id/cancel` - Create or execute /assessment-cycles/:id/cancel. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-cycles/:id/complete` - Create or execute /assessment-cycles/:id/complete. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-cycles/:id/review` - Move an active cycle into supervisor review before the scheduled end transition.
 - `POST /api/v1/assessment-cycles/:id/share` - Create or execute /assessment-cycles/:id/share. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/assessment-cycles/:id/share` - Delete /assessment-cycles/:id/share. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/assessment-cycles/:id` - Delete /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `POST /api/v1/assessment-cycles/:id/sections` - Create or execute /assessment-cycles/:id/sections. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `POST /api/v1/assessment-cycles/:id/sections` - Add one draft section. For custom cycles, targetRoles may contain multiple respondent roles and will be expanded into role-specific stored sections.
 - `PATCH /api/v1/assessment-cycles/sections/:id` - Update /assessment-cycles/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/assessment-cycles/sections/:id` - Delete /assessment-cycles/sections/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `POST /api/v1/assessment-cycles/sections/:id/questions` - Create or execute /assessment-cycles/sections/:id/questions. See the PMEAT Postman API documentation for fields, permissions, and business rules.
@@ -94,7 +95,7 @@ Generated from Express routers. Total: **119**.
 - `GET /api/v1/assessment-attempts` - Retrieve /assessment-attempts. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/assessment-attempts/:id` - Retrieve /assessment-attempts/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/notifications` - Retrieve /notifications. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `GET /api/v1/notifications/summary` - Retrieve total and unread notification counts for the current user.
+- `GET /api/v1/notifications/summary` - Retrieve /notifications/summary. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `PATCH /api/v1/notifications/read` - Update /notifications/read. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `PATCH /api/v1/notifications/read-all` - Update /notifications/read-all. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `DELETE /api/v1/notifications/:id` - Delete /notifications/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules.
@@ -118,7 +119,8 @@ Generated from Express routers. Total: **119**.
 - `GET /api/v1/analytics/pm/me` - Retrieve /analytics/pm/me. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/analytics/pm/self-assessment/:cycleId` - Return the authenticated PM’s self-assessment analytics for one cycle.
 - `GET /api/v1/analytics/supervisor/portfolio` - Retrieve /analytics/supervisor/portfolio. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `GET /api/v1/analytics/users/me` - Retrieve /analytics/users/me. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/analytics/admin/overview` - Retrieve /analytics/admin/overview. See the PMEAT Postman API documentation for fields, permissions, and business rules.
 - `GET /api/v1/analytics/admin/users` - Retrieve /analytics/admin/users. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `GET /api/v1/analytics/admin/assessment-flows` - Retrieve /analytics/admin/assessment-flows. See the PMEAT Postman API documentation for fields, permissions, and business rules.
-- `GET /api/v1/analytics/admin/insights` - Retrieve /analytics/admin/insights. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `GET /api/v1/analytics/assessment-flows` - Retrieve /analytics/assessment-flows. See the PMEAT Postman API documentation for fields, permissions, and business rules.
+- `GET /api/v1/analytics/insights` - Retrieve /analytics/insights. See the PMEAT Postman API documentation for fields, permissions, and business rules.

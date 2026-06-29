@@ -5,10 +5,14 @@ description: Screen and state expectations for assessment-taking frontend experi
 
 # Assessment UI Flow
 
+- Admin flow:
+  Create a draft cycle, attach `roleTemplateIds` later for template-based cycles if needed, or add custom sections/questions until publish validation passes.
 - Show only active cycles relevant to the signed-in role
+- Use `GET /assessment-cycles/active/me` for the active list and `GET /assessment-cycles/:id` when the admin or frontend needs the full cycle structure
 - Start attempts lazily when the user enters the assessment
 - Save every answer incrementally
 - Surface narrative-required validation before moving on
 - Render AI follow-up prompts inline after answer save
 - Keep a submit button disabled until required answers are complete
 - After submit, redirect to attempt summary or workspace
+- Admin/progress views should use the cycle status plus attempt progress/aggregation endpoints to distinguish `DRAFT`, `SCHEDULED`, `ACTIVE`, `UNDER_REVIEW`, `COMPLETED`, and `CANCELLED`

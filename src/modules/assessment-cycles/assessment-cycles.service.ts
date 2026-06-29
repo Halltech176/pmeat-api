@@ -7,6 +7,7 @@ import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
 import {
+  assessmentTemplateSectionSchema,
   gradeBandsSchema,
   phiAllocationSchema,
   publishableClassificationThresholdsSchema,
@@ -17,7 +18,6 @@ import {
   CreateAssessmentCycleQuestionsDto,
   CreateAssessmentCycleSectionDto,
   CreateAssessmentCycleDto,
-  createAssessmentCycleSectionSchema,
   IAssessmentCycle,
   UpdateAssessmentCycleDto,
   UpdateAssessmentCycleQuestionDto,
@@ -121,6 +121,30 @@ async function assertCycleTemplatesActive(cycle: {
   }
 }
 
+async function assertProvidedCycleTemplatesActive(cycle: {
+  creationMode: 'TEMPLATE_BASED' | 'CUSTOM';
+  roleTemplateIds?: unknown;
+}): Promise<void> {
+  const configuredRoleTemplateIds =
+    cycle.roleTemplateIds && typeof cycle.roleTemplateIds === 'object'
+      ? (cycle.roleTemplateIds as Partial<Record<RoleName, string>>)
+      : {};
+  const configuredEntries = Object.entries(configuredRoleTemplateIds).filter(
+    ([, templateId]) => typeof templateId === 'string' && templateId.length > 0,
+  ) as Array<[RoleName, string]>;
+
+  if (cycle.creationMode === 'CUSTOM') {
+    if (configuredEntries.length > 0) {
+      throw UnprocessableError('Custom cycles cannot reference assessment templates.');
+    }
+    return;
+  }
+
+  for (const [role, templateId] of configuredEntries) {
+    await assertTemplateActive(templateId, role);
+  }
+}
+
 function withDefaultReviewEndDate<T extends { endDate: Date; reviewEndDate?: Date | null }>(
   cycle: T,
 ): T & { reviewEndDate: Date } {
@@ -136,6 +160,7 @@ function assertCycleStructureComplete(cycle: {
   sections?: Array<{
     audience: 'SELF' | 'STAKEHOLDER';
     targetRole?: RoleName | null;
+    targetRoles?: RoleName[] | null;
     order: number;
     questions?: Array<{ order: number }>;
   }>;
@@ -155,7 +180,9 @@ function assertCycleStructureComplete(cycle: {
     const matchingSections = sections.filter(
       (section) =>
         section.targetRole === role ||
+        section.targetRoles?.includes(role) ||
         (!section.targetRole &&
+          !section.targetRoles?.length &&
           ((role === RoleNames.PM && section.audience === 'SELF') ||
             (role !== RoleNames.PM && section.audience === 'STAKEHOLDER'))),
     );
@@ -175,10 +202,16 @@ function assertCycleStructureComplete(cycle: {
   }
   const sectionsByGroup = new Map<string, typeof sections>();
   for (const section of sections) {
-    const key = section.targetRole ?? section.audience;
-    const grouped = sectionsByGroup.get(key) ?? [];
-    grouped.push(section);
-    sectionsByGroup.set(key, grouped);
+    const sectionGroups = section.targetRoles?.length
+      ? section.targetRoles
+      : section.targetRole
+        ? [section.targetRole]
+        : [section.audience];
+    for (const key of sectionGroups) {
+      const grouped = sectionsByGroup.get(key) ?? [];
+      grouped.push(section);
+      sectionsByGroup.set(key, grouped);
+    }
   }
   for (const [group, groupedSections] of sectionsByGroup.entries()) {
     const sortedSectionOrders = groupedSections
@@ -213,6 +246,7 @@ function assertCycleStructureValid(cycle: {
     description?: string | null;
     audience: 'SELF' | 'STAKEHOLDER';
     targetRole?: RoleName | null;
+    targetRoles?: RoleName[] | null;
     order: number;
     questions?: Array<{
       id?: string;
@@ -241,7 +275,7 @@ function assertCycleStructureValid(cycle: {
     }>;
   }>;
 }): void {
-  const structure = createAssessmentCycleSectionSchema
+  const structure = assessmentTemplateSectionSchema
     .array()
     .min(1)
     .safeParse(
@@ -249,7 +283,6 @@ function assertCycleStructureValid(cycle: {
         id: section.id,
         title: section.title,
         description: section.description,
-        audience: section.audience,
         order: section.order,
         questions: (section.questions ?? []).map((question) => ({
           id: question.id,
@@ -766,7 +799,6 @@ async function validateReadyForScheduling(cycle: {
 
 async function validateDraft(cycle: {
   creationMode: 'TEMPLATE_BASED' | 'CUSTOM';
-  roleTemplateIds?: unknown;
   targetRoles: RoleName[];
   startDate: Date;
   endDate: Date;
@@ -777,7 +809,7 @@ async function validateDraft(cycle: {
   AssessmentCyclePolicy.assertAssessableRoles(cycle.targetRoles);
   assertEndDateNotPast(cycle.endDate);
   await assertRegionScopeValid(scopedRegionIds(cycle));
-  await assertCycleTemplatesActive(cycle);
+  await assertProvidedCycleTemplatesActive(cycle);
 }
 
 export const AssessmentCycleService = {
@@ -852,7 +884,7 @@ export const AssessmentCycleService = {
     AssessmentCyclePolicy.validateCycle(next);
     if (dto.endDate instanceof Date) assertEndDateNotPast(dto.endDate);
     if (dto.targetRoles) AssessmentCyclePolicy.assertAssessableRoles(dto.targetRoles);
-    if (dto.targetRoles) {
+    if (dto.targetRoles || dto.roleTemplateIds) {
       await assertCycleTemplatesActive(next);
     }
 

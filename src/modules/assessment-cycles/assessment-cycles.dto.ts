@@ -55,12 +55,15 @@ const cycleSectionBaseSchema = z.preprocess((value) => {
   if (!value || typeof value !== 'object') return value;
   const section = { ...(value as Record<string, unknown>) };
   delete section.audience;
+  delete section.targetRole;
+  delete section.targetRoles;
   return section;
 }, assessmentTemplateSectionSchema);
 const cycleSectionSchema = cycleSectionBaseSchema.and(
   z.object({
     audience: z.enum(['SELF', 'STAKEHOLDER']),
     targetRole: z.enum(AssessableRoles).optional(),
+    targetRoles: z.array(z.enum(AssessableRoles)).min(1).max(3).optional(),
   }),
 );
 
@@ -116,22 +119,6 @@ export const createAssessmentCycleSchema = z
       });
     }
     if (cycle.creationMode === 'TEMPLATE_BASED') {
-      if (cycle.targetRoles.includes(RoleNames.PM) && !cycle.roleTemplateIds?.PM) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['roleTemplateIds', 'PM'],
-          message: 'A PM template is required for template-based cycles targeting PM.',
-        });
-      }
-      for (const role of cycle.targetRoles.filter((role) => role !== RoleNames.PM)) {
-        if (!cycle.roleTemplateIds?.[role]) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['roleTemplateIds', role],
-            message: `A ${role} template is required when ${role} is targeted.`,
-          });
-        }
-      }
       if (cycle.sections.length > 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -170,22 +157,44 @@ export const createAssessmentCycleSchema = z
       }
       const keys = new Set<string>();
       for (const [index, section] of cycle.sections.entries()) {
-        const key = `${section.targetRole ?? section.audience}:${section.order}`;
-        if (keys.has(key)) {
+        const explicitTargetRoles =
+          section.targetRoles ?? (section.targetRole ? [section.targetRole] : []);
+        if (
+          section.targetRole &&
+          section.targetRoles &&
+          !section.targetRoles.includes(section.targetRole)
+        ) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            path: ['sections', index, 'order'],
-            message: 'Section order must be unique within each audience.',
+            path: ['sections', index, 'targetRoles'],
+            message: 'targetRole must also be included in targetRoles when both are provided.',
           });
         }
-        keys.add(key);
+        const sectionGroups =
+          explicitTargetRoles.length > 0 ? explicitTargetRoles : [section.audience];
+        for (const group of sectionGroups) {
+          const key = `${group}:${section.order}`;
+          if (keys.has(key)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['sections', index, 'order'],
+              message: 'Section order must be unique within each audience or target role.',
+            });
+          }
+          keys.add(key);
+        }
       }
       const sectionsByGroup = new Map<string, typeof cycle.sections>();
       for (const section of cycle.sections) {
-        const key = section.targetRole ?? section.audience;
-        const grouped = sectionsByGroup.get(key) ?? [];
-        grouped.push(section);
-        sectionsByGroup.set(key, grouped);
+        const explicitTargetRoles =
+          section.targetRoles ?? (section.targetRole ? [section.targetRole] : []);
+        const sectionGroups =
+          explicitTargetRoles.length > 0 ? explicitTargetRoles : [section.audience];
+        for (const key of sectionGroups) {
+          const grouped = sectionsByGroup.get(key) ?? [];
+          grouped.push(section);
+          sectionsByGroup.set(key, grouped);
+        }
       }
       for (const [group, sections] of sectionsByGroup.entries()) {
         addSequentialOrderIssues(
@@ -206,6 +215,7 @@ export const updateAssessmentCycleSchema = z
     startDate: isoDateSchema.optional(),
     endDate: isoDateSchema.optional(),
     frontendUrl: urlSchema.optional().nullable(),
+    roleTemplateIds: roleTemplateIdsSchema.optional(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     phiAllocation: phiAllocationSchema.optional(),
     gradeBands: gradeBandsSchema.optional(),
@@ -431,6 +441,7 @@ export type AssessableRole = (typeof AssessableRoles)[number];
 type AssessmentCycleSectionOutput = z.input<typeof assessmentTemplateSectionSchema> & {
   audience: 'SELF' | 'STAKEHOLDER';
   targetRole?: AssessableRole;
+  targetRoles?: AssessableRole[];
 };
 export interface CreateAssessmentCycleDto {
   name: string;

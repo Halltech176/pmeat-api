@@ -17,6 +17,8 @@ description: Template, cycle, public preview, and attempt route summary.
 - publish, cancel, complete, review
 - share and revoke share
 - section and question management
+- template-based drafts may omit `roleTemplateIds` until update/publish
+- custom section creation accepts `targetRole` or `targetRoles`
 
 ## Public preview
 
@@ -34,3 +36,13 @@ description: Template, cycle, public preview, and attempt route summary.
 - cycle aggregation
 - cycle progress
 - global list and detail
+
+## Recommended integration sequence
+
+1. Create draft cycle.
+2. Update draft with `roleTemplateIds` if template-based.
+3. Publish cycle.
+4. Discover participant work with `GET /assessment-cycles/active/me`.
+5. Start, save, and submit attempts.
+6. Track status with cycle progress and aggregation endpoints.
+7. Generate reports after submissions and review.

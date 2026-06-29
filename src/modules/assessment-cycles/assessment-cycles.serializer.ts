@@ -56,6 +56,7 @@ export function serializeAssessmentCycle(
       order: section.order,
       audience: section.audience,
       targetRole: section.targetRole,
+      targetRoles: section.targetRole ? [section.targetRole] : [],
       createdAt: section.createdAt,
       updatedAt: section.updatedAt,
       questions: section.questions.map((question) => ({

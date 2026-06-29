@@ -77,9 +77,13 @@ const purpose: Record<string, string> = {
     'List reusable questionnaire templates, including role-targeted filtering.',
   'GET /assessment-cycles': 'List assessment-cycle snapshots and lifecycle status.',
   'POST /assessment-cycles':
-    'Create a draft, scheduled, or active cycle using roleTemplateIds or custom sections.',
+    'Create a draft, scheduled, or active cycle. Template-based drafts can omit roleTemplateIds until publish time; custom cycles can inline sections, including one payload section targeting multiple roles.',
   'POST /assessment-cycles/:id/publish':
-    'Validate and publish a draft cycle; future cycles become scheduled.',
+    'Validate and publish a draft cycle. Missing roleTemplateIds, incomplete custom sections, invalid thresholds, or overlaps are rejected here.',
+  'GET /assessment-cycles/active/me':
+    'List active cycles available to the signed-in user based on participation snapshots and pending feedback assignments.',
+  'POST /assessment-cycles/:id/sections':
+    'Add one draft section. For custom cycles, targetRoles may contain multiple respondent roles and will be expanded into role-specific stored sections.',
   'POST /assessment-cycles/:id/review':
     'Move an active cycle into supervisor review before the scheduled end transition.',
   'POST /assessment-attempts/start':
@@ -129,7 +133,7 @@ const queries: Record<string, Array<[string, string]>> = {
   'GET /assessment-templates': [
     ['search', 'Search template name or description.'],
     ['status', 'DRAFT or ACTIVE.'],
-    ['targetRoles', 'Role contained by the template: PM, BA, or LCI.'],
+    ['targetRole', 'Role contained by the template: PM, BA, or LCI.'],
     ['isActive', 'true or false.'],
     ['createdById', 'Creator UUID.'],
     ['sortBy', 'name, status, targetRoles, isActive, or createdAt.'],
@@ -143,8 +147,12 @@ const queries: Record<string, Array<[string, string]>> = {
     ['frequency', 'Cycle frequency.'],
     ['creationMode', 'TEMPLATE_BASED or CUSTOM.'],
     ['templateId', 'Find cycles copied from a template snapshot.'],
-    ['startDateGte', 'Start-date lower bound.'],
-    ['endDateLte', 'End-date upper bound.'],
+    ['createdById', 'Creator UUID.'],
+    ['regionId', 'Find cycles scoped to one region.'],
+    ['startDateFrom', 'Start-date lower bound.'],
+    ['startDateTo', 'Start-date upper bound.'],
+    ['endDateFrom', 'End-date lower bound.'],
+    ['endDateTo', 'End-date upper bound.'],
     ['sortBy', 'name, status, frequency, creationMode, startDate, endDate, or createdAt.'],
     ['sortOrder', 'asc or desc.'],
     ['page', 'Page number.'],
@@ -232,19 +240,44 @@ const bodies: Record<string, unknown> = {
     targetRoles: ['PM'],
   },
   'POST /assessment-cycles': {
-    name: 'PMEAT Quarter 3',
-    description: 'PM self-assessment with separate BA and LCI feedback snapshots.',
+    name: 'PMEAT Quarter 3 Draft',
+    description: 'Template-based draft created before role templates are fully attached.',
     frequency: 'QUARTERLY',
     creationMode: 'TEMPLATE_BASED',
     startDate: '2026-07-01T00:00:00.000Z',
     endDate: '2026-09-30T23:59:59.999Z',
     reviewEndDate: '2026-10-07T23:59:59.999Z',
-    targetRoles: ['PM', 'BA', 'LCI'],
+    targetRoles: ['PM', 'BA'],
+  },
+  'PATCH /assessment-cycles/:id': {
     roleTemplateIds: {
       PM: '{{pmTemplateId}}',
       BA: '{{baTemplateId}}',
-      LCI: '{{lciTemplateId}}',
     },
+  },
+  'POST /assessment-cycles/:id/sections': {
+    title: 'Shared Stakeholder Feedback',
+    description: 'One payload section reused for both BA and LCI respondents.',
+    order: 1,
+    audience: 'STAKEHOLDER',
+    targetRoles: ['BA', 'LCI'],
+    questions: [
+      {
+        questionText: 'How effectively did the PM coordinate delivery?',
+        questionType: 'RATING',
+        order: 1,
+        scaleSize: 5,
+        requiresNarrative: true,
+        isRequired: true,
+        options: [
+          { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+          { label: 'Poor', value: 'poor', score: 2, order: 2 },
+          { label: 'Average', value: 'average', score: 3, order: 3 },
+          { label: 'Good', value: 'good', score: 4, order: 4 },
+          { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+        ],
+      },
+    ],
   },
   'POST /assessment-attempts/start': {
     assessmentCycleId: '{{cycleId}}',

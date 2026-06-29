@@ -4,6 +4,7 @@ import { QueryBuilder } from '../../common/query/query.builder';
 import { toPrismaOrderBy, toPrismaWhere } from '../../common/repositories/base.repository';
 import { prisma } from '../../database/prisma';
 import {
+  AssessableRole,
   AssessmentCycleAllowedFilters,
   AssessmentCycleAllowedSortFields,
   AssessmentCycleSearchableFields,
@@ -209,36 +210,89 @@ function sectionCreateData(
 }
 
 function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto['sections']>) {
-  return sections.map((section) => ({
-    title: section.title,
-    description: section.description,
-    order: section.order,
-    audience: section.audience,
-    targetRole:
-      (section as typeof section & { targetRole?: RoleName }).targetRole ??
-      (section.audience === 'SELF' ? 'PM' : null),
-    questions: {
-      create: (section.questions ?? []).map((question) =>
-        questionCreateData(
-          {
-            ...question,
-            requiresNarrative:
-              question.requiresNarrative ??
-              (section.targetRole
-                ? section.targetRole === RoleNames.PM
-                : section.audience === 'SELF'),
-          } as never,
-          true,
+  return sections.flatMap((section) => {
+    const requestedTargetRoles: Array<AssessableRole | null> = section.targetRoles?.length
+      ? section.targetRoles
+      : section.targetRole
+        ? [section.targetRole]
+        : [section.audience === 'SELF' ? RoleNames.PM : null];
+    return requestedTargetRoles.map((targetRole) => ({
+      title: section.title,
+      description: section.description,
+      order: section.order,
+      audience: section.audience,
+      targetRole,
+      questions: {
+        create: (section.questions ?? []).map((question) =>
+          questionCreateData(
+            {
+              ...question,
+              requiresNarrative:
+                question.requiresNarrative ??
+                (targetRole ? targetRole === RoleNames.PM : section.audience === 'SELF'),
+            } as never,
+            true,
+          ),
         ),
-      ),
-    },
-  }));
+      },
+    }));
+  });
 }
 
 function singleOrManyQuestions(
   dto: CreateAssessmentCycleQuestionsDto,
 ): CreateAssessmentCycleQuestionDto[] {
   return Array.isArray(dto) ? dto : [dto];
+}
+
+async function loadTemplateDraftSnapshot(
+  tx: Prisma.TransactionClient,
+  targetRoles: RoleName[],
+  requestedRoleTemplateIds: Partial<Record<RoleName, string>>,
+) {
+  const templateIds = [
+    ...new Set(
+      targetRoles
+        .map((role) => requestedRoleTemplateIds[role])
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const templates = await tx.assessmentTemplate.findMany({
+    where: { id: { in: templateIds }, deletedAt: null },
+    include: {
+      sections: {
+        orderBy: { order: 'asc' },
+        include: {
+          questions: {
+            orderBy: { order: 'asc' },
+            include: { options: { orderBy: { order: 'asc' } } },
+          },
+        },
+      },
+    },
+  });
+  const templatesById = new Map(templates.map((template) => [template.id, template]));
+  const thresholdTemplate =
+    (requestedRoleTemplateIds.PM && templatesById.get(requestedRoleTemplateIds.PM)) ?? templates[0];
+  const copiedSections = targetRoles.flatMap((role) => {
+    const templateId = requestedRoleTemplateIds[role];
+    const template = templateId ? templatesById.get(templateId) : undefined;
+    if (!template) return [];
+
+    if (Array.isArray(template.targetRoles) && template.targetRoles.length > 0) {
+      if (!template.targetRoles.includes(role)) {
+        throw new Error(
+          `Template ${template.id} is not valid for role ${role}. Choose a template whose targetRoles includes ${role}.`,
+        );
+      }
+    }
+    return sectionCreateData(
+      template.sections as never,
+      role === 'PM' ? 'SELF' : 'STAKEHOLDER',
+      role,
+    );
+  });
+  return { thresholdTemplate, copiedSections };
 }
 
 async function createParticipationSnapshot(
@@ -494,48 +548,11 @@ export const AssessmentCycleRepository = {
         })) as IAssessmentCycle;
       } else {
         const roleTemplateIds: Partial<Record<RoleName, string>> = requestedRoleTemplateIds ?? {};
-        const templateIds = [
-          ...new Set(
-            data.targetRoles
-              .map((role) => roleTemplateIds[role])
-              .filter((id): id is string => Boolean(id)),
-          ),
-        ];
-        const templates = await tx.assessmentTemplate.findMany({
-          where: { id: { in: templateIds }, deletedAt: null },
-          include: {
-            sections: {
-              orderBy: { order: 'asc' },
-              include: {
-                questions: {
-                  orderBy: { order: 'asc' },
-                  include: { options: { orderBy: { order: 'asc' } } },
-                },
-              },
-            },
-          },
-        });
-        const templatesById = new Map(templates.map((template) => [template.id, template]));
-        const thresholdTemplate =
-          (roleTemplateIds.PM && templatesById.get(roleTemplateIds.PM)) ?? templates[0];
-        const copiedSections = data.targetRoles.flatMap((role) => {
-          const templateId = roleTemplateIds[role];
-          const template = templateId ? templatesById.get(templateId) : undefined;
-          if (!template) return [];
-
-          if (Array.isArray(template.targetRoles) && template.targetRoles.length > 0) {
-            if (!template.targetRoles.includes(role)) {
-              throw new Error(
-                `Template ${template.id} is not valid for role ${role}. Choose a template whose targetRoles includes ${role}.`,
-              );
-            }
-          }
-          return sectionCreateData(
-            template.sections as never,
-            role === 'PM' ? 'SELF' : 'STAKEHOLDER',
-            role,
-          );
-        });
+        const { thresholdTemplate, copiedSections } = await loadTemplateDraftSnapshot(
+          tx,
+          data.targetRoles,
+          roleTemplateIds,
+        );
         cycle = (await tx.assessmentCycle.create({
           data: thresholdTemplate
             ? {
@@ -571,13 +588,56 @@ export const AssessmentCycleRepository = {
   async update(id: string, data: UpdateCycleData): Promise<IAssessmentCycle | null> {
     const existing = await prisma.assessmentCycle.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true },
+      select: {
+        id: true,
+        creationMode: true,
+        status: true,
+        targetRoles: true,
+        roleTemplateIds: true,
+      },
     });
     if (!existing) return null;
     const { regionIds, updatedById, ...cycleData } = data;
     return prisma.$transaction(async (tx) => {
       if (regionIds) {
         await tx.assessmentCycleRegion.deleteMany({ where: { assessmentCycleId: id } });
+      }
+      if (
+        existing.creationMode === 'TEMPLATE_BASED' &&
+        existing.status === 'DRAFT' &&
+        (cycleData.roleTemplateIds || cycleData.targetRoles)
+      ) {
+        const nextTargetRoles = (cycleData.targetRoles ?? existing.targetRoles) as RoleName[];
+        const nextRoleTemplateIds = {
+          ...((existing.roleTemplateIds as Partial<Record<RoleName, string>> | null) ?? {}),
+          ...((cycleData.roleTemplateIds as Partial<Record<RoleName, string>> | undefined) ?? {}),
+        };
+        const { thresholdTemplate, copiedSections } = await loadTemplateDraftSnapshot(
+          tx,
+          nextTargetRoles,
+          nextRoleTemplateIds,
+        );
+        await tx.assessmentCycleSection.deleteMany({ where: { cycleId: id } });
+        return (await tx.assessmentCycle.update({
+          where: { id },
+          data: {
+            ...cycleData,
+            updatedBy: updatedById ? { connect: { id: updatedById } } : undefined,
+            regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
+            roleTemplateIds: nextRoleTemplateIds as Prisma.InputJsonValue,
+            classificationThresholds: thresholdTemplate
+              ? (thresholdTemplate.classificationThresholds as Prisma.InputJsonValue)
+              : undefined,
+            phiAllocation: thresholdTemplate
+              ? (thresholdTemplate.phiAllocation as Prisma.InputJsonValue)
+              : undefined,
+            gradeBands: thresholdTemplate
+              ? (thresholdTemplate.gradeBands as Prisma.InputJsonValue)
+              : undefined,
+            sections: copiedSections.length ? { create: copiedSections } : undefined,
+          } as Prisma.AssessmentCycleUpdateInput,
+          include: cycleStructureInclude,
+        })) as IAssessmentCycle;
       }
       return (await tx.assessmentCycle.update({
         where: { id },
@@ -909,25 +969,38 @@ export const AssessmentCycleRepository = {
   },
 
   async addSection(cycleId: string, dto: CreateAssessmentCycleSectionDto, actorId: string) {
+    const requestedTargetRoles: Array<AssessableRole | null> = dto.targetRoles?.length
+      ? dto.targetRoles
+      : dto.targetRole
+        ? [dto.targetRole]
+        : [dto.audience === 'SELF' ? RoleNames.PM : null];
     await prisma.assessmentCycle.update({
       where: { id: cycleId },
       data: {
         updatedById: actorId,
         sections: {
-          create: {
+          create: requestedTargetRoles.map((targetRole) => ({
             title: dto.title,
             description: dto.description,
             order: dto.order,
             audience: dto.audience,
-            targetRole: dto.targetRole,
+            targetRole,
             questions: (dto.questions ?? []).length
               ? {
                   create: (dto.questions ?? []).map((question) =>
-                    questionCreateData(question as never, true),
+                    questionCreateData(
+                      {
+                        ...question,
+                        requiresNarrative:
+                          question.requiresNarrative ??
+                          (targetRole ? targetRole === RoleNames.PM : dto.audience === 'SELF'),
+                      } as never,
+                      true,
+                    ),
                   ),
                 }
               : undefined,
-          },
+          })),
         },
       },
     });

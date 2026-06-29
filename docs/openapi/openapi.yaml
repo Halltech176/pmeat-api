@@ -531,6 +531,7 @@ components:
           enum: [TEMPLATE_BASED, CUSTOM]
         roleTemplateIds:
           type: object
+          description: Optional for template-based draft creation. Required for every targeted role before publish or immediate activation.
           additionalProperties:
             type: string
             format: uuid
@@ -549,6 +550,7 @@ components:
             $ref: '#/components/schemas/GenericObject'
         sections:
           type: array
+          description: Custom cycle sections. Each section may use targetRole or targetRoles; multiple targetRoles are expanded into role-specific stored sections.
           items:
             $ref: '#/components/schemas/GenericObject'
         reviewEndDate:
@@ -588,6 +590,12 @@ components:
           type: string
           format: uri
           nullable: true
+        roleTemplateIds:
+          type: object
+          description: Update or attach template IDs for a template-based draft before publish.
+          additionalProperties:
+            type: string
+            format: uuid
         classificationThresholds:
           type: array
           items:
@@ -618,6 +626,49 @@ components:
         cancellationReason:
           type: string
           nullable: true
+    CreateAssessmentCycleSectionRequest:
+      type: object
+      required: [title, order, audience]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        order:
+          type: integer
+          minimum: 1
+        audience:
+          type: string
+          enum: [SELF, STAKEHOLDER]
+        targetRole:
+          type: string
+          enum: [PM, BA, LCI]
+        targetRoles:
+          type: array
+          description: Supply one or more respondent roles for a shared custom section payload.
+          items:
+            type: string
+            enum: [PM, BA, LCI]
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenericObject'
+    UpdateAssessmentCycleSectionRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        order:
+          type: integer
+          minimum: 1
+    CreateAssessmentCycleQuestionRequest:
+      type: object
+      additionalProperties: true
+      description: One question object matching the assessment question schema.
     CreateAssessmentTemplateRequest:
       type: object
       properties:
@@ -1752,6 +1803,110 @@ paths:
         '200':
           {
             description: Public share revoked,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-cycles/{id}/sections:
+    post:
+      tags: [Assessment Cycles]
+      operationId: addAssessmentCycleSection
+      summary: Add a draft custom section to an assessment cycle
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssessmentCycleSectionRequest'
+      responses:
+        '201':
+          {
+            description: Section added,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-cycles/sections/{id}:
+    patch:
+      tags: [Assessment Cycles]
+      operationId: updateAssessmentCycleSection
+      summary: Update a draft assessment cycle section
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssessmentCycleSectionRequest'
+      responses:
+        '200':
+          {
+            description: Section updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+    delete:
+      tags: [Assessment Cycles]
+      operationId: deleteAssessmentCycleSection
+      summary: Delete a draft assessment cycle section
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200':
+          {
+            description: Section deleted,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-cycles/sections/{id}/questions:
+    post:
+      tags: [Assessment Cycles]
+      operationId: addAssessmentCycleQuestions
+      summary: Add one or more questions to a draft cycle section
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/CreateAssessmentCycleQuestionRequest'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/CreateAssessmentCycleQuestionRequest'
+      responses:
+        '201':
+          {
+            description: Questions added,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-cycles/questions/{id}:
+    patch:
+      tags: [Assessment Cycles]
+      operationId: updateAssessmentCycleQuestion
+      summary: Update a draft cycle question
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssessmentCycleQuestionRequest'
+      responses:
+        '200':
+          {
+            description: Question updated,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+    delete:
+      tags: [Assessment Cycles]
+      operationId: deleteAssessmentCycleQuestion
+      summary: Delete a draft cycle question
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      responses:
+        '200':
+          {
+            description: Question deleted,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
   /public/assessment-cycles/{token}:

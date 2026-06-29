@@ -1,12 +1,14 @@
 import { prisma } from '../../src/database/prisma';
 
 export async function clearDatabase(): Promise<void> {
-  const tables = (await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
-    `SELECT tablename
+  const tables = (
+    await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
+      `SELECT tablename
      FROM pg_tables
      WHERE schemaname = 'public'
        AND tablename <> '_prisma_migrations'`,
-  ))
+    )
+  )
     .map(({ tablename }) => `"${tablename}"`)
     .join(', ');
 

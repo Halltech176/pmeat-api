@@ -13,12 +13,14 @@ for (const line of envFile.split(/\r?\n/)) {
 let prisma: typeof import('../src/database/prisma').prisma;
 
 async function cleanupDatabase() {
-  const tables = (await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
-    `SELECT tablename
+  const tables = (
+    await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
+      `SELECT tablename
      FROM pg_tables
      WHERE schemaname = 'public'
        AND tablename <> '_prisma_migrations'`,
-  ))
+    )
+  )
     .map(({ tablename }) => `"${tablename}"`)
     .join(', ');
 

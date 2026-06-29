@@ -127,6 +127,11 @@ describe('serializeUser', () => {
     );
 
     expect(serialized).toMatchObject({
+      affiliationCounts: {
+        total: 1,
+        bas: 0,
+        lcis: 1,
+      },
       affiliations: {
         assignedUsers: [
           expect.objectContaining({
@@ -163,7 +168,7 @@ describe('serializeUser', () => {
   });
 
   it('rolls up supervisor affiliations across supervised PMs and their assignees', () => {
-    const serialized = serializeUser({
+    const user = {
       id: 'supervisor-id',
       email: 'supervisor@test.com',
       roles: [{ role: { name: 'SUPERVISOR' } }],
@@ -214,7 +219,8 @@ describe('serializeUser', () => {
           ],
         },
       ],
-    });
+    };
+    const serialized = serializeUser(user, { affiliations: 'details' });
 
     expect(serialized).toMatchObject({
       affiliationCounts: {
@@ -222,6 +228,23 @@ describe('serializeUser', () => {
         pms: 2,
         bas: 1,
         lcis: 1,
+      },
+      affiliations: {
+        supervisedPms: [
+          expect.objectContaining({
+            id: 'pm-1',
+            email: 'pm1@test.com',
+            assignedUsers: expect.arrayContaining([
+              expect.objectContaining({ id: 'ba-1', roles: ['BA'] }),
+              expect.objectContaining({ id: 'lci-1', roles: ['LCI'] }),
+            ]),
+          }),
+          expect.objectContaining({
+            id: 'pm-2',
+            email: 'pm2@test.com',
+            assignedUsers: [expect.objectContaining({ id: 'ba-1', roles: ['BA'] })],
+          }),
+        ],
       },
     });
   });

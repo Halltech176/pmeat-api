@@ -27,11 +27,20 @@ type AttemptQuestion = {
   narrativePrompt?: string | null;
   requiresNarrative?: boolean;
   isAnswered?: boolean;
+  isComplete?: boolean;
   requiresFollowUp?: boolean;
+  aiValidationStatus?: string | null;
   response?: {
     selectedOptionValue?: string | null;
   } | null;
   options: Array<Record<string, unknown>>;
+};
+
+type AttemptNavigation = {
+  firstIncompleteQuestionId?: string | null;
+  pendingFollowUpId?: string | null;
+  pendingFollowUpQuestionId?: string | null;
+  canNavigateFreely?: boolean;
 };
 
 type FullAttemptResponseBody = {
@@ -42,6 +51,7 @@ type FullAttemptResponseBody = {
     answerEndpoint?: string;
   } | null;
   canSubmit?: boolean;
+  navigation?: AttemptNavigation;
   assessmentCycle: {
     sections: Array<{ questions: AttemptQuestion[] }>;
   };
@@ -55,6 +65,7 @@ type CompactAttemptResponseBody = {
     answerEndpoint?: string;
   } | null;
   canSubmit?: boolean;
+  navigation?: AttemptNavigation;
 };
 
 function choiceQuestionOptions(payload: FullAttemptResponseBody) {
@@ -267,6 +278,10 @@ describe('AssessmentAttempt routes', () => {
         expect(res.body.data.aiValidationSummary).toBeUndefined();
         expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
         expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[1].id,
+          canNavigateFreely: true,
+        });
         expect(res.body.data.assessmentCycle).toBeUndefined();
         expect(res.body.data.user).toBeUndefined();
       });
@@ -280,9 +295,15 @@ describe('AssessmentAttempt routes', () => {
         expect(data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
         expect(data.nextQuestion?.id).toBe(questions[1].id);
         expect(data.nextQuestion?.source).toBe('CYCLE');
+        expect(data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[1].id,
+          canNavigateFreely: true,
+        });
         expect(res.body.data.responses).toBeUndefined();
         expect(data.assessmentCycle.sections[0].questions[0]).toMatchObject({
           isAnswered: true,
+          isComplete: true,
+          aiValidationStatus: 'PASSED',
           response: { ratingValue: 4 },
         });
       });
@@ -333,7 +354,9 @@ describe('AssessmentAttempt routes', () => {
         );
         expect(choice).toMatchObject({
           isAnswered: true,
+          isComplete: true,
           requiresFollowUp: false,
+          aiValidationStatus: 'PASSED',
           response: { selectedOptionValue: 'B' },
         });
         expect(res.body.data.responses).toBeUndefined();
@@ -495,6 +518,11 @@ describe('AssessmentAttempt routes', () => {
     expect(first.body.data.responses).toBeUndefined();
     expect(first.body.data.aiValidationSummary).toBeUndefined();
     expect(firstData.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+    expect(firstData.navigation).toMatchObject({
+      firstIncompleteQuestionId: questions[0].id,
+      pendingFollowUpQuestionId: questions[0].id,
+      canNavigateFreely: true,
+    });
     expect(followUp).toMatchObject({
       questionType: 'TEXT',
       source: 'AI',
@@ -509,10 +537,17 @@ describe('AssessmentAttempt routes', () => {
         expect(data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
         expect(data.nextQuestion?.id).toBe(followUp?.id);
         expect(data.nextQuestion?.source).toBe('AI');
+        expect(data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[0].id,
+          pendingFollowUpQuestionId: questions[0].id,
+          canNavigateFreely: true,
+        });
         expect(res.body.data.responses).toBeUndefined();
         expect(data.assessmentCycle.sections[0].questions[0]).toMatchObject({
           isAnswered: true,
+          isComplete: false,
           requiresFollowUp: true,
+          aiValidationStatus: 'NEEDS_FOLLOW_UP',
         });
       });
 
@@ -523,15 +558,19 @@ describe('AssessmentAttempt routes', () => {
         response: {
           cycleQuestionId: questions[1].id,
           booleanValue: true,
-          narrativeEvidence: 'Trying to skip ahead without answering AI follow-up.',
+          narrativeEvidence:
+            'The evidence references a review meeting, a documented owner, and a tracked closeout.',
         },
       })
-      .expect(422)
-      .expect((res) =>
-        expect(res.body.error.message).toBe(
-          'Answer the current assessment question before moving forward.',
-        ),
-      );
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+        expect(res.body.data.nextQuestion.id).toBe(followUp?.id);
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[0].id,
+          pendingFollowUpQuestionId: questions[0].id,
+        });
+      });
 
     await request(app)
       .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
@@ -543,18 +582,25 @@ describe('AssessmentAttempt routes', () => {
           narrativeEvidence: 'The rating is based on missed follow-up after review meetings.',
         },
       })
-      .expect(422)
+      .expect(200)
       .expect((res) => {
-        expect(res.body.error.message).toBe(
-          'Answer the pending AI follow-up question before resubmitting this response.',
-        );
-        expect(res.body.error.details.followUpQuestion.id).toBe(followUp?.id);
+        expect(res.body.data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+        expect(res.body.data.nextQuestion.id).not.toBe(followUp?.id);
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[0].id,
+          pendingFollowUpQuestionId: questions[0].id,
+        });
       });
 
-    if (!followUp) throw new Error('AI follow-up question not found');
+    const refreshedAttempt = await request(app)
+      .get(`/api/v1/assessment-attempts/me/${started.body.data.id}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200);
+    const currentFollowUp = (refreshedAttempt.body.data as FullAttemptResponseBody).nextQuestion;
+    if (!currentFollowUp) throw new Error('AI follow-up question not found');
     await request(app)
       .patch(
-        `/api/v1/assessment-attempts/${started.body.data.id}/follow-up-responses/${followUp.id}`,
+        `/api/v1/assessment-attempts/${started.body.data.id}/follow-up-responses/${currentFollowUp.id}`,
       )
       .set('Authorization', `Bearer ${pmToken}`)
       .send({
@@ -566,7 +612,10 @@ describe('AssessmentAttempt routes', () => {
         expect(res.body.data.responses).toBeUndefined();
         expect(res.body.data.aiValidationSummary).toBeUndefined();
         expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
-        expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+        expect(res.body.data.nextQuestion.id).toBe(questions[2].id);
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[2].id,
+        });
       });
   });
 
@@ -633,6 +682,147 @@ describe('AssessmentAttempt routes', () => {
         if (!attempt) throw new Error('Attempt not found in self attempt list');
         expect(attempt.nextQuestion.id).toBe(questions[1].id);
         expect(attempt.responses?.[0]?.aiValidationSummary).toBeUndefined();
+      });
+  });
+
+  it('allows skipping ahead and revisiting earlier answers without clearing later responses', async () => {
+    const { pm, cycle, questions } = await context();
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+    const started = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    const attemptId = started.body.data.id;
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[0].id,
+          ratingValue: 4,
+          narrativeEvidence:
+            'The PM closes follow-up actions with clear owners, dates, and documented outcomes.',
+        },
+      })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[2].id,
+          selectedOptionValue: 'B',
+          narrativeEvidence:
+            'The maturity evidence comes from tracker quality, partner updates, and review notes.',
+        },
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextAction).toBe('ANSWER_ASSESSMENT_QUESTION');
+        expect(res.body.data.nextQuestion.id).toBe(questions[1].id);
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[1].id,
+          canNavigateFreely: true,
+        });
+      });
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[1].id,
+          booleanValue: true,
+          narrativeEvidence:
+            'The PM provided a concrete example with ownership, evidence, and closeout timing.',
+        },
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextAction).toBe('SUBMIT');
+        expect(res.body.data.canSubmit).toBe(true);
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: null,
+          canNavigateFreely: true,
+        });
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/me/${attemptId}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        const attempt = res.body.data as FullAttemptResponseBody;
+        const savedQuestions = attempt.assessmentCycle.sections[0].questions;
+        expect(savedQuestions[1]).toMatchObject({
+          isAnswered: true,
+          isComplete: true,
+          response: { booleanValue: true },
+        });
+        expect(savedQuestions[2]).toMatchObject({
+          isAnswered: true,
+          isComplete: true,
+          response: { selectedOptionValue: 'B' },
+        });
+      });
+
+    await request(app)
+      .patch(`/api/v1/assessment-attempts/${attemptId}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({
+        response: {
+          cycleQuestionId: questions[0].id,
+          ratingValue: 1,
+          narrativeEvidence:
+            'Several follow-up actions were missed, and partner confirmations slipped to the next cycle.',
+        },
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+        expect(res.body.data.navigation).toMatchObject({
+          firstIncompleteQuestionId: questions[0].id,
+          pendingFollowUpQuestionId: questions[0].id,
+        });
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/me/${attemptId}`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(200)
+      .expect((res) => {
+        const savedQuestions = (res.body.data as FullAttemptResponseBody).assessmentCycle
+          .sections[0].questions;
+        expect(savedQuestions[1]).toMatchObject({
+          isAnswered: true,
+          isComplete: true,
+          response: { booleanValue: true },
+        });
+        expect(savedQuestions[2]).toMatchObject({
+          isAnswered: true,
+          isComplete: true,
+          response: { selectedOptionValue: 'B' },
+        });
+      });
+
+    await request(app)
+      .post(`/api/v1/assessment-attempts/${attemptId}/submit`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('Required questions are missing.');
+        expect(res.body.error.details.missingQuestions).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: questions[0].id,
+              questionText: questions[0].questionText,
+            }),
+          ]),
+        );
       });
   });
 

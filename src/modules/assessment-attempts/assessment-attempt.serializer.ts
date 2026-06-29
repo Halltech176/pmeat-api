@@ -39,6 +39,18 @@ function serializeQuestion(question: Record<string, unknown>) {
   };
 }
 
+function responseIsComplete(
+  response: Record<string, unknown> | undefined,
+  audience?: 'SELF' | 'STAKEHOLDER',
+) {
+  if (!response) return false;
+  if (audience === 'STAKEHOLDER') return true;
+  return (
+    response.aiValidationStatus === 'PASSED' ||
+    response.aiValidationStatus === 'EXHAUSTED_REVIEW_REQUIRED'
+  );
+}
+
 function serializeAssessmentCycle(
   cycle: unknown,
   options: AttemptSerializeOptions,
@@ -88,7 +100,9 @@ function serializeAssessmentCycle(
                     return {
                       ...serializedQuestion,
                       isAnswered: Boolean(response),
+                      isComplete: responseIsComplete(response, audience),
                       requiresFollowUp: responseHasPendingFollowUp(response),
+                      aiValidationStatus: response?.aiValidationStatus ?? null,
                       response: response ? serializeResponse(response) : null,
                     };
                   })
@@ -185,6 +199,17 @@ function pendingFollowUp(attempt: IAssessmentAttempt) {
   return null;
 }
 
+function firstIncompleteQuestion(attempt: IAssessmentAttempt) {
+  const responses = responseMapByQuestion(attempt);
+  for (const question of orderedCycleQuestions(attempt)) {
+    const response = responses.get(String(question.id));
+    if (!responseIsComplete(response, attempt.audience)) {
+      return question;
+    }
+  }
+  return null;
+}
+
 function orderedCycleQuestions(attempt: IAssessmentAttempt): Record<string, unknown>[] {
   const cycle = attempt.assessmentCycle as unknown as Record<string, unknown> | undefined;
   if (!cycle || !Array.isArray(cycle.sections)) return [];
@@ -207,19 +232,18 @@ function orderedCycleQuestions(attempt: IAssessmentAttempt): Record<string, unkn
 }
 
 function nextCycleQuestion(attempt: IAssessmentAttempt) {
-  const responses = responseMapByQuestion(attempt);
-  for (const question of orderedCycleQuestions(attempt)) {
-    const response = responses.get(String(question.id));
-    if (!response) return question;
-    if (attempt.audience === 'STAKEHOLDER') continue;
-    if (
-      response.aiValidationStatus !== 'PASSED' &&
-      response.aiValidationStatus !== 'EXHAUSTED_REVIEW_REQUIRED'
-    ) {
-      return question;
-    }
-  }
-  return null;
+  return firstIncompleteQuestion(attempt);
+}
+
+function serializeNavigationState(attempt: IAssessmentAttempt) {
+  const followUp = pendingFollowUp(attempt);
+  const incompleteQuestion = firstIncompleteQuestion(attempt);
+  return {
+    pendingFollowUpId: followUp ? String(followUp.id) : null,
+    pendingFollowUpQuestionId: followUp ? String(followUp.parentCycleQuestionId) : null,
+    firstIncompleteQuestionId: incompleteQuestion ? String(incompleteQuestion.id) : null,
+    canNavigateFreely: attempt.status === 'IN_PROGRESS',
+  };
 }
 
 function serializeNextStep(attempt: IAssessmentAttempt) {
@@ -273,6 +297,7 @@ function serializeCompactAssessmentAttempt(attempt: IAssessmentAttempt) {
     status: attempt.status,
     submittedAt: attempt.submittedAt,
     updatedAt: attempt.updatedAt,
+    navigation: serializeNavigationState(attempt),
     ...nextStep,
   };
 }
@@ -311,6 +336,7 @@ export function serializeAssessmentAttempt(
       submittedAt: attempt.submittedAt,
       createdAt: attempt.createdAt,
       updatedAt: attempt.updatedAt,
+      navigation: serializeNavigationState(attempt),
       ...serializeNextStep(attempt),
       progress,
       user: attempt.user ? (serializeUser(attempt.user) as never) : attempt.user,
@@ -337,6 +363,7 @@ export function serializeAssessmentAttempt(
     startedAt: attempt.startedAt,
     submittedAt: attempt.submittedAt,
     updatedAt: attempt.updatedAt,
+    navigation: serializeNavigationState(attempt),
     ...serializeNextStep(attempt),
     targetPm: attempt.targetPm ? (serializeUser(attempt.targetPm) as never) : attempt.targetPm,
     assessmentCycle: serializeAssessmentCycle(

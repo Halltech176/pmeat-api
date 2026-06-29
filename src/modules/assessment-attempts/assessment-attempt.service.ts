@@ -450,20 +450,6 @@ function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithStructure
   return null;
 }
 
-function assertCanAnswerQuestion(
-  response: AssessmentResponseValueDto,
-  attempt: IAssessmentAttempt,
-  cycle: CycleWithStructure,
-): void {
-  const current = nextMainQuestion(attempt, cycle);
-  if (!current) throw ConflictError('All assessment questions have already passed AI validation.');
-  if (response.cycleQuestionId !== current.id) {
-    throw UnprocessableError('Answer the current assessment question before moving forward.', {
-      currentCycleQuestionId: current.id,
-    });
-  }
-}
-
 function createAiFollowUp(
   question: Question,
   existingCount: number,
@@ -1044,23 +1030,16 @@ export const AssessmentAttemptService = {
       attempt.audience,
       attempt.respondentRole,
     );
-    const cycle = attempt.assessmentCycle as CycleWithStructure;
-    assertCanAnswerQuestion(response, attempt, cycle);
     const question = ensureQuestionBelongsToCycle(response, questionMap);
     validateResponseForQuestion(response, question);
 
     const existing = existingResponsesByQuestion(attempt).get(response.cycleQuestionId);
-    const pendingFollowUp = pendingAiFollowUp(existing);
-    if (existing?.aiValidationStatus === 'NEEDS_FOLLOW_UP' && pendingFollowUp) {
-      throw UnprocessableError(
-        'Answer the pending AI follow-up question before resubmitting this response.',
-        {
-          followUpQuestion: pendingFollowUp,
-        },
-      );
-    }
-
-    const currentFollowUps = aiFollowUpsFrom(existing).slice(0, aiConfig.maxFollowUps);
+    const currentFollowUps =
+      attempt.audience === 'STAKEHOLDER'
+        ? []
+        : existing?.aiValidationStatus === 'EXHAUSTED_REVIEW_REQUIRED'
+          ? aiFollowUpsFrom(existing).slice(0, aiConfig.maxFollowUps)
+          : [];
     const aiValidation =
       attempt.audience === 'STAKEHOLDER'
         ? {
@@ -1080,9 +1059,7 @@ export const AssessmentAttemptService = {
             maxFollowUps: aiConfig.maxFollowUps,
           });
     const aiFollowUps =
-      aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' &&
-      !pendingAiFollowUp({ aiFollowUps: currentFollowUps }) &&
-      aiValidation.followUpQuestion
+      aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' && aiValidation.followUpQuestion
         ? [
             ...currentFollowUps,
             createAiFollowUp(question, currentFollowUps.length, aiValidation.followUpQuestion),

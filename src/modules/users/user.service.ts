@@ -52,8 +52,8 @@ function scopedUserWhere(scope?: UserAccessScope) {
   };
 }
 
-function shouldIncludeSupervisor(scope?: UserAccessScope) {
-  return !(scope?.actorRoles?.includes(RoleNames.BA) || scope?.actorRoles?.includes(RoleNames.LCI));
+function shouldIncludeSupervisor(_scope?: UserAccessScope) {
+  return true;
 }
 
 async function assertActiveRegion(regionId: string): Promise<void> {
@@ -551,7 +551,10 @@ export const UserService = {
     return {
       ...result,
       data: result.data.map((user) =>
-        serializeUser(user, { includeSupervisor: shouldIncludeSupervisor(scope) }),
+        serializeUser(user, {
+          affiliations: 'details',
+          includeSupervisor: shouldIncludeSupervisor(scope),
+        }),
       ),
     } as T extends { groupBy: 'region' } ? UserRegionGroupResult : UserListResult;
   },

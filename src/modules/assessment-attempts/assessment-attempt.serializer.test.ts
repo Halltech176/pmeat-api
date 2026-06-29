@@ -78,10 +78,20 @@ describe('assessment attempt serializer', () => {
         },
       } as never,
       { compact: true },
-    ) as { nextAction: string; nextQuestion: unknown };
+    ) as {
+      nextAction: string;
+      nextQuestion: unknown;
+      navigation: { firstIncompleteQuestionId: string | null; canNavigateFreely: boolean };
+    };
 
     expect(serialized.nextAction).toBe('SUBMIT');
     expect(serialized.nextQuestion).toBeNull();
+    expect(serialized.navigation).toEqual({
+      firstIncompleteQuestionId: null,
+      pendingFollowUpId: null,
+      pendingFollowUpQuestionId: null,
+      canNavigateFreely: true,
+    });
   });
 
   it('does not expose option scores in serialized cycle questions', () => {
@@ -130,7 +140,13 @@ describe('assessment attempt serializer', () => {
       { includeCycleStructure: true },
     ) as {
       assessmentCycle: {
-        sections: Array<{ questions: Array<{ options: Array<Record<string, unknown>> }> }>;
+        sections: Array<{
+          questions: Array<{
+            isComplete: boolean;
+            aiValidationStatus: string | null;
+            options: Array<Record<string, unknown>>;
+          }>;
+        }>;
       };
     };
 
@@ -140,5 +156,7 @@ describe('assessment attempt serializer', () => {
       value: 'strong',
       order: 1,
     });
+    expect(serialized.assessmentCycle.sections[0]?.questions[0]?.isComplete).toBe(false);
+    expect(serialized.assessmentCycle.sections[0]?.questions[0]?.aiValidationStatus).toBeNull();
   });
 });

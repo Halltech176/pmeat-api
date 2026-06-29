@@ -63,6 +63,15 @@ function serializeRelatedUserSummary(user: Record<string, unknown> | null | unde
   if (!user) return null;
 
   const roles = Array.isArray(user.roles) ? user.roles : [];
+  const supervisor = user.supervisor as Record<string, unknown> | null | undefined;
+  const pmAssignments = Array.isArray(user.pmAssignments) ? user.pmAssignments : [];
+  const assignedUsers = dedupeUsers(
+    pmAssignments
+      .map((assignment) =>
+        serializeRelatedUserSummary((assignment as RelatedAssignmentLike).assignee ?? null),
+      )
+      .filter(Boolean) as Array<Record<string, unknown>>,
+  );
   return {
     id: user.id,
     firstName: user.firstName,
@@ -76,6 +85,21 @@ function serializeRelatedUserSummary(user: Record<string, unknown> | null | unde
     regionId: user.regionId ?? null,
     region: user.region ?? null,
     roles: roles.map((role) => roleNameFrom(role as RoleLike)),
+    ...(supervisor
+      ? {
+          supervisor: {
+            id: supervisor.id,
+            firstName: supervisor.firstName,
+            lastName: supervisor.lastName,
+            email: supervisor.email,
+            status: supervisor.status,
+            roles: Array.isArray(supervisor.roles)
+              ? supervisor.roles.map((role) => roleNameFrom(role as RoleLike))
+              : [],
+          },
+        }
+      : {}),
+    ...(assignedUsers.length > 0 ? { assignedUsers } : {}),
   };
 }
 
@@ -133,6 +157,46 @@ function affiliationCounts(
   };
 }
 
+function buildAffiliations(
+  pmAssignments: unknown[],
+  assignedPmAssignments: unknown[],
+  supervisees: unknown[],
+) {
+  const assignedUsers = pmAssignments
+    .map((assignment) =>
+      serializeRelatedUserSummary((assignment as RelatedAssignmentLike).assignee ?? null),
+    )
+    .filter(Boolean) as Array<Record<string, unknown>>;
+  const assignedPms = assignedPmAssignments
+    .map((assignment) =>
+      serializeRelatedUserSummary((assignment as RelatedAssignmentLike).pm ?? null),
+    )
+    .filter(Boolean) as Array<Record<string, unknown>>;
+  const supervisedPms = supervisees
+    .map((supervisee) => {
+      const serialized = serializeRelatedUserSummary(supervisee as Record<string, unknown>);
+      if (!serialized) return null;
+
+      const assignedUsersForPm = Array.isArray((supervisee as SuperviseeLike).pmAssignments)
+        ? ((supervisee as SuperviseeLike).pmAssignments as Array<RelatedAssignmentLike>)
+            .map((assignment) => serializeRelatedUserSummary(assignment.assignee ?? null))
+            .filter(Boolean)
+        : [];
+
+      return {
+        ...serialized,
+        assignedUsers: dedupeUsers(assignedUsersForPm as Array<Record<string, unknown>>),
+      };
+    })
+    .filter(Boolean) as Array<Record<string, unknown>>;
+
+  return {
+    assignedUsers: dedupeUsers(assignedUsers),
+    assignedPms: dedupeUsers(assignedPms),
+    supervisedPms,
+  };
+}
+
 export function serializeUser(user: unknown, options: SerializeUserOptions = {}): SerializedUser {
   const source = user as UserLike;
   const roles = Array.isArray(source.roles) ? source.roles : [];
@@ -178,53 +242,25 @@ export function serializeUser(user: unknown, options: SerializeUserOptions = {})
   const affiliationMode = options.affiliations ?? 'counts';
   if (affiliationMode === 'none') return base;
 
-  const assignedUsers = pmAssignments
-    .map((assignment) =>
-      serializeRelatedUserSummary((assignment as RelatedAssignmentLike).assignee ?? null),
-    )
-    .filter(Boolean) as Array<Record<string, unknown>>;
-  const assignedPms = assignedPmAssignments
-    .map((assignment) =>
-      serializeRelatedUserSummary((assignment as RelatedAssignmentLike).pm ?? null),
-    )
-    .filter(Boolean) as Array<Record<string, unknown>>;
-  const supervisedPms = supervisees
-    .map((supervisee) => {
-      const serialized = serializeRelatedUserSummary(supervisee as Record<string, unknown>);
-      if (!serialized) return null;
-
-      const assignedUsersForPm = Array.isArray((supervisee as SuperviseeLike).pmAssignments)
-        ? ((supervisee as SuperviseeLike).pmAssignments as Array<RelatedAssignmentLike>)
-            .map((assignment) => serializeRelatedUserSummary(assignment.assignee ?? null))
-            .filter(Boolean)
-        : [];
-
-      return {
-        ...serialized,
-        assignedUsers: dedupeUsers(assignedUsersForPm as Array<Record<string, unknown>>),
-      };
-    })
-    .filter(Boolean) as Array<Record<string, unknown>>;
+  const affiliations = buildAffiliations(pmAssignments, assignedPmAssignments, supervisees);
+  const counts = affiliationCounts(
+    serializedRoles,
+    affiliations.assignedUsers,
+    affiliations.assignedPms,
+    affiliations.supervisedPms,
+  );
 
   if (affiliationMode === 'details') {
     return {
       ...base,
-      affiliations: {
-        assignedUsers,
-        assignedPms,
-        supervisedPms,
-      },
+      affiliationCounts: counts,
+      affiliations,
     };
   }
 
   return {
     ...base,
-    affiliationCounts: affiliationCounts(
-      serializedRoles,
-      assignedUsers,
-      assignedPms,
-      supervisedPms,
-    ),
+    affiliationCounts: counts,
   };
 }
 

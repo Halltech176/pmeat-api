@@ -36,6 +36,32 @@ const relatedUserSummarySelect = {
   },
 } satisfies Prisma.UserSelect;
 
+const nestedSupervisorSummarySelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  status: true,
+  roles: { include: { role: true } },
+} satisfies Prisma.UserSelect;
+
+const relatedPmSummarySelect = {
+  ...relatedUserSummarySelect,
+  supervisor: {
+    select: nestedSupervisorSummarySelect,
+  },
+  pmAssignments: {
+    include: {
+      assignee: {
+        select: relatedUserSummarySelect,
+      },
+    },
+    orderBy: {
+      createdAt: 'desc' as const,
+    },
+  },
+} satisfies Prisma.UserSelect;
+
 const affiliationInclude = {
   pmAssignments: {
     include: {
@@ -50,7 +76,7 @@ const affiliationInclude = {
   assignedPmAssignments: {
     include: {
       pm: {
-        select: relatedUserSummarySelect,
+        select: relatedPmSummarySelect,
       },
     },
     orderBy: {
@@ -422,7 +448,7 @@ export const UserRepository = {
         where: visibleAssignmentWhere,
         include: {
           pm: {
-            select: relatedUserSummarySelect,
+            select: relatedPmSummarySelect,
           },
         },
         orderBy: {

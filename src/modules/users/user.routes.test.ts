@@ -237,10 +237,48 @@ describe('User routes supervisor assignment', () => {
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
       .expect(200)
       .expect((res) => {
-        const users = res.body.data as Array<{ email: string }>;
+        const users = res.body.data as Array<Record<string, unknown>>;
         expect(users.map((user) => user.email).sort()).toEqual(
           ['scoped-ba@test.com', 'pm-portfolio-lci@test.com'].sort(),
         );
+        const baRow = users.find((user) => user.email === 'scoped-ba@test.com');
+        const lciRow = users.find((user) => user.email === 'pm-portfolio-lci@test.com');
+        expect(baRow).toMatchObject({
+          affiliations: {
+            assignedPms: [
+              expect.objectContaining({
+                id: pm.id,
+                roles: [RoleNames.PM],
+                supervisor: expect.objectContaining({
+                  id: supervisor.id,
+                  roles: [RoleNames.SUPERVISOR],
+                }),
+                assignedUsers: expect.arrayContaining([
+                  expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+                  expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+                ]),
+              }),
+            ],
+          },
+        });
+        expect(lciRow).toMatchObject({
+          affiliations: {
+            assignedPms: [
+              expect.objectContaining({
+                id: pm.id,
+                roles: [RoleNames.PM],
+                supervisor: expect.objectContaining({
+                  id: supervisor.id,
+                  roles: [RoleNames.SUPERVISOR],
+                }),
+                assignedUsers: expect.arrayContaining([
+                  expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+                  expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+                ]),
+              }),
+            ],
+          },
+        });
       });
 
     await request(app)
@@ -249,14 +287,28 @@ describe('User routes supervisor assignment', () => {
       .expect(200)
       .expect((res) => {
         const users = res.body.data as Array<Record<string, unknown>>;
-        expect(users).toEqual([
+        expect(users).toHaveLength(1);
+        expect(users[0]).toEqual(
           expect.objectContaining({
             email: 'scoped-pm@test.com',
             roles: [RoleNames.PM],
+            supervisor: expect.objectContaining({
+              id: supervisor.id,
+              roles: [RoleNames.SUPERVISOR],
+            }),
+            affiliations: {
+              assignedUsers: expect.arrayContaining([
+                expect.objectContaining({ email: 'scoped-ba@test.com', roles: [RoleNames.BA] }),
+                expect.objectContaining({
+                  email: 'pm-portfolio-lci@test.com',
+                  roles: [RoleNames.LCI],
+                }),
+              ]),
+              assignedPms: [],
+              supervisedPms: [],
+            },
           }),
-        ]);
-        expect(users[0]).not.toHaveProperty('supervisor');
-        expect(users[0]).not.toHaveProperty('supervisorId');
+        );
       });
 
     await request(app)
@@ -493,7 +545,7 @@ describe('User routes supervisor assignment', () => {
       });
   });
 
-  it('includes compact affiliation counts in the users list response', async () => {
+  it('includes detailed affiliations in the users list response', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
     const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
@@ -536,10 +588,31 @@ describe('User routes supervisor assignment', () => {
 
         expect(pmRow).toMatchObject({
           email: 'list-affiliation-pm@test.com',
+          supervisor: expect.objectContaining({
+            id: supervisor.id,
+            roles: [RoleNames.SUPERVISOR],
+          }),
           affiliationCounts: {
             total: 2,
             bas: 1,
             lcis: 1,
+          },
+          affiliations: {
+            assignedUsers: expect.arrayContaining([
+              expect.objectContaining({
+                id: ba.id,
+                email: 'list-affiliation-ba@test.com',
+                organizationName: 'Northwind Foods',
+                roles: [RoleNames.BA],
+              }),
+              expect.objectContaining({
+                id: lci.id,
+                email: 'list-affiliation-lci@test.com',
+                roles: [RoleNames.LCI],
+              }),
+            ]),
+            assignedPms: [],
+            supervisedPms: [],
           },
         });
         expect(baRow).toMatchObject({
@@ -547,6 +620,47 @@ describe('User routes supervisor assignment', () => {
           affiliationCounts: {
             total: 1,
             pms: 1,
+          },
+          affiliations: {
+            assignedUsers: [],
+            assignedPms: [
+              expect.objectContaining({
+                id: pm.id,
+                roles: [RoleNames.PM],
+                supervisor: expect.objectContaining({
+                  id: supervisor.id,
+                  roles: [RoleNames.SUPERVISOR],
+                }),
+                assignedUsers: expect.arrayContaining([
+                  expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+                  expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+                ]),
+              }),
+            ],
+            supervisedPms: [],
+          },
+        });
+        expect(users.find((user) => user.email === 'list-affiliation-lci@test.com')).toMatchObject({
+          email: 'list-affiliation-lci@test.com',
+          affiliationCounts: {
+            total: 1,
+            pms: 1,
+          },
+          affiliations: {
+            assignedPms: [
+              expect.objectContaining({
+                id: pm.id,
+                roles: [RoleNames.PM],
+                supervisor: expect.objectContaining({
+                  id: supervisor.id,
+                  roles: [RoleNames.SUPERVISOR],
+                }),
+                assignedUsers: expect.arrayContaining([
+                  expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+                  expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+                ]),
+              }),
+            ],
           },
         });
       });

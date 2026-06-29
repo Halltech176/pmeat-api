@@ -803,6 +803,27 @@ describe('UserService', () => {
         bas: 1,
         lcis: 1,
       },
+      affiliations: {
+        assignedUsers: [],
+        assignedPms: [],
+        supervisedPms: expect.arrayContaining([
+          expect.objectContaining({
+            id: pmOne.id,
+            email: 'rollup-pm-one@test.com',
+            roles: [RoleNames.PM],
+            assignedUsers: expect.arrayContaining([
+              expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] }),
+              expect.objectContaining({ id: lci.id, roles: [RoleNames.LCI] }),
+            ]),
+          }),
+          expect.objectContaining({
+            id: pmTwo.id,
+            email: 'rollup-pm-two@test.com',
+            roles: [RoleNames.PM],
+            assignedUsers: [expect.objectContaining({ id: ba.id, roles: [RoleNames.BA] })],
+          }),
+        ]),
+      },
     });
   });
 

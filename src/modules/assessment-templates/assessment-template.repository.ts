@@ -203,9 +203,19 @@ export const AssessmentTemplateRepository = {
         });
         return updated.id;
       })
-      .then((templateId) =>
-        templateId ? (this.findById(templateId) as Promise<IAssessmentTemplate>) : null,
-      );
+      .then((templateId) => {
+        if (!templateId) return null;
+        // For soft-delete operations, we need to bypass the deletedAt filter
+        // to return the template data after marking it as deleted
+        const isSoftDelete = data.deletedAt !== undefined;
+        if (isSoftDelete) {
+          return prisma.assessmentTemplate.findFirst({
+            where: { id: templateId },
+            include: templateInclude,
+          }) as Promise<IAssessmentTemplate | null>;
+        }
+        return this.findById(templateId) as Promise<IAssessmentTemplate | null>;
+      });
   },
 
   replaceStructure(

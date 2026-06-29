@@ -5,6 +5,20 @@ type AssessmentCycleSerializeOptions = {
   includeStructure?: boolean;
 };
 
+function serializeTargetRoleSummaries(cycle: IAssessmentCycle) {
+  return cycle.targetRoles.map((role) => {
+    const sectionsForRole = (cycle.sections ?? []).filter((section) => section.targetRole === role);
+    return {
+      role,
+      totalSections: sectionsForRole.length,
+      totalQuestions: sectionsForRole.reduce(
+        (total, section) => total + section.questions.length,
+        0,
+      ),
+    };
+  });
+}
+
 export function serializeAssessmentCycle(cycle: IAssessmentCycle): Record<string, unknown>;
 export function serializeAssessmentCycle(cycle: null): null;
 export function serializeAssessmentCycle(
@@ -35,6 +49,7 @@ export function serializeAssessmentCycle(
         status: region.status,
       })) ?? [],
     targetRoles: cycle.targetRoles,
+    targetRoleSummaries: serializeTargetRoleSummaries(cycle),
     status: cycle.status,
     publishedAt: cycle.publishedAt,
     reviewEndDate: cycle.reviewEndDate,

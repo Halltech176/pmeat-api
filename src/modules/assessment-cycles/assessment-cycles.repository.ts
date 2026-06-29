@@ -508,6 +508,7 @@ export const AssessmentCycleRepository = {
     const [data, total] = await Promise.all([
       prisma.assessmentCycle.findMany({
         where,
+        include: cycleStructureInclude,
         orderBy: toPrismaOrderBy(query.sort),
         skip: query.skip,
         take: query.limit,
@@ -784,7 +785,7 @@ export const AssessmentCycleRepository = {
         startDate: { lte: new Date() },
         endDate: { gte: new Date() },
       },
-      include: cycleRegionInclude,
+      include: cycleStructureInclude,
       orderBy: { startDate: 'desc' },
     });
   },

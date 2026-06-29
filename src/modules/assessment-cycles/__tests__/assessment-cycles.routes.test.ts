@@ -161,6 +161,13 @@ describe('AssessmentCycle routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.id).toBe(id);
+        expect(res.body.data.targetRoleSummaries).toEqual([
+          expect.objectContaining({
+            role: RoleNames.PM,
+            totalSections: 1,
+            totalQuestions: 1,
+          }),
+        ]);
         expect(res.body.data.sections[0].questions[0].options[0].score).toBeUndefined();
       });
 
@@ -359,6 +366,25 @@ describe('AssessmentCycle routes', () => {
           res.body.data.sections as Array<Record<string, unknown>>
         ).filter((section) => section.audience === 'STAKEHOLDER');
         expect(stakeholderSections).toHaveLength(2);
+        expect(res.body.data.targetRoleSummaries).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              role: RoleNames.PM,
+              totalSections: 1,
+              totalQuestions: 1,
+            }),
+            expect.objectContaining({
+              role: RoleNames.BA,
+              totalSections: 1,
+              totalQuestions: 1,
+            }),
+            expect.objectContaining({
+              role: RoleNames.LCI,
+              totalSections: 1,
+              totalQuestions: 1,
+            }),
+          ]),
+        );
       });
   });
 

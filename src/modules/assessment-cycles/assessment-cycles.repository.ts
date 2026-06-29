@@ -240,7 +240,9 @@ function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto[
   });
 }
 
-function singleOrManySections(dto: CreateAssessmentCycleSectionsDto): CreateAssessmentCycleSectionDto[] {
+function singleOrManySections(
+  dto: CreateAssessmentCycleSectionsDto,
+): CreateAssessmentCycleSectionDto[] {
   return Array.isArray(dto) ? dto : [dto];
 }
 

@@ -61,21 +61,37 @@ export const RoleRepository = {
     permissions?: string[];
     isSystem?: boolean;
   }) {
-    const role = await prisma.role.create({
-      data: {
-        name: data.name,
-        description: data.description,
-        isSystem: data.isSystem ?? false,
-        permissions: data.permissions?.length
-          ? {
-              create: data.permissions.map((permissionId) => ({
-                permission: { connect: { id: permissionId } },
-              })),
-            }
-          : undefined,
-      },
-      include: { permissions: { include: { permission: true } } },
+    const role = await prisma.$transaction(async (tx) => {
+      const persisted = await tx.role.upsert({
+        where: { name: data.name },
+        update: {
+          description: data.description,
+          isSystem: data.isSystem ?? false,
+        },
+        create: {
+          name: data.name,
+          description: data.description,
+          isSystem: data.isSystem ?? false,
+        },
+        select: { id: true },
+      });
+
+      if (data.permissions?.length) {
+        await tx.rolePermission.createMany({
+          data: data.permissions.map((permissionId) => ({
+            roleId: persisted.id,
+            permissionId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+
+      return tx.role.findUniqueOrThrow({
+        where: { id: persisted.id },
+        include: { permissions: { include: { permission: true } } },
+      });
     });
+
     return mapRole(role);
   },
 

@@ -181,31 +181,33 @@ export const AssessmentAttemptRepository = {
       feedbackRequestId?: string;
     },
   ) {
-    return prisma.$transaction(async (tx) => {
-      const startedAt = new Date();
-      const attempt = await tx.assessmentAttempt.create({
-        data: {
-          assessmentCycleId: dto.assessmentCycleId,
-          userId,
-          targetPmId: dto.targetPmId,
-          ...ownership,
-        },
-        select: { id: true },
-      });
-      if (ownership.participantId) {
-        await tx.assessmentParticipant.update({
-          where: { id: ownership.participantId },
-          data: { status: 'IN_PROGRESS', startedAt },
+    return prisma
+      .$transaction(async (tx) => {
+        const startedAt = new Date();
+        const attempt = await tx.assessmentAttempt.create({
+          data: {
+            assessmentCycleId: dto.assessmentCycleId,
+            userId,
+            targetPmId: dto.targetPmId,
+            ...ownership,
+          },
+          select: { id: true },
         });
-      }
-      if (ownership.feedbackRequestId) {
-        await tx.feedbackRequest.update({
-          where: { id: ownership.feedbackRequestId },
-          data: { status: 'IN_PROGRESS', startedAt },
-        });
-      }
-      return attempt.id;
-    }).then((attemptId) => this.findById(attemptId) as Promise<IAssessmentAttempt>);
+        if (ownership.participantId) {
+          await tx.assessmentParticipant.update({
+            where: { id: ownership.participantId },
+            data: { status: 'IN_PROGRESS', startedAt },
+          });
+        }
+        if (ownership.feedbackRequestId) {
+          await tx.feedbackRequest.update({
+            where: { id: ownership.feedbackRequestId },
+            data: { status: 'IN_PROGRESS', startedAt },
+          });
+        }
+        return attempt.id;
+      })
+      .then((attemptId) => this.findById(attemptId) as Promise<IAssessmentAttempt>);
   },
 
   async upsertResponse(
@@ -289,27 +291,29 @@ export const AssessmentAttemptRepository = {
       aiFollowUpQuestions: string[];
     },
   ) {
-    return prisma.$transaction(async (tx) => {
-      const submittedAt = new Date();
-      const attempt = await tx.assessmentAttempt.update({
-        where: { id: attemptId },
-        data: { status: 'SUBMITTED', submittedAt, ...score },
-        select: { id: true, participantId: true, feedbackRequestId: true },
-      });
-      if (attempt.participantId) {
-        await tx.assessmentParticipant.update({
-          where: { id: attempt.participantId },
-          data: { status: 'SUBMITTED', submittedAt },
+    return prisma
+      .$transaction(async (tx) => {
+        const submittedAt = new Date();
+        const attempt = await tx.assessmentAttempt.update({
+          where: { id: attemptId },
+          data: { status: 'SUBMITTED', submittedAt, ...score },
+          select: { id: true, participantId: true, feedbackRequestId: true },
         });
-      }
-      if (attempt.feedbackRequestId) {
-        await tx.feedbackRequest.update({
-          where: { id: attempt.feedbackRequestId },
-          data: { status: 'SUBMITTED', submittedAt },
-        });
-      }
-      return attempt.id;
-    }).then((id) => this.findById(id) as Promise<IAssessmentAttempt>);
+        if (attempt.participantId) {
+          await tx.assessmentParticipant.update({
+            where: { id: attempt.participantId },
+            data: { status: 'SUBMITTED', submittedAt },
+          });
+        }
+        if (attempt.feedbackRequestId) {
+          await tx.feedbackRequest.update({
+            where: { id: attempt.feedbackRequestId },
+            data: { status: 'SUBMITTED', submittedAt },
+          });
+        }
+        return attempt.id;
+      })
+      .then((id) => this.findById(id) as Promise<IAssessmentAttempt>);
   },
 
   findSubmittedFeedbackByCycle(assessmentCycleId: string) {

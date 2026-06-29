@@ -157,83 +157,89 @@ export const AssessmentTemplateRepository = {
   },
 
   create(data: CreateTemplateData): Promise<IAssessmentTemplate> {
-    return prisma.$transaction(async (tx) => {
-      const template = await tx.assessmentTemplate.create({
-        data: {
-          name: data.name,
-          description: data.description,
-          targetRoles: data.targetRoles,
-          classificationThresholds: data.classificationThresholds,
-          phiAllocation: data.phiAllocation,
-          gradeBands: data.gradeBands,
-          isActive: data.isActive,
-          status: data.status,
-          createdById: data.createdById,
-          sections: {
-            create: (data.sections ?? []).map((section) => ({
-              title: section.title,
-              description: section.description,
-              order: section.order,
-              questions: {
-                create: (section.questions ?? []).map(questionCreateData),
-              },
-            })),
+    return prisma
+      .$transaction(async (tx) => {
+        const template = await tx.assessmentTemplate.create({
+          data: {
+            name: data.name,
+            description: data.description,
+            targetRoles: data.targetRoles,
+            classificationThresholds: data.classificationThresholds,
+            phiAllocation: data.phiAllocation,
+            gradeBands: data.gradeBands,
+            isActive: data.isActive,
+            status: data.status,
+            createdById: data.createdById,
+            sections: {
+              create: (data.sections ?? []).map((section) => ({
+                title: section.title,
+                description: section.description,
+                order: section.order,
+                questions: {
+                  create: (section.questions ?? []).map(questionCreateData),
+                },
+              })),
+            },
           },
-        },
-        select: { id: true },
-      });
-      return template.id;
-    }).then((id) => this.findById(id) as Promise<IAssessmentTemplate>);
+          select: { id: true },
+        });
+        return template.id;
+      })
+      .then((id) => this.findById(id) as Promise<IAssessmentTemplate>);
   },
 
   update(id: string, data: UpdateTemplateData): Promise<IAssessmentTemplate | null> {
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.assessmentTemplate.findFirst({
-        where: { id, deletedAt: null },
-        select: { id: true },
-      });
-      if (!existing) return null;
-      const updated = await tx.assessmentTemplate.update({
-        where: { id },
-        data,
-        select: { id: true },
-      });
-      return updated.id;
-    }).then((templateId) =>
-      templateId ? (this.findById(templateId) as Promise<IAssessmentTemplate>) : null,
-    );
+    return prisma
+      .$transaction(async (tx) => {
+        const existing = await tx.assessmentTemplate.findFirst({
+          where: { id, deletedAt: null },
+          select: { id: true },
+        });
+        if (!existing) return null;
+        const updated = await tx.assessmentTemplate.update({
+          where: { id },
+          data,
+          select: { id: true },
+        });
+        return updated.id;
+      })
+      .then((templateId) =>
+        templateId ? (this.findById(templateId) as Promise<IAssessmentTemplate>) : null,
+      );
   },
 
   replaceStructure(
     id: string,
     data: Pick<UpdateAssessmentTemplateDto, 'sections'>,
   ): Promise<IAssessmentTemplate | null> {
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.assessmentTemplate.findFirst({
-        where: { id, deletedAt: null },
-        select: { id: true },
-      });
-      if (!existing) return null;
+    return prisma
+      .$transaction(async (tx) => {
+        const existing = await tx.assessmentTemplate.findFirst({
+          where: { id, deletedAt: null },
+          select: { id: true },
+        });
+        if (!existing) return null;
 
-      await tx.assessmentTemplateSection.deleteMany({ where: { templateId: id } });
-      await tx.assessmentTemplate.update({
-        where: { id },
-        data: {
-          sections: {
-            create: (data.sections ?? []).map((section) => ({
-              title: section.title,
-              description: section.description,
-              order: section.order,
-              questions: {
-                create: (section.questions ?? []).map(questionCreateData),
-              },
-            })),
+        await tx.assessmentTemplateSection.deleteMany({ where: { templateId: id } });
+        await tx.assessmentTemplate.update({
+          where: { id },
+          data: {
+            sections: {
+              create: (data.sections ?? []).map((section) => ({
+                title: section.title,
+                description: section.description,
+                order: section.order,
+                questions: {
+                  create: (section.questions ?? []).map(questionCreateData),
+                },
+              })),
+            },
           },
-        },
-      });
+        });
 
-      return id;
-    }).then((templateId) => this.findById(templateId));
+        return id;
+      })
+      .then((templateId) => (templateId ? this.findById(templateId) : null));
   },
 
   updateLockedMetadata(

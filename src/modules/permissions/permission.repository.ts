@@ -43,11 +43,22 @@ export const PermissionRepository = {
 
   async createMany(items: PermissionDefinition[]): Promise<IPermission[]> {
     await prisma.permission.createMany({ data: items, skipDuplicates: true });
-    return this.findAll();
+    return prisma.permission.findMany({
+      where: { action: { in: items.map((item) => item.action) } },
+      orderBy: { action: 'asc' },
+    });
   },
 
   create(item: CreatePermissionDto): Promise<IPermission> {
-    return prisma.permission.create({ data: permissionData(item) });
+    const data = permissionData(item);
+    return prisma.permission.upsert({
+      where: { action: data.action },
+      update: {
+        description: data.description,
+        module: data.module,
+      },
+      create: data,
+    });
   },
 
   createWithRoles(item: CreatePermissionDto, roleIds: string[]) {

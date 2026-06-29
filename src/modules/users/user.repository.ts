@@ -559,19 +559,18 @@ export const UserRepository = {
   },
 
   async createMany(dtos: UserCreateData[]) {
-    const users = await prisma.$transaction(async (tx) => {
-      const created = [];
+    const createdIds = await prisma.$transaction(async (tx) => {
+      const createdIds: string[] = [];
       for (const dto of dtos) {
-        created.push(
-          await tx.user.create({
-            data: await toCreateInput(dto),
-            include: publicUserInclude,
-          }),
-        );
+        const user = await tx.user.create({
+          data: await toCreateInput(dto),
+          select: { id: true },
+        });
+        createdIds.push(user.id);
       }
-      return created;
+      return createdIds;
     });
-    return users.map(mapUser);
+    return (await Promise.all(createdIds.map((id) => UserRepository.findById(id)))).filter(Boolean);
   },
 
   async update(

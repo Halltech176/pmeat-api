@@ -180,10 +180,10 @@ export const AssessmentTemplateRepository = {
             })),
           },
         },
-        include: templateInclude,
+        select: { id: true },
       });
-      return template as IAssessmentTemplate;
-    });
+      return template.id;
+    }).then((id) => this.findById(id) as Promise<IAssessmentTemplate>);
   },
 
   update(id: string, data: UpdateTemplateData): Promise<IAssessmentTemplate | null> {
@@ -196,10 +196,12 @@ export const AssessmentTemplateRepository = {
       const updated = await tx.assessmentTemplate.update({
         where: { id },
         data,
-        include: templateInclude,
+        select: { id: true },
       });
-      return updated as IAssessmentTemplate;
-    });
+      return updated.id;
+    }).then((templateId) =>
+      templateId ? (this.findById(templateId) as Promise<IAssessmentTemplate>) : null,
+    );
   },
 
   replaceStructure(
@@ -230,11 +232,8 @@ export const AssessmentTemplateRepository = {
         },
       });
 
-      return tx.assessmentTemplate.findFirst({
-        where: { id, deletedAt: null },
-        include: templateInclude,
-      }) as Promise<IAssessmentTemplate | null>;
-    });
+      return id;
+    }).then((templateId) => this.findById(templateId));
   },
 
   updateLockedMetadata(

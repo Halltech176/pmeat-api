@@ -190,7 +190,7 @@ export const AssessmentAttemptRepository = {
           targetPmId: dto.targetPmId,
           ...ownership,
         },
-        include: attemptInclude,
+        select: { id: true },
       });
       if (ownership.participantId) {
         await tx.assessmentParticipant.update({
@@ -204,8 +204,8 @@ export const AssessmentAttemptRepository = {
           data: { status: 'IN_PROGRESS', startedAt },
         });
       }
-      return attempt as IAssessmentAttempt;
-    });
+      return attempt.id;
+    }).then((attemptId) => this.findById(attemptId) as Promise<IAssessmentAttempt>);
   },
 
   async upsertResponse(
@@ -294,7 +294,7 @@ export const AssessmentAttemptRepository = {
       const attempt = await tx.assessmentAttempt.update({
         where: { id: attemptId },
         data: { status: 'SUBMITTED', submittedAt, ...score },
-        include: attemptInclude,
+        select: { id: true, participantId: true, feedbackRequestId: true },
       });
       if (attempt.participantId) {
         await tx.assessmentParticipant.update({
@@ -308,8 +308,8 @@ export const AssessmentAttemptRepository = {
           data: { status: 'SUBMITTED', submittedAt },
         });
       }
-      return attempt as IAssessmentAttempt;
-    });
+      return attempt.id;
+    }).then((id) => this.findById(id) as Promise<IAssessmentAttempt>);
   },
 
   findSubmittedFeedbackByCycle(assessmentCycleId: string) {

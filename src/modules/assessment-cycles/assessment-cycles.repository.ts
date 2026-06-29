@@ -538,10 +538,10 @@ export const AssessmentCycleRepository = {
       ...cycleData
     } = data;
     const regions = cycleRegionRows(regionIds);
-    return prisma.$transaction(async (tx) => {
-      let cycle: IAssessmentCycle;
+    const cycleId = await prisma.$transaction(async (tx) => {
+      let cycleId: string;
       if (data.creationMode === 'CUSTOM') {
-        cycle = (await tx.assessmentCycle.create({
+        const cycle = await tx.assessmentCycle.create({
           data: {
             ...cycleData,
             roleTemplateIds: {},
@@ -552,8 +552,10 @@ export const AssessmentCycleRepository = {
             regions: regions.length ? { create: regions } : undefined,
             sections: sections?.length ? { create: customSectionCreateData(sections) } : undefined,
           },
-          include: cycleStructureInclude,
-        })) as IAssessmentCycle;
+          select: { id: true, status: true },
+        });
+        cycleId = cycle.id;
+        if (cycle.status === 'ACTIVE') await createParticipationSnapshot(tx, cycle.id);
       } else {
         const roleTemplateIds: Partial<Record<RoleName, string>> = requestedRoleTemplateIds ?? {};
         const { thresholdTemplate, copiedSections } = await loadTemplateDraftSnapshot(
@@ -561,7 +563,7 @@ export const AssessmentCycleRepository = {
           data.targetRoles ?? [],
           roleTemplateIds,
         );
-        cycle = (await tx.assessmentCycle.create({
+        const cycle = await tx.assessmentCycle.create({
           data: thresholdTemplate
             ? {
                 ...cycleData,
@@ -585,12 +587,14 @@ export const AssessmentCycleRepository = {
                 status,
                 regions: regions.length ? { create: regions } : undefined,
               },
-          include: cycleStructureInclude,
-        })) as IAssessmentCycle;
+          select: { id: true, status: true },
+        });
+        cycleId = cycle.id;
+        if (cycle.status === 'ACTIVE') await createParticipationSnapshot(tx, cycle.id);
       }
-      if (cycle.status === 'ACTIVE') await createParticipationSnapshot(tx, cycle.id);
-      return cycle;
+      return cycleId;
     });
+    return (await this.findById(cycleId)) as IAssessmentCycle;
   },
 
   async update(id: string, data: UpdateCycleData): Promise<IAssessmentCycle | null> {
@@ -607,7 +611,7 @@ export const AssessmentCycleRepository = {
     if (!existing) return null;
     const { regionIds, updatedById, ...cycleData } = data;
     const nextCreationMode = cycleData.creationMode ?? existing.creationMode;
-    return prisma.$transaction(async (tx) => {
+    const cycleId = await prisma.$transaction(async (tx) => {
       if (regionIds) {
         await tx.assessmentCycleRegion.deleteMany({ where: { assessmentCycleId: id } });
       }
@@ -638,7 +642,7 @@ export const AssessmentCycleRepository = {
               gradeBands: thresholdTemplate.gradeBands as Prisma.InputJsonValue,
             }
           : {};
-        return (await tx.assessmentCycle.update({
+        const updated = await tx.assessmentCycle.update({
           where: { id },
           data: {
             ...cycleData,
@@ -648,11 +652,12 @@ export const AssessmentCycleRepository = {
             ...thresholdData,
             sections: copiedSections.length ? { create: copiedSections } : undefined,
           } as Prisma.AssessmentCycleUpdateInput,
-          include: cycleStructureInclude,
-        })) as IAssessmentCycle;
+          select: { id: true },
+        });
+        return updated.id;
       }
       if (existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM') {
-        return (await tx.assessmentCycle.update({
+        const updated = await tx.assessmentCycle.update({
           where: { id },
           data: {
             ...cycleData,
@@ -660,19 +665,22 @@ export const AssessmentCycleRepository = {
             regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
             roleTemplateIds: {} as Prisma.InputJsonValue,
           } as Prisma.AssessmentCycleUpdateInput,
-          include: cycleStructureInclude,
-        })) as IAssessmentCycle;
+          select: { id: true },
+        });
+        return updated.id;
       }
-      return (await tx.assessmentCycle.update({
+      const updated = await tx.assessmentCycle.update({
         where: { id },
         data: {
           ...cycleData,
           updatedBy: updatedById ? { connect: { id: updatedById } } : undefined,
           regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
         } as Prisma.AssessmentCycleUpdateInput,
-        include: cycleStructureInclude,
-      })) as IAssessmentCycle;
+        select: { id: true },
+      });
+      return updated.id;
     });
+    return (await this.findById(cycleId)) as IAssessmentCycle;
   },
 
   softDelete(id: string) {
@@ -684,20 +692,22 @@ export const AssessmentCycleRepository = {
   },
 
   publish(id: string, publishedById: string, status: IAssessmentCycle['status']) {
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.assessmentCycle.findFirst({
-        where: { id, deletedAt: null },
-        select: { id: true },
-      });
-      if (!existing) return null;
-      const published = (await tx.assessmentCycle.update({
-        where: { id },
-        data: { status, publishedAt: new Date(), publishedById },
-        include: cycleStructureInclude,
-      })) as IAssessmentCycle;
-      await createParticipationSnapshot(tx, id);
-      return published;
-    });
+    return prisma
+      .$transaction(async (tx) => {
+        const existing = await tx.assessmentCycle.findFirst({
+          where: { id, deletedAt: null },
+          select: { id: true },
+        });
+        if (!existing) return null;
+        await tx.assessmentCycle.update({
+          where: { id },
+          data: { status, publishedAt: new Date(), publishedById },
+          select: { id: true },
+        });
+        await createParticipationSnapshot(tx, id);
+        return id;
+      })
+      .then((cycleId) => (cycleId ? this.findById(cycleId) : null));
   },
 
   cancel(id: string, cancelledById: string, dto: CancelAssessmentCycleDto) {

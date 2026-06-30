@@ -66,10 +66,39 @@ const cycleSectionSchema = cycleSectionBaseSchema.and(
     targetRoles: z.array(z.enum(AssessableRoles)).min(1).max(3).optional(),
   }),
 );
+function inferAssessmentCycleSectionAudience(section: Record<string, unknown>) {
+  const targetRoles = Array.isArray(section.targetRoles)
+    ? section.targetRoles.filter((role): role is AssessableRole =>
+        typeof role === 'string' && AssessableRoles.includes(role as AssessableRole),
+      )
+    : [];
+  const explicitRoles =
+    targetRoles.length > 0
+      ? targetRoles
+      : typeof section.targetRole === 'string' &&
+          AssessableRoles.includes(section.targetRole as AssessableRole)
+        ? [section.targetRole as AssessableRole]
+        : [];
+  return explicitRoles.every((role) => role === RoleNames.PM) ? 'SELF' : 'STAKEHOLDER';
+}
+
+export function normalizeAssessmentCycleSectionInput<T extends Record<string, unknown>>(section: T) {
+  return {
+    ...section,
+    audience: (section.audience as 'SELF' | 'STAKEHOLDER' | undefined) ??
+      inferAssessmentCycleSectionAudience(section),
+  };
+}
+
+export function normalizeAssessmentCycleSectionsInput<T extends Record<string, unknown>>(
+  sections: T[],
+) {
+  return sections.map((section) => normalizeAssessmentCycleSectionInput(section));
+}
+
 const createAssessmentCycleSectionItemSchema = z.preprocess((value) => {
   if (!value || typeof value !== 'object') return value;
-  const section = value as Record<string, unknown>;
-  return { ...section, audience: section.audience ?? 'SELF' };
+  return normalizeAssessmentCycleSectionInput(value as Record<string, unknown>);
 }, cycleSectionSchema);
 
 function addSequentialOrderIssues(

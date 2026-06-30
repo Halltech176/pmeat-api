@@ -391,6 +391,13 @@ export const AssessmentAttemptRepository = {
           },
           orderBy: { createdAt: 'asc' },
         },
+        supervisorCommentaries: {
+          select: {
+            id: true,
+            pmId: true,
+            supervisorId: true,
+          },
+        },
       },
     });
   },

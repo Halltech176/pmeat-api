@@ -889,6 +889,55 @@ describe('AssessmentCycle routes', () => {
       });
   });
 
+  it('defaults BA section audience to stakeholder when omitted on incremental add', async () => {
+    const { token } = await authContext();
+    const dates = {
+      startDate: new Date(Date.now() + 86_400_000).toISOString(),
+      endDate: new Date(Date.now() + 172_800_000).toISOString(),
+    };
+
+    const draft = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Incremental BA Audience Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${draft.body.data.id}/sections`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'BA Stakeholder Feedback',
+        order: 1,
+        targetRole: RoleNames.BA,
+        questions: [
+          {
+            questionText: 'Did the PM communicate clearly?',
+            questionType: 'BOOLEAN',
+            trueOptionValue: 'true',
+            order: 1,
+            options: [
+              { label: 'No', value: 'false', score: 0, order: 1 },
+              { label: 'Yes', value: 'true', score: 1, order: 2 },
+            ],
+          },
+        ],
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(
+          (res.body.data.sections as Array<{ targetRole?: string; audience: string }>).find(
+            (section) => section.targetRole === RoleNames.BA,
+          )?.audience,
+        ).toBe('STAKEHOLDER');
+      });
+  });
+
   it('replaces custom draft sections through cycle patch without requiring name', async () => {
     const { token } = await authContext();
     const dates = {

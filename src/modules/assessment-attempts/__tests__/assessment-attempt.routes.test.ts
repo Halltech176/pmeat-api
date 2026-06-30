@@ -911,6 +911,7 @@ describe('AssessmentAttempt routes', () => {
               sourceType: 'PARTICIPANT',
               progressStatus: 'IN_PROGRESS',
               audience: 'SELF',
+              commentaryId: expect.any(String),
               targetPm: expect.objectContaining({ id: pm.id }),
               progress: expect.objectContaining({
                 totalQuestions: expect.any(Number),
@@ -921,6 +922,7 @@ describe('AssessmentAttempt routes', () => {
               sourceType: 'FEEDBACK_REQUEST',
               progressStatus: 'IN_PROGRESS',
               audience: 'STAKEHOLDER',
+              commentaryId: expect.any(String),
               targetPm: expect.objectContaining({ id: pm.id }),
               user: expect.objectContaining({ id: ba.id }),
               progress: expect.objectContaining({
@@ -931,6 +933,59 @@ describe('AssessmentAttempt routes', () => {
           ]),
         );
       });
+  });
+
+  it('preserves an existing pending AI follow-up when the PM resubmits the same answer', async () => {
+    const { pm, cycle, questions } = await context();
+    const pmToken = getAuthToken(pm.id, RoleNames.PM);
+
+    jest.spyOn(AssessmentAttemptAiService, 'validateQuestion').mockResolvedValue({
+      aiValidationStatus: 'NEEDS_FOLLOW_UP',
+      aiValidationSummary: 'Need more evidence.',
+      confidenceScore: 40,
+      discrepancyScore: 8,
+      evidenceQuality: 'WEAK',
+      reasonCode: 'INSUFFICIENT_DETAIL',
+      expectedEvidence: 'A concrete example.',
+      followUpQuestion: 'Can you share one specific example?',
+    });
+
+    const started = await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(201);
+
+    const responsePayload = {
+      cycleQuestionId: questions[0].id,
+      ratingValue: 4,
+      narrativeEvidence:
+        'I followed up with partners after each review and documented decisions clearly.',
+    };
+
+    const firstSave = await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ response: responsePayload })
+      .expect(200);
+
+    const firstFollowUpId = firstSave.body.data.nextQuestion?.id;
+    expect(firstSave.body.data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+
+    const secondSave = await request(app)
+      .patch(`/api/v1/assessment-attempts/${started.body.data.id}/responses`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ response: responsePayload })
+      .expect(200);
+
+    expect(secondSave.body.data.nextAction).toBe('ANSWER_AI_FOLLOW_UP');
+    expect(secondSave.body.data.nextQuestion?.id).toBe(firstFollowUpId);
+
+    const savedAttempt = await prisma.assessmentAttempt.findUnique({
+      where: { id: started.body.data.id },
+      include: { responses: true },
+    });
+    expect(savedAttempt?.responses[0]?.aiFollowUps).toHaveLength(1);
   });
 
   it('shows canSubmit true for supervisors when a PM has answered all questions but not submitted', async () => {

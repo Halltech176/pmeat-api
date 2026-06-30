@@ -25,6 +25,8 @@ import {
   CreateAssessmentCycleDto,
   IAssessmentCycle,
   ImportAssessmentCycleStructureDto,
+  normalizeAssessmentCycleSectionInput,
+  normalizeAssessmentCycleSectionsInput,
   UpdateAssessmentCycleDto,
   UpdateAssessmentCycleQuestionDto,
   UpdateAssessmentCycleSectionDto,
@@ -830,7 +832,7 @@ export const AssessmentCycleService = {
       creationMode: dto.creationMode ?? 'TEMPLATE_BASED',
       targetRoles: dto.targetRoles ?? [],
       regionIds: dto.regionIds ?? [],
-      sections: dto.sections ?? [],
+      sections: normalizeAssessmentCycleSectionsInput(dto.sections ?? []),
     });
     if (normalized.status === 'ACTIVE') {
       await validateReadyForScheduling(normalized);
@@ -876,12 +878,22 @@ export const AssessmentCycleService = {
     }
   },
 
-  async getAssessmentCycles(query: Record<string, unknown>) {
-    return AssessmentCycleRepository.findAll(query);
+  async getAssessmentCycles(query: Record<string, unknown>, scope?: ActorScope) {
+    if (scope?.actorRoles?.includes(RoleNames.ADMIN)) {
+      return AssessmentCycleRepository.findAll(query);
+    }
+    return AssessmentCycleRepository.findAll({
+      ...query,
+      excludedStatuses: ['DRAFT'],
+    });
   },
 
-  getAssessmentCycleById(id: string) {
-    return getExisting(id);
+  async getAssessmentCycleById(id: string, scope?: ActorScope) {
+    const cycle = await getExisting(id);
+    if (!scope?.actorRoles?.includes(RoleNames.ADMIN) && cycle.status === 'DRAFT') {
+      throw NotFoundError('Assessment cycle not found.');
+    }
+    return cycle;
   },
 
   async importRoleStructureFromCycle(
@@ -927,52 +939,60 @@ export const AssessmentCycleService = {
 
   async updateAssessmentCycle(id: string, dto: UpdateAssessmentCycleDto, actorId: string) {
     const existing = await getExisting(id);
-    AssessmentCyclePolicy.assertEditable(existing, dto);
-    const nextCreationMode = dto.creationMode ?? existing.creationMode;
-    if (dto.sections && existing.status !== 'DRAFT') {
+    const normalizedDto: UpdateAssessmentCycleDto = dto.sections
+      ? {
+          ...dto,
+          sections: normalizeAssessmentCycleSectionsInput(dto.sections),
+        }
+      : dto;
+    AssessmentCyclePolicy.assertEditable(existing, normalizedDto);
+    const nextCreationMode = normalizedDto.creationMode ?? existing.creationMode;
+    if (normalizedDto.sections && existing.status !== 'DRAFT') {
       throw UnprocessableError('Only draft cycles can replace section structure.');
     }
-    if (dto.sections && nextCreationMode !== 'CUSTOM') {
+    if (normalizedDto.sections && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError(
         'Cycle sections can only be replaced directly on custom draft cycles.',
       );
     }
-    if (dto.classificationThresholds && nextCreationMode !== 'CUSTOM') {
+    if (normalizedDto.classificationThresholds && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError(
         'Classification thresholds can only be edited directly on custom cycles.',
       );
     }
-    if (dto.phiAllocation && nextCreationMode !== 'CUSTOM') {
+    if (normalizedDto.phiAllocation && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError('PHI allocation can only be edited directly on custom cycles.');
     }
-    if (dto.gradeBands && nextCreationMode !== 'CUSTOM') {
+    if (normalizedDto.gradeBands && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError('Grade bands can only be edited directly on custom cycles.');
     }
-    const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, dto));
-    if (dto.sections) {
+    const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, normalizedDto));
+    if (normalizedDto.sections) {
       assertCycleStructureValid({
-        sections: dto.sections,
+        sections: normalizedDto.sections,
       });
     }
     const nextDraftValidationCycle =
-      existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM' && !dto.roleTemplateIds
+      existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM' && !normalizedDto.roleTemplateIds
         ? { ...next, roleTemplateIds: {} }
         : next;
     AssessmentCyclePolicy.validateCycle(next);
-    if (dto.endDate instanceof Date) assertEndDateNotPast(dto.endDate);
-    if (dto.targetRoles) AssessmentCyclePolicy.assertDraftTargetRoles(dto.targetRoles);
+    if (normalizedDto.endDate instanceof Date) assertEndDateNotPast(normalizedDto.endDate);
+    if (normalizedDto.targetRoles) {
+      AssessmentCyclePolicy.assertDraftTargetRoles(normalizedDto.targetRoles);
+    }
     if (
       existing.status === 'DRAFT' &&
-      (dto.creationMode || dto.targetRoles || dto.roleTemplateIds)
+      (normalizedDto.creationMode || normalizedDto.targetRoles || normalizedDto.roleTemplateIds)
     ) {
       await assertProvidedCycleTemplatesActive(nextDraftValidationCycle);
     }
 
     if (
-      dto.startDate ||
-      dto.endDate ||
-      dto.regionIds ||
-      dto.targetRoles ||
+      normalizedDto.startDate ||
+      normalizedDto.endDate ||
+      normalizedDto.regionIds ||
+      normalizedDto.targetRoles ||
       ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'].includes(existing.status)
     ) {
       if (existing.status !== 'DRAFT') {
@@ -987,7 +1007,10 @@ export const AssessmentCycleService = {
     }
 
     try {
-      const updated = await AssessmentCycleRepository.update(id, { ...dto, updatedById: actorId });
+      const updated = await AssessmentCycleRepository.update(id, {
+        ...normalizedDto,
+        updatedById: actorId,
+      });
       if (!updated) throw NotFoundError('Assessment cycle not found.');
       await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_UPDATED, actorId, id, existing, updated);
       return updated;
@@ -1217,8 +1240,11 @@ export const AssessmentCycleService = {
     if (existing.status !== 'DRAFT') {
       throw UnprocessableError('Cycle structure can only be changed while the cycle is in draft.');
     }
+    const normalizedDto = Array.isArray(dto)
+      ? normalizeAssessmentCycleSectionsInput(dto)
+      : normalizeAssessmentCycleSectionInput(dto);
     try {
-      const updated = await AssessmentCycleRepository.addSection(cycleId, dto, actorId);
+      const updated = await AssessmentCycleRepository.addSection(cycleId, normalizedDto, actorId);
       if (!updated) throw NotFoundError('Assessment cycle not found.');
       return updated;
     } catch (error) {

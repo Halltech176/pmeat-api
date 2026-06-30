@@ -90,7 +90,15 @@ describe('AssessmentTemplate routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.meta.total).toBeGreaterThanOrEqual(1);
-        expect(res.body.data[0].sections).toBeUndefined();
+        expect(res.body.data[0].sections).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              title: 'Performance',
+              order: 1,
+            }),
+          ]),
+        );
+        expect(res.body.data[0].sections[0].questions).toBeUndefined();
         expect(res.body.data[0].targetRoles).toContain(RoleNames.PM);
         expect(res.body.data[0].classificationThresholds).toBeUndefined();
       });

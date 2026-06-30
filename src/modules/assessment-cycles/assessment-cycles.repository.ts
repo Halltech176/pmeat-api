@@ -543,7 +543,7 @@ export const AssessmentCycleRepository = {
   },
 
   async findAll(params: Record<string, unknown>) {
-    const { templateId, regionId, ...queryParams } = params;
+    const { templateId, regionId, excludedStatuses, ...queryParams } = params;
     const query = QueryBuilder.build(normalizeQuery(queryParams), {
       allowedFilterFields: [...AssessmentCycleAllowedFilters],
       allowedSortFields: [...AssessmentCycleAllowedSortFields],
@@ -553,6 +553,13 @@ export const AssessmentCycleRepository = {
     });
     const where = {
       ...toPrismaWhere(query.filter),
+      ...(Array.isArray(excludedStatuses) && excludedStatuses.length > 0
+        ? {
+            status: {
+              notIn: excludedStatuses,
+            },
+          }
+        : {}),
       ...(typeof templateId === 'string'
         ? {
             sections: {

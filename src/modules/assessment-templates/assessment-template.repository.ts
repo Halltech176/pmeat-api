@@ -143,6 +143,11 @@ export const AssessmentTemplateRepository = {
     const [data, total] = await Promise.all([
       prisma.assessmentTemplate.findMany({
         where: { ...where, deletedAt: null },
+        include: {
+          sections: {
+            orderBy: { order: 'asc' },
+          },
+        },
         orderBy: toPrismaOrderBy(query.sort),
         skip: query.skip,
         take: query.limit,

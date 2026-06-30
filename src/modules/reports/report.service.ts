@@ -158,7 +158,7 @@ function competencyResults(bundle: SourceBundle): Competency[] {
     .sort((left, right) => left.order - right.order);
 }
 
-function fallbackAnalysis(competencies: Competency[], commentary: string): ReportAiAnalysis {
+function fallbackAnalysis(competencies: Competency[], commentary?: string | null): ReportAiAnalysis {
   const scored = competencies.filter((item) => item.combinedScore !== null);
   const strengths = [...scored].sort(
     (left, right) => (right.combinedScore ?? 0) - (left.combinedScore ?? 0),
@@ -247,7 +247,9 @@ function fallbackAnalysis(competencies: Competency[], commentary: string): Repor
     }));
 
   return {
-    executiveSummary: `This report combines your self-assessment, submitted stakeholder feedback, and supervisor commentary. ${commentary}`,
+    executiveSummary: commentary?.trim()
+      ? `This report combines your self-assessment, submitted stakeholder feedback, and supervisor commentary. ${commentary}`
+      : 'This report combines your self-assessment and submitted stakeholder feedback to highlight strengths, development priorities, and partnership risks.',
     insights,
     recommendations,
     partnershipHealth: {
@@ -422,6 +424,24 @@ async function decorateCommentary(commentary: CommentaryRecord) {
   };
 }
 
+function supervisorCommentaryPayload(
+  commentary:
+    | {
+        id: string;
+        commentary: string | null;
+        status: 'PENDING' | 'SUBMITTED';
+      }
+    | undefined,
+) {
+  if (!commentary) return null;
+  return commentary.commentary?.trim()
+    ? {
+        id: commentary.id,
+        text: commentary.commentary,
+      }
+    : null;
+}
+
 export const ReportService = {
   async generate(dto: ReportGenerationDto, scope?: ReportScope) {
     if (scope) {
@@ -448,9 +468,6 @@ export const ReportService = {
     const selfAttempt = bundle.attempts.find((attempt) => attempt.audience === 'SELF');
     if (!selfAttempt) throw UnprocessableError('The PM self-assessment has not been submitted.');
     const commentary = bundle.supervisorCommentaries[0];
-    if (!commentary || commentary.status !== 'SUBMITTED' || !commentary.commentary) {
-      throw UnprocessableError('Supervisor commentary must be submitted before report generation.');
-    }
 
     let pending;
     try {
@@ -472,7 +489,7 @@ export const ReportService = {
     }
     try {
       const competencies = competencyResults(bundle);
-      const fallback = fallbackAnalysis(competencies, commentary.commentary);
+      const fallback = fallbackAnalysis(competencies, commentary?.commentary);
       let analysis = fallback;
       let analysisModel = 'deterministic-v1';
       try {
@@ -485,10 +502,7 @@ export const ReportService = {
                 'Address the PM directly as "you" and "your". Avoid phrases like "the PM".',
               competencies,
               evidence: competencies.flatMap((item) => item.evidence),
-              supervisorCommentary: {
-                id: commentary.id,
-                text: commentary.commentary,
-              },
+              supervisorCommentary: supervisorCommentaryPayload(commentary),
             }),
             competencies,
           ),
@@ -546,7 +560,7 @@ export const ReportService = {
           baAverageScore,
           pmSelfAssessmentScore,
         },
-        supervisorCommentaryId: commentary.id,
+        supervisorCommentaryId: commentary?.id ?? null,
       };
       const alignmentScore = average(
         competencies.map((item) =>

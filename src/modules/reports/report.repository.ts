@@ -425,6 +425,17 @@ export const ReportRepository = {
     };
   },
 
+  findCycleCommentaries(assessmentCycleId: string) {
+    return prisma.supervisorCommentary.findMany({
+      where: { assessmentCycleId },
+      select: {
+        id: true,
+        pmId: true,
+        supervisorId: true,
+      },
+    });
+  },
+
   activeResources() {
     return prisma.learningResource.findMany({
       where: { isActive: true },

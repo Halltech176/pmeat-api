@@ -3,6 +3,7 @@ import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.cons
 
 type AssessmentTemplateSerializeOptions = {
   includeStructure?: boolean;
+  includeSectionsWithoutQuestions?: boolean;
 };
 
 export function serializeAssessmentTemplate(
@@ -22,6 +23,20 @@ export function serializeAssessmentTemplate(
     updatedAt: template.updatedAt,
   };
   if (!options.includeStructure) return summary;
+  if (options.includeSectionsWithoutQuestions) {
+    return {
+      ...summary,
+      sections: template.sections.map((section) => ({
+        id: section.id,
+        templateId: section.templateId,
+        title: section.title,
+        description: section.description,
+        order: section.order,
+        createdAt: section.createdAt,
+        updatedAt: section.updatedAt,
+      })),
+    };
+  }
   return {
     ...summary,
     sections: template.sections.map((section) => ({
@@ -67,6 +82,9 @@ export function serializeAssessmentTemplate(
 
 export function serializeAssessmentTemplates(templates: IAssessmentTemplate[]) {
   return templates.map((template) =>
-    serializeAssessmentTemplate(template, { includeStructure: false }),
+    serializeAssessmentTemplate(template, {
+      includeStructure: true,
+      includeSectionsWithoutQuestions: true,
+    }),
   );
 }

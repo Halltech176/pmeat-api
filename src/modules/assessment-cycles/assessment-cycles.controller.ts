@@ -12,9 +12,16 @@ function actorId(req: Request): string {
   return req.currentUser?.id ?? '';
 }
 
+function scope(req: Request) {
+  return {
+    actorId: actorId(req),
+    actorRoles: req.currentUserRoleNames,
+  };
+}
+
 export const AssessmentCycleController = {
   list: asyncWrapper(async (req: Request, res: Response) => {
-    const result = await AssessmentCycleService.getAssessmentCycles(req.query);
+    const result = await AssessmentCycleService.getAssessmentCycles(req.query, scope(req));
     return ApiResponse.success(res, {
       message: 'Assessment cycles retrieved successfully.',
       data: serializeAssessmentCycles(result.data),
@@ -26,7 +33,7 @@ export const AssessmentCycleController = {
     ApiResponse.success(res, {
       message: 'Assessment cycle details retrieved successfully.',
       data: serializeAssessmentCycle(
-        await AssessmentCycleService.getAssessmentCycleById(req.params.id),
+        await AssessmentCycleService.getAssessmentCycleById(req.params.id, scope(req)),
       ),
     }),
   ),

@@ -450,6 +450,39 @@ function nextMainQuestion(attempt: IAssessmentAttempt, cycle: CycleWithStructure
   return null;
 }
 
+function normalizeSelectedOptionValues(values?: string[]): string[] {
+  return [...(values ?? [])].sort();
+}
+
+function sameResponseValue(
+  existing: IAssessmentAttemptResponse | undefined,
+  incoming: AssessmentResponseValueDto,
+): boolean {
+  if (!existing) return false;
+  return (
+    existing.cycleQuestionId === incoming.cycleQuestionId &&
+    (existing.ratingValue ?? undefined) === incoming.ratingValue &&
+    (existing.booleanValue ?? undefined) === incoming.booleanValue &&
+    (existing.selectedOptionValue ?? undefined) === incoming.selectedOptionValue &&
+    JSON.stringify(normalizeSelectedOptionValues(existing.selectedOptionValues)) ===
+      JSON.stringify(normalizeSelectedOptionValues(incoming.selectedOptionValues)) &&
+    (existing.narrativeEvidence?.trim() ?? undefined) === incoming.narrativeEvidence?.trim()
+  );
+}
+
+function reusableAiValidationStatus(
+  status: IAssessmentAttemptResponse['aiValidationStatus'] | undefined,
+): 'NOT_RUN' | 'PASSED' | 'NEEDS_FOLLOW_UP' | 'EXHAUSTED_REVIEW_REQUIRED' {
+  if (
+    status === 'PASSED' ||
+    status === 'NEEDS_FOLLOW_UP' ||
+    status === 'EXHAUSTED_REVIEW_REQUIRED'
+  ) {
+    return status;
+  }
+  return 'NOT_RUN';
+}
+
 function createAiFollowUp(
   question: Question,
   existingCount: number,
@@ -532,6 +565,7 @@ type CycleRosterEntry = {
   user: unknown;
   targetPm: unknown | null;
   attempt: IAssessmentAttempt | null;
+  commentaryId: string | null;
 };
 
 function assessmentUrl(
@@ -775,6 +809,14 @@ function buildCycleRosterEntries(
   scope: ActorScope,
 ): Array<Record<string, unknown>> {
   const cycleShape = cycle as unknown as CycleWithStructure;
+  const commentaryByPmId = new Map(
+    (cycle.supervisorCommentaries ?? [])
+      .filter(
+        (commentary) =>
+          scope.actorRoles?.includes(RoleNames.ADMIN) || commentary.supervisorId === scope.actorId,
+      )
+      .map((commentary) => [commentary.pmId, commentary.id] as const),
+  );
   const participantEntries: CycleRosterEntry[] = (cycle.participants ?? []).map((participant) => ({
     sourceType: 'PARTICIPANT',
     sourceId: participant.id,
@@ -786,6 +828,7 @@ function buildCycleRosterEntries(
     user: participant.user,
     targetPm: participant.user,
     attempt: (participant.attempt as IAssessmentAttempt | null) ?? null,
+    commentaryId: commentaryByPmId.get(participant.userId) ?? null,
   }));
   const feedbackEntries: CycleRosterEntry[] = (cycle.feedbackRequests ?? []).map((request) => ({
     sourceType: 'FEEDBACK_REQUEST',
@@ -801,6 +844,7 @@ function buildCycleRosterEntries(
     user: request.stakeholder,
     targetPm: request.targetPm,
     attempt: (request.attempt as IAssessmentAttempt | null) ?? null,
+    commentaryId: commentaryByPmId.get(request.targetPmId) ?? null,
   }));
 
   return [...participantEntries, ...feedbackEntries]
@@ -818,6 +862,7 @@ function buildCycleRosterEntries(
         submittedAt: entry.submittedAt,
         user: entry.user,
         targetPm: entry.targetPm,
+        commentaryId: entry.commentaryId,
         attemptId: attempt?.id ?? null,
         attemptStatus: attempt?.status ?? null,
         totalScore: attempt?.totalScore ?? null,
@@ -1034,12 +1079,17 @@ export const AssessmentAttemptService = {
     validateResponseForQuestion(response, question);
 
     const existing = existingResponsesByQuestion(attempt).get(response.cycleQuestionId);
+    const unchangedResponse = sameResponseValue(existing, response);
+    const reuseExistingAiState =
+      attempt.audience !== 'STAKEHOLDER' && unchangedResponse && Boolean(existing);
     const currentFollowUps =
       attempt.audience === 'STAKEHOLDER'
         ? []
-        : existing?.aiValidationStatus === 'EXHAUSTED_REVIEW_REQUIRED'
+        : reuseExistingAiState
           ? aiFollowUpsFrom(existing).slice(0, aiConfig.maxFollowUps)
-          : [];
+          : existing?.aiValidationStatus === 'EXHAUSTED_REVIEW_REQUIRED'
+            ? aiFollowUpsFrom(existing).slice(0, aiConfig.maxFollowUps)
+            : [];
     const aiValidation =
       attempt.audience === 'STAKEHOLDER'
         ? {
@@ -1052,6 +1102,17 @@ export const AssessmentAttemptService = {
             expectedEvidence: null,
             followUpQuestion: null,
           }
+        : reuseExistingAiState
+          ? {
+              aiValidationStatus: reusableAiValidationStatus(existing?.aiValidationStatus),
+              aiValidationSummary: existing?.aiValidationSummary ?? null,
+              confidenceScore: null,
+              discrepancyScore: null,
+              evidenceQuality: null,
+              reasonCode: null,
+              expectedEvidence: null,
+              followUpQuestion: null,
+            }
         : await AssessmentAttemptAiService.validateQuestion({
             response,
             question,
@@ -1059,7 +1120,9 @@ export const AssessmentAttemptService = {
             maxFollowUps: aiConfig.maxFollowUps,
           });
     const aiFollowUps =
-      aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' && aiValidation.followUpQuestion
+      reuseExistingAiState
+        ? currentFollowUps
+        : aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' && aiValidation.followUpQuestion
         ? [
             ...currentFollowUps,
             createAiFollowUp(question, currentFollowUps.length, aiValidation.followUpQuestion),

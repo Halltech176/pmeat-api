@@ -216,6 +216,64 @@ describe('AssessmentCycleService', () => {
     expect(templateBased.sections).toHaveLength(1);
   });
 
+  it('defaults BA and LCI custom sections to stakeholder audience when omitted', async () => {
+    const { actor } = await seedContext();
+
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Audience Inference Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        sections: [
+          {
+            title: 'PM Self Review',
+            order: 1,
+            targetRole: RoleNames.PM,
+            questions: [
+              {
+                questionText: 'How effectively did you deliver outcomes?',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          } as NonNullable<CreateAssessmentCycleDto['sections']>[number],
+          {
+            title: 'Shared Stakeholder Feedback',
+            order: 1,
+            targetRoles: [RoleNames.BA, RoleNames.LCI],
+            questions: [
+              {
+                questionText: 'Did the PM follow through on commitments?',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          } as NonNullable<CreateAssessmentCycleDto['sections']>[number],
+        ],
+      },
+      actor.id,
+    );
+
+    expect(created.sections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ targetRole: RoleNames.PM, audience: 'SELF' }),
+        expect.objectContaining({ targetRole: RoleNames.BA, audience: 'STAKEHOLDER' }),
+        expect.objectContaining({ targetRole: RoleNames.LCI, audience: 'STAKEHOLDER' }),
+      ]),
+    );
+  });
+
   it('creates a region-scoped draft cycle', async () => {
     const { region, actor, template } = await seedContext();
 

@@ -966,7 +966,9 @@ export const AssessmentCycleService = {
     if (normalizedDto.gradeBands && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError('Grade bands can only be edited directly on custom cycles.');
     }
-    const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, normalizedDto));
+    const next = withDefaultReviewEndDate(
+      AssessmentCyclePolicy.mergeCycle(existing, normalizedDto),
+    );
     if (normalizedDto.sections) {
       assertCycleStructureValid({
         sections: normalizedDto.sections,

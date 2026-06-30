@@ -68,8 +68,9 @@ const cycleSectionSchema = cycleSectionBaseSchema.and(
 );
 function inferAssessmentCycleSectionAudience(section: Record<string, unknown>) {
   const targetRoles = Array.isArray(section.targetRoles)
-    ? section.targetRoles.filter((role): role is AssessableRole =>
-        typeof role === 'string' && AssessableRoles.includes(role as AssessableRole),
+    ? section.targetRoles.filter(
+        (role): role is AssessableRole =>
+          typeof role === 'string' && AssessableRoles.includes(role as AssessableRole),
       )
     : [];
   const explicitRoles =
@@ -82,10 +83,13 @@ function inferAssessmentCycleSectionAudience(section: Record<string, unknown>) {
   return explicitRoles.every((role) => role === RoleNames.PM) ? 'SELF' : 'STAKEHOLDER';
 }
 
-export function normalizeAssessmentCycleSectionInput<T extends Record<string, unknown>>(section: T) {
+export function normalizeAssessmentCycleSectionInput<T extends Record<string, unknown>>(
+  section: T,
+) {
   return {
     ...section,
-    audience: (section.audience as 'SELF' | 'STAKEHOLDER' | undefined) ??
+    audience:
+      (section.audience as 'SELF' | 'STAKEHOLDER' | undefined) ??
       inferAssessmentCycleSectionAudience(section),
   };
 }

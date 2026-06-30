@@ -1113,16 +1113,15 @@ export const AssessmentAttemptService = {
               expectedEvidence: null,
               followUpQuestion: null,
             }
-        : await AssessmentAttemptAiService.validateQuestion({
-            response,
-            question,
-            followUps: currentFollowUps,
-            maxFollowUps: aiConfig.maxFollowUps,
-          });
-    const aiFollowUps =
-      reuseExistingAiState
-        ? currentFollowUps
-        : aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' && aiValidation.followUpQuestion
+          : await AssessmentAttemptAiService.validateQuestion({
+              response,
+              question,
+              followUps: currentFollowUps,
+              maxFollowUps: aiConfig.maxFollowUps,
+            });
+    const aiFollowUps = reuseExistingAiState
+      ? currentFollowUps
+      : aiValidation.aiValidationStatus === 'NEEDS_FOLLOW_UP' && aiValidation.followUpQuestion
         ? [
             ...currentFollowUps,
             createAiFollowUp(question, currentFollowUps.length, aiValidation.followUpQuestion),

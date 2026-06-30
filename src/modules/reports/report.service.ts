@@ -158,7 +158,10 @@ function competencyResults(bundle: SourceBundle): Competency[] {
     .sort((left, right) => left.order - right.order);
 }
 
-function fallbackAnalysis(competencies: Competency[], commentary?: string | null): ReportAiAnalysis {
+function fallbackAnalysis(
+  competencies: Competency[],
+  commentary?: string | null,
+): ReportAiAnalysis {
   const scored = competencies.filter((item) => item.combinedScore !== null);
   const strengths = [...scored].sort(
     (left, right) => (right.combinedScore ?? 0) - (left.combinedScore ?? 0),

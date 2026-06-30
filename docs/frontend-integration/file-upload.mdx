@@ -1,10 +1,82 @@
 ---
 title: File Upload
-description: Current file-upload status across the registered PMEAT API surface.
+description: Multipart upload contract for avatars and other files.
 ---
 
 # File Upload
 
-No registered router currently exposes multipart upload endpoints.
+PMEAT now exposes a shared multipart upload flow for avatars and other files.
 
-If file uploads are added later, update this page and the OpenAPI spec before release.
+## Endpoints
+
+- `POST /api/v1/files/upload`
+
+## Generic upload request
+
+Send `multipart/form-data` with:
+
+- `category`: one of `avatar`, `image`, `document`, `attachment`
+- `files`: one or more file parts
+
+Example:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/files/upload \
+  -H "Authorization: Bearer <token>" \
+  -F "category=document" \
+  -F "files=@./report.pdf" \
+  -F "files=@./notes.txt"
+```
+
+## Avatar update flow
+
+1. Upload the avatar with `category=avatar`.
+2. Read the returned `data.files[0].id`.
+3. Send that id to `PATCH /api/v1/users/:id` as `avatarFileId`.
+
+Example:
+
+```bash
+curl -X PATCH http://localhost:3000/api/v1/users/<user-id> \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"avatarFileId":"<uploaded-file-id>"}'
+```
+
+## Validation rules
+
+- `avatar`: 1 file, max 5 MB, `image/jpeg`, `image/png`, `image/webp`
+- `image`: up to 10 files, max 10 MB each
+- `document`: up to 10 files, max 20 MB each
+- `attachment`: up to 10 files, max 20 MB each
+- Each file is validated by MIME type, extension, count, and category rules before upload
+- Request-level multipart limits reject oversized batches early
+
+## Response shape
+
+Successful generic uploads return:
+
+```json
+{
+  "success": true,
+  "message": "2 files uploaded successfully.",
+  "data": {
+    "category": "document",
+    "files": [
+      {
+        "id": "0f6ea898-815b-4e5a-b80d-8d6d2fb40df2",
+        "url": "https://cdn.example.com/pmeat/uploads/document/report-uuid.pdf",
+        "key": "pmeat/uploads/document/report-uuid.pdf",
+        "originalName": "report.pdf",
+        "contentType": "application/pdf",
+        "size": 120394,
+        "provider": "s3",
+        "category": "document"
+      }
+    ]
+  },
+  "meta": {
+    "total": 2
+  }
+}
+```

@@ -37,6 +37,7 @@ export const updateUserSchema = z.object({
   organizationName: labelSchema.optional(),
   location: labelSchema.optional(),
   avatar: urlSchema.optional(),
+  avatarFileId: uuidSchema.optional(),
 });
 
 const onboardUserBaseSchema = createUserSchema
@@ -235,6 +236,7 @@ export const UserAllowedFilters = [
   'regionName',
   'regionCode',
 ] as const;
+
 export const UserAllowedSortFields = [
   'createdAt',
   'firstName',
@@ -244,6 +246,7 @@ export const UserAllowedSortFields = [
   'regionName',
   'regionCode',
 ] as const;
+
 export const UserSearchableFields = [
   'firstName',
   'lastName',
@@ -257,6 +260,7 @@ export const UserSearchableFields = [
   'regionName',
   'regionCode',
 ] as const;
+
 export const UserSelectableFields = [
   'id',
   'firstName',

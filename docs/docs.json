@@ -97,6 +97,7 @@
               "api-reference/overview",
               "api-reference/auth",
               "api-reference/users-and-access",
+              "api-reference/files-and-uploads",
               "api-reference/assessments",
               "api-reference/reports-and-analytics"
             ]
@@ -112,9 +113,7 @@
           },
           {
             "group": "Project History",
-            "pages": [
-              "changelog"
-            ]
+            "pages": ["changelog"]
           }
         ]
       },

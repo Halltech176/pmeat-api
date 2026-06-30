@@ -7,56 +7,72 @@ description: Environment variables required or supported by PMEAT according to s
 
 ## Core app
 
-| Variable | Required | Default |
-| --- | --- | --- |
-| `APP_NAME` | Yes | None |
-| `APP_PORT` | No | `3000` |
-| `APP_VERSION` | No | `1.0.0` |
-| `API_PREFIX` | No | `/api/v1` |
-| `APP_BASE_URL` | Yes | None |
-| `FRONTEND_URL` | Yes | None |
-| `ALLOWED_ORIGINS` | Yes | None |
+| Variable          | Required | Default   |
+| ----------------- | -------- | --------- |
+| `APP_NAME`        | Yes      | None      |
+| `APP_PORT`        | No       | `3000`    |
+| `APP_VERSION`     | No       | `1.0.0`   |
+| `API_PREFIX`      | No       | `/api/v1` |
+| `APP_BASE_URL`    | Yes      | None      |
+| `FRONTEND_URL`    | Yes      | None      |
+| `ALLOWED_ORIGINS` | Yes      | None      |
 
 ## Database and cache
 
-| Variable | Required | Default |
-| --- | --- | --- |
-| `DATABASE_URL` | Yes | None |
-| `REDIS_URL` | Yes | None |
+| Variable       | Required | Default |
+| -------------- | -------- | ------- |
+| `DATABASE_URL` | Yes      | None    |
+| `REDIS_URL`    | Yes      | None    |
 
 ## Auth
 
-| Variable | Required | Default |
-| --- | --- | --- |
-| `JWT_ACCESS_SECRET` | Yes | None |
-| `JWT_REFRESH_SECRET` | Yes | None |
-| `JWT_ACCESS_EXPIRES_IN` | No | `3d` |
-| `JWT_REFRESH_EXPIRES_IN` | No | `7d` |
-| `PASSWORD_RESET_TOKEN_EXPIRES_IN` | No | `1h` |
-| `INVITE_TOKEN_EXPIRES_IN` | No | `72h` |
-| `MAX_FAILED_LOGIN_ATTEMPTS` | No | `5` |
-| `LOGIN_LOCKOUT_MINUTES` | No | `15` |
+| Variable                          | Required | Default |
+| --------------------------------- | -------- | ------- |
+| `JWT_ACCESS_SECRET`               | Yes      | None    |
+| `JWT_REFRESH_SECRET`              | Yes      | None    |
+| `JWT_ACCESS_EXPIRES_IN`           | No       | `3d`    |
+| `JWT_REFRESH_EXPIRES_IN`          | No       | `7d`    |
+| `PASSWORD_RESET_TOKEN_EXPIRES_IN` | No       | `1h`    |
+| `INVITE_TOKEN_EXPIRES_IN`         | No       | `72h`   |
+| `MAX_FAILED_LOGIN_ATTEMPTS`       | No       | `5`     |
+| `LOGIN_LOCKOUT_MINUTES`           | No       | `15`    |
 
 ## Email
 
-| Variable | Required | Default |
-| --- | --- | --- |
-| `EMAIL_PROVIDER` | No | `zepto` |
-| `EMAIL_FROM` | Yes | None |
-| `EMAIL_FROM_NAME` | No | None |
-| `EMAIL_REPLY_TO` | No | None |
-| `ZEPTO_API_KEY` | Required when provider is `zepto` | None |
-| `MAILTRAP_*` | Required when provider is `mailtrap` | Provider-specific |
-| `GMAIL_USER`, `GMAIL_PASS` | Required when provider is `gmail` | Provider-specific |
+| Variable                   | Required                             | Default           |
+| -------------------------- | ------------------------------------ | ----------------- |
+| `EMAIL_PROVIDER`           | No                                   | `zepto`           |
+| `EMAIL_FROM`               | Yes                                  | None              |
+| `EMAIL_FROM_NAME`          | No                                   | None              |
+| `EMAIL_REPLY_TO`           | No                                   | None              |
+| `ZEPTO_API_KEY`            | Required when provider is `zepto`    | None              |
+| `MAILTRAP_*`               | Required when provider is `mailtrap` | Provider-specific |
+| `GMAIL_USER`, `GMAIL_PASS` | Required when provider is `gmail`    | Provider-specific |
 
 ## AI
 
-| Variable | Required | Default |
-| --- | --- | --- |
-| `OPENAI_API_KEY` | Conditionally | None |
-| `AI_GATEWAY_API_KEY` or `AI_API_GATEWAY_KEY` | Conditionally | None |
-| `AI_MODEL` | No | `openai/gpt-4.1-mini` |
-| `AI_MAX_FOLLOW_UPS` | No | `1` |
+| Variable                                     | Required      | Default               |
+| -------------------------------------------- | ------------- | --------------------- |
+| `OPENAI_API_KEY`                             | Conditionally | None                  |
+| `AI_GATEWAY_API_KEY` or `AI_API_GATEWAY_KEY` | Conditionally | None                  |
+| `AI_MODEL`                                   | No            | `openai/gpt-4.1-mini` |
+| `AI_MAX_FOLLOW_UPS`                          | No            | `1`                   |
+
+## File storage
+
+| Variable                                                                                                                             | Required                               | Default      |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ------------ |
+| `STORAGE_PROVIDER`                                                                                                                   | No                                     | `cloudinary` |
+| `STORAGE_BASE_FOLDER`                                                                                                                | No                                     | `pmeat`      |
+| `STORAGE_MAX_FILE_SIZE_MB`                                                                                                           | No                                     | `20`         |
+| `STORAGE_MAX_FILES_PER_REQUEST`                                                                                                      | No                                     | `10`         |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`                                                               | Required when provider is `cloudinary` | None         |
+| `STORAGE_S3_BUCKET`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_S3_PUBLIC_BASE_URL`   | Required when provider is `s3`         | None         |
+| `STORAGE_S3_ENDPOINT`                                                                                                                | Optional for provider is `s3`          | None         |
+| `STORAGE_S3_FORCE_PATH_STYLE`                                                                                                        | No                                     | `false`      |
+| `STORAGE_R2_BUCKET`, `STORAGE_R2_ENDPOINT`, `STORAGE_R2_ACCESS_KEY_ID`, `STORAGE_R2_SECRET_ACCESS_KEY`, `STORAGE_R2_PUBLIC_BASE_URL` | Required when provider is `r2`         | None         |
+| `STORAGE_R2_REGION`                                                                                                                  | No                                     | `auto`       |
+| `STORAGE_R2_FORCE_PATH_STYLE`                                                                                                        | No                                     | `false`      |
 
 ## Rate limiting and logging
 

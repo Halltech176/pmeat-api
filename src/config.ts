@@ -44,6 +44,35 @@ const envSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   LINKEDIN_OAUTH_CLIENT_ID: z.string().optional(),
 
+  STORAGE_PROVIDER: z.enum(['cloudinary', 's3', 'r2']).default('cloudinary'),
+  STORAGE_BASE_FOLDER: z.string().default('pmeat'),
+  STORAGE_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(20),
+  STORAGE_MAX_FILES_PER_REQUEST: z.coerce.number().int().positive().max(20).default(10),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_FOLDER: z.string().optional(),
+  STORAGE_S3_BUCKET: z.string().optional(),
+  STORAGE_S3_REGION: z.string().optional(),
+  STORAGE_S3_ENDPOINT: z.string().url().optional(),
+  STORAGE_S3_PUBLIC_BASE_URL: z.string().url().optional(),
+  STORAGE_S3_ACCESS_KEY_ID: z.string().optional(),
+  STORAGE_S3_SECRET_ACCESS_KEY: z.string().optional(),
+  STORAGE_S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  STORAGE_R2_BUCKET: z.string().optional(),
+  STORAGE_R2_REGION: z.string().default('auto'),
+  STORAGE_R2_ENDPOINT: z.string().url().optional(),
+  STORAGE_R2_PUBLIC_BASE_URL: z.string().url().optional(),
+  STORAGE_R2_ACCESS_KEY_ID: z.string().optional(),
+  STORAGE_R2_SECRET_ACCESS_KEY: z.string().optional(),
+  STORAGE_R2_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
   OPENAI_API_KEY: z.string().optional(),
   AI_GATEWAY_API_KEY: z.string().optional(),
   AI_API_GATEWAY_KEY: z.string().optional(),
@@ -113,6 +142,43 @@ if (missingEmailConfig.length > 0) {
     JSON.stringify(
       {
         EMAIL_PROVIDER: [`${env.EMAIL_PROVIDER} requires: ${missingEmailConfig.join(', ')}`],
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(1);
+}
+
+const storageRequiredEnv: Partial<Record<Env['STORAGE_PROVIDER'], (keyof Env)[]>> = {
+  cloudinary: ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'],
+  s3: [
+    'STORAGE_S3_BUCKET',
+    'STORAGE_S3_REGION',
+    'STORAGE_S3_ACCESS_KEY_ID',
+    'STORAGE_S3_SECRET_ACCESS_KEY',
+    'STORAGE_S3_PUBLIC_BASE_URL',
+  ],
+  r2: [
+    'STORAGE_R2_BUCKET',
+    'STORAGE_R2_ENDPOINT',
+    'STORAGE_R2_ACCESS_KEY_ID',
+    'STORAGE_R2_SECRET_ACCESS_KEY',
+    'STORAGE_R2_PUBLIC_BASE_URL',
+  ],
+};
+
+const missingStorageConfig =
+  env.NODE_ENV === 'test'
+    ? []
+    : (storageRequiredEnv[env.STORAGE_PROVIDER] ?? []).filter((key) => !env[key]);
+
+if (missingStorageConfig.length > 0) {
+  console.error('Invalid environment variables:');
+  console.error(
+    JSON.stringify(
+      {
+        STORAGE_PROVIDER: [`${env.STORAGE_PROVIDER} requires: ${missingStorageConfig.join(', ')}`],
       },
       null,
       2,
@@ -200,6 +266,36 @@ export const emailConfig = {
 export const socialAuthConfig = {
   googleClientId: env.GOOGLE_OAUTH_CLIENT_ID,
   linkedInClientId: env.LINKEDIN_OAUTH_CLIENT_ID,
+};
+
+export const storageConfig = {
+  provider: env.STORAGE_PROVIDER,
+  baseFolder: env.CLOUDINARY_FOLDER ?? env.STORAGE_BASE_FOLDER,
+  maxFileSizeBytes: env.STORAGE_MAX_FILE_SIZE_MB * 1024 * 1024,
+  maxFilesPerRequest: env.STORAGE_MAX_FILES_PER_REQUEST,
+  cloudinary: {
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_API_KEY,
+    apiSecret: env.CLOUDINARY_API_SECRET,
+  },
+  s3: {
+    bucket: env.STORAGE_S3_BUCKET ?? '',
+    region: env.STORAGE_S3_REGION ?? '',
+    endpoint: env.STORAGE_S3_ENDPOINT,
+    publicBaseUrl: env.STORAGE_S3_PUBLIC_BASE_URL,
+    accessKeyId: env.STORAGE_S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: env.STORAGE_S3_SECRET_ACCESS_KEY ?? '',
+    forcePathStyle: env.STORAGE_S3_FORCE_PATH_STYLE,
+  },
+  r2: {
+    bucket: env.STORAGE_R2_BUCKET ?? '',
+    region: env.STORAGE_R2_REGION,
+    endpoint: env.STORAGE_R2_ENDPOINT ?? '',
+    publicBaseUrl: env.STORAGE_R2_PUBLIC_BASE_URL,
+    accessKeyId: env.STORAGE_R2_ACCESS_KEY_ID ?? '',
+    secretAccessKey: env.STORAGE_R2_SECRET_ACCESS_KEY ?? '',
+    forcePathStyle: env.STORAGE_R2_FORCE_PATH_STYLE,
+  },
 };
 
 export const aiConfig = {

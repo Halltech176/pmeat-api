@@ -12,6 +12,7 @@ import { RegionService } from '../regions/region.service';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserRepository } from './user.repository';
+import { FileService } from '../files/file.service';
 import {
   AssignPmDto,
   CreateUserDto,
@@ -581,12 +582,23 @@ export const UserService = {
 
   async updateUser(id: string, dto: UpdateUserDto, scope?: UserMutationScope) {
     await assertAdminSelfMutationAllowed(id, scope, 'update');
-    const user = await UserRepository.update(id, dto as never);
+    const { avatarFileId, ...rest } = dto;
+    const resolvedUpdate = { ...rest } as Record<string, unknown>;
+
+    if (avatarFileId) {
+      const file = await FileService.getFileById(avatarFileId);
+      if (file.category !== 'avatar') {
+        throw BadRequestError('avatarFileId must belong to an avatar upload');
+      }
+      resolvedUpdate.avatar = file.url;
+    }
+
+    const user = await UserRepository.update(id, resolvedUpdate as never);
     if (!user) throw NotFoundError('User not found');
 
     await BackgroundJobService.emit(JobEvents.USER_UPDATED, {
       userId: id,
-      newValue: dto,
+      newValue: resolvedUpdate,
     });
 
     return serializeUser(user);

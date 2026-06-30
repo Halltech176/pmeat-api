@@ -8,5 +8,4 @@ npm-debug.log*
 .codex-docs/
 
 # Non-Mintlify documentation artifacts
-/api.md
 /postman/ENDPOINT_INDEX.md

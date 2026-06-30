@@ -17,6 +17,7 @@ tags:
   - name: Infrastructure
   - name: Auth
   - name: Users
+  - name: Files
   - name: Roles
   - name: Permissions
   - name: Regions
@@ -415,6 +416,43 @@ components:
         avatar:
           type: string
           format: uri
+        avatarFileId:
+          type: string
+          format: uuid
+    UploadCategory:
+      type: string
+      enum: [avatar, image, document, attachment]
+    UploadFileItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        key:
+          type: string
+        originalName:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+        provider:
+          type: string
+          enum: [cloudinary, s3, r2, mock]
+        category:
+          $ref: '#/components/schemas/UploadCategory'
+    UploadFilesResponseData:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/UploadCategory'
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadFileItem'
     AssignRolesRequest:
       type: object
       required: [roleIds]
@@ -1374,6 +1412,38 @@ paths:
             description: Supervisor removed,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
+  /files/upload:
+    post:
+      tags: [Files]
+      operationId: uploadFiles
+      summary: Upload one or more files for a validated category
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [category, files]
+              properties:
+                category:
+                  $ref: '#/components/schemas/UploadCategory'
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Files uploaded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UploadFilesResponseData'
   /roles:
     get:
       tags: [Roles]

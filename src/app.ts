@@ -24,6 +24,7 @@ import { learningResourceRoutes, reportRoutes } from './modules/reports/report.r
 import { exportRoutes } from './modules/reports/export.routes';
 import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { workspaceRoutes } from './modules/workspaces/workspace.routes';
+import { fileRoutes } from './modules/files/file.routes';
 // PLOP_ROUTE_IMPORT
 
 function serviceInfo() {
@@ -102,6 +103,7 @@ export function createApp(): Application {
   app.use(prefix + '/report-exports', exportRoutes);
   app.use(prefix + '/workspaces', workspaceRoutes);
   app.use(prefix + '/analytics', analyticsRoutes);
+  app.use(prefix + '/files', fileRoutes);
   // PLOP_ROUTE_REGISTRATION
   app.use(notFoundMiddleware);
   app.use(globalErrorMiddleware);

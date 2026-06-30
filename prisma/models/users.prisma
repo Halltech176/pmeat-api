@@ -54,6 +54,7 @@ model User {
   acknowledgedRisks              RiskAlert[]             @relation("RiskAcknowledgedBy")
   reportExports                  ReportExport[]          @relation("ReportExportRequestedBy")
   createdLearningResources       LearningResource[]      @relation("LearningResourceCreatedBy")
+  uploadedFiles                  StoredFile[]            @relation("StoredFileUploadedBy")
 
   @@index([status, createdAt])
   @@index([regionId, status])

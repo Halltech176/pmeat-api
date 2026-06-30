@@ -1,0 +1,30 @@
+---
+title: Files and Uploads Reference
+description: Multipart upload endpoint for generic files, including avatars.
+---
+
+# Files and Uploads Reference
+
+## Generic uploads
+
+- `POST /files/upload`
+
+## Avatar usage
+
+- Upload the file with `POST /files/upload` and `category=avatar`
+- Pass the returned file id into `PATCH /users/:id` as `avatarFileId`
+
+## Supported categories
+
+- `avatar`: one image file, up to 5 MB, `jpg`, `jpeg`, `png`, `webp`
+- `image`: up to 10 image files, 10 MB each, `jpg`, `jpeg`, `png`, `webp`, `gif`
+- `document`: up to 10 files, 20 MB each, `pdf`, `doc`, `docx`, `xls`, `xlsx`, `csv`, `txt`
+- `attachment`: up to 10 mixed image/document files, 20 MB each
+
+## Storage providers
+
+- `cloudinary`
+- `s3`
+- `r2`
+
+Provider selection is controlled by environment variables at runtime.

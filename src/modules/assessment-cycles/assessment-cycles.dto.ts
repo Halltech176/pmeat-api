@@ -66,6 +66,11 @@ const cycleSectionSchema = cycleSectionBaseSchema.and(
     targetRoles: z.array(z.enum(AssessableRoles)).min(1).max(3).optional(),
   }),
 );
+const createAssessmentCycleSectionItemSchema = z.preprocess((value) => {
+  if (!value || typeof value !== 'object') return value;
+  const section = value as Record<string, unknown>;
+  return { ...section, audience: section.audience ?? 'SELF' };
+}, cycleSectionSchema);
 
 function addSequentialOrderIssues(
   items: Array<{ order: number }>,
@@ -223,32 +228,91 @@ export const updateAssessmentCycleSchema = z
     regionIds: regionIdsSchema.optional(),
     creationMode: z.enum(CycleCreationModes).optional(),
     targetRoles: draftTargetRolesSchema.optional(),
+    sections: z.array(createAssessmentCycleSectionItemSchema).optional(),
   })
   .strict()
   .superRefine((cycle, ctx) => {
-    if (!cycle.endDate) return;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (cycle.endDate < today) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['endDate'],
-        message: 'Assessment cycle end date cannot be in the past.',
-      });
+    if (cycle.endDate) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (cycle.endDate < today) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['endDate'],
+          message: 'Assessment cycle end date cannot be in the past.',
+        });
+      }
+    }
+
+    if (!cycle.sections) return;
+
+    const keys = new Set<string>();
+    for (const [index, section] of cycle.sections.entries()) {
+      const explicitTargetRoles =
+        section.targetRoles ?? (section.targetRole ? [section.targetRole] : []);
+      if (
+        section.targetRole &&
+        section.targetRoles &&
+        !section.targetRoles.includes(section.targetRole)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sections', index, 'targetRoles'],
+          message: 'targetRole must also be included in targetRoles when both are provided.',
+        });
+      }
+      const sectionGroups =
+        explicitTargetRoles.length > 0 ? explicitTargetRoles : [section.audience];
+      for (const group of sectionGroups) {
+        const key = `${group}:${section.order}`;
+        if (keys.has(key)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['sections', index, 'order'],
+            message: 'Section order must be unique within each audience or target role.',
+          });
+        }
+        keys.add(key);
+      }
+    }
+
+    const sectionsByGroup = new Map<string, typeof cycle.sections>();
+    for (const section of cycle.sections) {
+      const explicitTargetRoles =
+        section.targetRoles ?? (section.targetRole ? [section.targetRole] : []);
+      const sectionGroups =
+        explicitTargetRoles.length > 0 ? explicitTargetRoles : [section.audience];
+      for (const key of sectionGroups) {
+        const grouped = sectionsByGroup.get(key) ?? [];
+        grouped.push(section);
+        sectionsByGroup.set(key, grouped);
+      }
+    }
+    for (const [group, sections] of sectionsByGroup.entries()) {
+      addSequentialOrderIssues(
+        sections,
+        ctx,
+        ['sections'],
+        `Section order must be sequential with no gaps within ${group}.`,
+      );
     }
   });
+
+export const ImportAssessmentCycleModes = ['REPLACE_ROLE_STRUCTURE'] as const;
+
+export const importAssessmentCycleStructureSchema = z
+  .object({
+    sourceCycleId: uuidSchema,
+    targetRole: z.enum(AssessableRoles),
+    mode: z.enum(ImportAssessmentCycleModes).optional().default('REPLACE_ROLE_STRUCTURE'),
+  })
+  .strict();
 
 export const cancelAssessmentCycleSchema = z
   .object({
     cancellationReason: descriptionSchema.optional(),
   })
   .strict();
-
-const createAssessmentCycleSectionItemSchema = z.preprocess((value) => {
-  if (!value || typeof value !== 'object') return value;
-  const section = value as Record<string, unknown>;
-  return { ...section, audience: section.audience ?? 'SELF' };
-}, cycleSectionSchema);
 export const createAssessmentCycleSectionSchema = z.union([
   createAssessmentCycleSectionItemSchema,
   z.array(createAssessmentCycleSectionItemSchema).min(1),
@@ -466,9 +530,14 @@ export interface CreateAssessmentCycleDto {
   targetRoles?: AssessableRole[];
   status?: 'DRAFT' | 'ACTIVE';
 }
-export type UpdateAssessmentCycleDto = z.input<typeof updateAssessmentCycleSchema>;
+export interface UpdateAssessmentCycleDto extends z.input<typeof updateAssessmentCycleSchema> {
+  sections?: AssessmentCycleSectionOutput[];
+}
 export type CancelAssessmentCycleDto = z.input<typeof cancelAssessmentCycleSchema>;
 export type ListAssessmentCyclesQueryDto = z.input<typeof listAssessmentCyclesQuerySchema>;
+export type ImportAssessmentCycleStructureDto = z.input<
+  typeof importAssessmentCycleStructureSchema
+>;
 export type CreateAssessmentCycleSectionDto = AssessmentCycleSectionOutput;
 export type CreateAssessmentCycleSectionsDto =
   | CreateAssessmentCycleSectionDto

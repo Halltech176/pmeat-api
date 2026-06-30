@@ -15,6 +15,7 @@ const config: Config = {
   testTimeout: 30000,
   clearMocks: true,
   resetMocks: true,
+  maxWorkers: 1,
 };
 
 export default config;

@@ -3,8 +3,19 @@ import { TokenUtil } from '../../src/common/utils/app.utils';
 import { PermissionRepository } from '../../src/modules/permissions/permission.repository';
 import { RoleRepository } from '../../src/modules/roles/role.repository';
 import { UserRepository } from '../../src/modules/users/user.repository';
+import { prisma } from '../../src/database/prisma';
+
+let sequence = 0;
 
 export async function createTestUser(role: RoleName = RoleNames.ADMIN) {
+  sequence += 1;
+  const suffix = `${Date.now()}-${sequence}-${Math.random().toString(36).slice(2, 8)}`;
+
+  // Create a region for the user with a unique code
+  const region = await prisma.region.create({
+    data: { name: `Test Region ${suffix}`, code: `TR-${suffix}`, isDefault: true },
+  });
+
   const actions = [
     'users.create',
     'users.read',
@@ -64,9 +75,10 @@ export async function createTestUser(role: RoleName = RoleNames.ADMIN) {
   return UserRepository.create({
     firstName: 'Test',
     lastName: 'User',
-    email: `${role.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.com`,
+    email: `${role.toLowerCase()}-${suffix}@test.com`,
     password: 'Password1!',
     status: 'active',
+    regionId: region.id,
     roles: [roleDoc.id],
   });
 }

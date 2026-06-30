@@ -112,6 +112,7 @@ Supported cycle routes:
 - `POST /assessment-cycles`
 - `GET /assessment-cycles/:id`
 - `PATCH /assessment-cycles/:id`
+- `POST /assessment-cycles/:id/import-from-cycle`
 - `POST /assessment-cycles/:id/publish`
 - `POST /assessment-cycles/:id/cancel`
 - `POST /assessment-cycles/:id/complete`
@@ -175,13 +176,105 @@ Updates draft fields or the subset of mutable lifecycle fields allowed by the se
 | `regionIds` | string[] | No | Unique UUIDs; maximum 100 |
 | `creationMode` | enum | No | `TEMPLATE_BASED` or `CUSTOM` |
 | `targetRoles` | string[] | No | Up to 3 unique values from `PM`, `BA`, `LCI` |
+| `sections` | array | No | Full replacement structure; only for `DRAFT` custom cycles; uses the cycle section create body below |
 
 Rules:
 
 - completed cycles cannot be updated
 - cancelled cycles cannot be updated
 - only `DRAFT` cycles can change `creationMode`
-- structural edits are not done through this route; use the section and question routes below
+- when `sections` is sent, the backend replaces the cycle's entire current section/question structure with the new array
+- `sections` can only be replaced directly when the effective mode is `CUSTOM`
+- you may switch a draft from `TEMPLATE_BASED` to `CUSTOM` and send `sections` in the same request
+- if `sections` is omitted, this route behaves like a normal partial metadata update
+
+Example: replace all sections on a custom draft without changing the name
+
+```json
+{
+  "sections": [
+    {
+      "title": "Self Assessment",
+      "description": "Questions answered by the PM.",
+      "order": 1,
+      "audience": "SELF",
+      "targetRole": "PM",
+      "questions": [
+        {
+          "questionText": "How effectively did you manage stakeholder communication?",
+          "description": "Rate the overall quality of communication.",
+          "helpText": "Use concrete examples from the cycle.",
+          "narrativePrompt": "Describe one communication outcome that supports your rating.",
+          "requiresNarrative": true,
+          "questionType": "RATING",
+          "scoringMode": "MANUAL",
+          "isRequired": true,
+          "order": 1,
+          "scaleSize": 5,
+          "options": [
+            { "label": "Poor", "value": "poor", "score": 1, "order": 1 },
+            { "label": "Fair", "value": "fair", "score": 2, "order": 2 },
+            { "label": "Average", "value": "average", "score": 3, "order": 3 },
+            { "label": "Good", "value": "good", "score": 4, "order": 4 },
+            { "label": "Excellent", "value": "excellent", "score": 5, "order": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Stakeholder Feedback",
+      "description": "Questions answered by BA stakeholders.",
+      "order": 1,
+      "audience": "STAKEHOLDER",
+      "targetRole": "BA",
+      "questions": [
+        {
+          "questionText": "How effective was the PM in follow-through?",
+          "questionType": "BOOLEAN",
+          "scoringMode": "MANUAL",
+          "isRequired": true,
+          "trueOptionValue": "yes",
+          "order": 1,
+          "options": [
+            { "label": "Yes", "value": "yes", "score": 1, "order": 1 },
+            { "label": "No", "value": "no", "score": 0, "order": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### `POST /assessment-cycles/:id/import-from-cycle`
+
+Imports one role's structure from another cycle into an existing draft custom cycle.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `sourceCycleId` | UUID | Yes | Existing cycle to copy structure from |
+| `targetRole` | enum | Yes | One of `PM`, `BA`, `LCI` |
+| `mode` | enum | No | Currently supports `REPLACE_ROLE_STRUCTURE` only |
+
+Rules:
+
+- destination cycle must be `DRAFT`
+- destination cycle must be `CUSTOM`
+- destination cycle `targetRoles` must already include the selected `targetRole`
+- only sections for the selected `targetRole` are imported
+- existing sections for that `targetRole` in the destination draft are replaced
+- sections for other roles in the destination draft are left unchanged
+- runtime records such as attempts, feedback requests, results, and public share state are never copied
+
+Example:
+
+```json
+{
+  "sourceCycleId": "8c2d4c4e-1111-4444-9999-123456789abc",
+  "targetRole": "BA",
+  "mode": "REPLACE_ROLE_STRUCTURE"
+}
+```
 
 ### Cycle Section Create Body
 

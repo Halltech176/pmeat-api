@@ -50,6 +50,7 @@ export const AssessmentCyclePolicy = {
       const blocked = attempted(dto, [
         'classificationThresholds',
         'creationMode',
+        'sections',
         'targetRoles',
         'startDate',
         'regionIds',
@@ -63,6 +64,7 @@ export const AssessmentCyclePolicy = {
         'endDate',
         'classificationThresholds',
         'creationMode',
+        'sections',
         'targetRoles',
         'reviewEndDate',
         'regionIds',

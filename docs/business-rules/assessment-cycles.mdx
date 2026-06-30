@@ -41,7 +41,7 @@ An assessment cycle is the executable snapshot of a questionnaire, audience, dat
 
 1. Admin creates a lightweight draft cycle with just core scheduling fields, or chooses `TEMPLATE_BASED` or `CUSTOM` up front.
 2. While the cycle is still in `DRAFT`, admin can add `targetRoles`, switch `creationMode`, and attach `roleTemplateIds` later with `PATCH /assessment-cycles/:id`.
-3. For custom drafts, admin adds sections and questions until every targeted role is covered.
+3. For custom drafts, admin adds sections and questions until every targeted role is covered, or replaces one role's draft structure from an existing cycle with `POST /assessment-cycles/:id/import-from-cycle`.
 4. Admin publishes the draft with `POST /assessment-cycles/:id/publish`.
 5. If `startDate` is in the future, the cycle becomes `SCHEDULED`; otherwise it becomes `ACTIVE`.
 6. When active, participant snapshots and feedback requests are created and launch notifications are emitted.

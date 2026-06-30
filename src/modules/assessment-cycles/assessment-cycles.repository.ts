@@ -16,6 +16,7 @@ import {
   CreateAssessmentCycleSectionDto,
   CreateAssessmentCycleSectionsDto,
   IAssessmentCycle,
+  ImportAssessmentCycleStructureDto,
   IAssessmentTemplate,
   UpdateAssessmentCycleQuestionDto,
   UpdateAssessmentCycleSectionDto,
@@ -238,6 +239,62 @@ function customSectionCreateData(sections: NonNullable<CreateAssessmentCycleDto[
       },
     }));
   });
+}
+
+function cycleSectionsToCustomSections(
+  sections: Array<{
+    title: string;
+    description?: string | null;
+    order: number;
+    audience: 'SELF' | 'STAKEHOLDER';
+    targetRole?: RoleName | null;
+    questions: Array<{
+      questionText: string;
+      description?: string | null;
+      helpText?: string | null;
+      narrativePrompt?: string | null;
+      requiresNarrative?: boolean;
+      questionType: QuestionType;
+      scoringMode?: 'NONE' | 'MANUAL';
+      trueOptionValue?: string | null;
+      isRequired: boolean;
+      order: number;
+      scaleSize?: number | null;
+      options: Array<{
+        label: string;
+        value: string;
+        score: number;
+        order: number;
+      }>;
+    }>;
+  }>,
+): NonNullable<CreateAssessmentCycleDto['sections']> {
+  return sections.map((section) => ({
+    title: section.title,
+    description: section.description,
+    order: section.order,
+    audience: section.audience,
+    ...(section.targetRole ? { targetRole: section.targetRole as AssessableRole } : {}),
+    questions: section.questions.map((question) => ({
+      questionText: question.questionText,
+      description: question.description,
+      helpText: question.helpText,
+      narrativePrompt: question.narrativePrompt,
+      requiresNarrative: question.requiresNarrative,
+      questionType: question.questionType,
+      scoringMode: question.scoringMode,
+      trueOptionValue: question.trueOptionValue ?? undefined,
+      isRequired: question.isRequired,
+      order: question.order,
+      scaleSize: question.scaleSize ?? undefined,
+      options: question.options.map((option) => ({
+        label: option.label,
+        value: option.value,
+        score: option.score,
+        order: option.order,
+      })),
+    })),
+  }));
 }
 
 function singleOrManySections(
@@ -609,7 +666,7 @@ export const AssessmentCycleRepository = {
       },
     });
     if (!existing) return null;
-    const { regionIds, updatedById, ...cycleData } = data;
+    const { regionIds, sections, updatedById, ...cycleData } = data;
     const nextCreationMode = cycleData.creationMode ?? existing.creationMode;
     const cycleId = await prisma.$transaction(async (tx) => {
       if (regionIds) {
@@ -657,6 +714,9 @@ export const AssessmentCycleRepository = {
         return updated.id;
       }
       if (existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM') {
+        if (sections) {
+          await tx.assessmentCycleSection.deleteMany({ where: { cycleId: id } });
+        }
         const updated = await tx.assessmentCycle.update({
           where: { id },
           data: {
@@ -664,6 +724,7 @@ export const AssessmentCycleRepository = {
             updatedBy: updatedById ? { connect: { id: updatedById } } : undefined,
             regions: regionIds ? { create: cycleRegionRows(regionIds) } : undefined,
             roleTemplateIds: {} as Prisma.InputJsonValue,
+            sections: sections?.length ? { create: customSectionCreateData(sections) } : undefined,
           } as Prisma.AssessmentCycleUpdateInput,
           select: { id: true },
         });
@@ -1164,6 +1225,57 @@ export const AssessmentCycleRepository = {
       }),
     ]);
     return this.findById(existing.cycleSection.cycleId);
+  },
+
+  async importRoleStructureFromCycle(
+    cycleId: string,
+    dto: ImportAssessmentCycleStructureDto,
+    actorId: string,
+  ) {
+    void dto.mode;
+    await prisma.$transaction(async (tx) => {
+      const source = await tx.assessmentCycle.findFirst({
+        where: { id: dto.sourceCycleId, deletedAt: null },
+        select: {
+          sections: {
+            where: { targetRole: dto.targetRole },
+            orderBy: { order: 'asc' },
+            include: {
+              questions: {
+                orderBy: { order: 'asc' },
+                include: { options: { orderBy: { order: 'asc' } } },
+              },
+            },
+          },
+        },
+      });
+
+      const copiedSections = cycleSectionsToCustomSections(source?.sections ?? []);
+
+      await tx.assessmentCycleSection.deleteMany({
+        where: { cycleId, targetRole: dto.targetRole },
+      });
+
+      if (copiedSections.length > 0) {
+        await tx.assessmentCycle.update({
+          where: { id: cycleId },
+          data: {
+            updatedById: actorId,
+            sections: {
+              create: customSectionCreateData(copiedSections),
+            },
+          },
+        });
+        return;
+      }
+
+      await tx.assessmentCycle.update({
+        where: { id: cycleId },
+        data: { updatedById: actorId },
+      });
+    });
+
+    return this.findById(cycleId);
   },
 };
 

@@ -67,8 +67,10 @@ async function seedContext() {
 }
 
 async function seedRole(name: RoleName) {
-  return prisma.role.create({
-    data: { name, isSystem: true },
+  return prisma.role.upsert({
+    where: { name },
+    update: {},
+    create: { name, isSystem: true },
   });
 }
 
@@ -280,6 +282,115 @@ describe('AssessmentCycleService', () => {
       roleTemplateIds: {},
       sections: [],
     });
+  });
+
+  it('replaces the full section structure on a custom draft through cycle patch', async () => {
+    const { actor } = await seedContext();
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Custom Draft For Replacement',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Original Self Review',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Original self question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const updated = await AssessmentCycleService.updateAssessmentCycle(
+      created.id,
+      {
+        sections: [
+          {
+            title: 'Updated Self Review',
+            description: 'Questions answered by the PM.',
+            order: 1,
+            audience: 'SELF',
+            targetRole: RoleNames.PM,
+            questions: [
+              {
+                questionText: 'Updated self question',
+                questionType: 'RATING',
+                order: 1,
+                scaleSize: 5,
+                requiresNarrative: true,
+                isRequired: true,
+                options: ratingOptions(),
+              },
+            ],
+          },
+          {
+            title: 'Stakeholder Feedback',
+            description: 'Questions answered by BAs.',
+            order: 1,
+            audience: 'STAKEHOLDER',
+            targetRole: RoleNames.BA,
+            questions: [
+              {
+                questionText: 'Updated stakeholder question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: false,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    expect(updated.name).toBe('Custom Draft For Replacement');
+    expect(updated.sections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Updated Self Review',
+          audience: 'SELF',
+          targetRole: RoleNames.PM,
+          questions: [
+            expect.objectContaining({
+              questionText: 'Updated self question',
+              questionType: 'RATING',
+            }),
+          ],
+        }),
+        expect.objectContaining({
+          title: 'Stakeholder Feedback',
+          audience: 'STAKEHOLDER',
+          targetRole: RoleNames.BA,
+          questions: [
+            expect.objectContaining({
+              questionText: 'Updated stakeholder question',
+            }),
+          ],
+        }),
+      ]),
+    );
+    expect(updated.sections).toHaveLength(2);
+    expect(updated.sections?.some((section) => section.title === 'Original Self Review')).toBe(
+      false,
+    );
   });
 
   it('allows incomplete draft thresholds but rejects publication until all four are valid', async () => {
@@ -524,6 +635,63 @@ describe('AssessmentCycleService', () => {
     expect(baSections).toHaveLength(2);
     expect(baSections.map((section) => section.order).sort((a, b) => a - b)).toEqual([1, 2]);
     expect(baSections.every((section) => section.targetRole === RoleNames.BA)).toBe(true);
+  });
+
+  it('allows duplicate section titles within the same cycle', async () => {
+    const { actor } = await seedContext();
+    const custom = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Duplicate Section Title Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Shared Title',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const updated = await AssessmentCycleService.addSection(
+      custom.id,
+      {
+        title: 'Shared Title',
+        order: 1,
+        audience: 'STAKEHOLDER',
+        targetRole: RoleNames.BA,
+        questions: [
+          {
+            questionText: 'How effectively did the PM coordinate delivery?',
+            questionType: 'RATING',
+            order: 1,
+            scaleSize: 5,
+            requiresNarrative: true,
+            isRequired: true,
+            options: ratingOptions(),
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    expect(updated.sections?.filter((section) => section.title === 'Shared Title')).toHaveLength(2);
   });
 
   it('rejects publishing custom cycles when section or question orders have gaps', async () => {
@@ -1284,5 +1452,116 @@ describe('AssessmentCycleService', () => {
     await expect(
       AssessmentCycleService.updateAssessmentCycle(cancelled.id, { name: 'Nope' }, actor.id),
     ).rejects.toThrow('Cancelled cycles cannot be updated.');
+  });
+
+  it('imports one role structure from an existing cycle into a custom draft without affecting other roles', async () => {
+    const { actor } = await seedContext();
+
+    const source = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Source Custom Cycle',
+        frequency: 'QUARTERLY',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(10),
+        endDate: daysFromNow(20),
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        sections: [
+          {
+            title: 'PM Source Section',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'PM source question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: booleanOptions(),
+              },
+            ],
+          },
+          {
+            title: 'Shared Stakeholder Section',
+            order: 1,
+            audience: 'STAKEHOLDER',
+            targetRoles: [RoleNames.BA, RoleNames.LCI],
+            questions: [
+              {
+                questionText: 'Shared stakeholder question',
+                questionType: 'RATING',
+                order: 1,
+                scaleSize: 5,
+                options: ratingOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const destination = await AssessmentCycleService.createAssessmentCycle(
+      {
+        name: 'Destination Custom Cycle',
+        frequency: 'QUARTERLY',
+        creationMode: 'CUSTOM',
+        startDate: daysFromNow(12),
+        endDate: daysFromNow(22),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'PM Destination Section',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'PM destination question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: booleanOptions(),
+              },
+            ],
+          },
+          {
+            title: 'Old BA Section',
+            order: 1,
+            audience: 'STAKEHOLDER',
+            targetRole: RoleNames.BA,
+            questions: [
+              {
+                questionText: 'Old BA question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: booleanOptions(),
+              },
+            ],
+          },
+        ],
+      },
+      actor.id,
+    );
+
+    const imported = await AssessmentCycleService.importRoleStructureFromCycle(
+      destination.id,
+      {
+        sourceCycleId: source.id,
+        targetRole: RoleNames.BA,
+      },
+      actor.id,
+    );
+
+    expect(imported.sections?.filter((section) => section.targetRole === RoleNames.PM)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ title: 'PM Destination Section' })]),
+    );
+    expect(imported.sections?.filter((section) => section.targetRole === RoleNames.BA)).toEqual([
+      expect.objectContaining({
+        title: 'Shared Stakeholder Section',
+        questions: [expect.objectContaining({ questionText: 'Shared stakeholder question' })],
+      }),
+    ]);
+    expect(imported.sections?.some((section) => section.title === 'Old BA Section')).toBe(false);
+    expect(imported.sections?.some((section) => section.targetRole === RoleNames.LCI)).toBe(false);
   });
 });

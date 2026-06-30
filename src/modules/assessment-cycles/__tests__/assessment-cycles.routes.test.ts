@@ -463,6 +463,74 @@ describe('AssessmentCycle routes', () => {
         expect(stakeholderSections).toHaveLength(2);
         expect(stakeholderSections.map((section) => section.order).sort()).toEqual([1, 2]);
       });
+
+    const duplicateTitleDraft = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Duplicate Section Title Route Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        endDate: new Date(Date.now() + 172_800_000).toISOString(),
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Shared Title',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Describe your delivery progress.',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                requiresNarrative: true,
+                isRequired: true,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${duplicateTitleDraft.body.data.id}/sections`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Shared Title',
+        order: 1,
+        audience: 'STAKEHOLDER',
+        targetRole: RoleNames.BA,
+        questions: [
+          {
+            questionText: 'How effectively did the PM coordinate delivery?',
+            questionType: 'RATING',
+            order: 1,
+            scaleSize: 5,
+            requiresNarrative: true,
+            isRequired: true,
+            options: [
+              { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+              { label: 'Poor', value: 'poor', score: 2, order: 2 },
+              { label: 'Average', value: 'average', score: 3, order: 3 },
+              { label: 'Good', value: 'good', score: 4, order: 4 },
+              { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+            ],
+          },
+        ],
+      })
+      .expect(201)
+      .expect((res) => {
+        const duplicateTitles = (res.body.data.sections as Array<Record<string, unknown>>).filter(
+          (section) => section.title === 'Shared Title',
+        );
+        expect(duplicateTitles).toHaveLength(2);
+      });
   });
 
   it('returns active cycles assigned to the current user role', async () => {
@@ -685,5 +753,248 @@ describe('AssessmentCycle routes', () => {
       })
       .expect(201)
       .expect((res) => expect(res.body.data.sections[0].audience).toBe('SELF'));
+  });
+
+  it('imports one target role structure from an existing cycle into a custom draft', async () => {
+    const { token } = await authContext();
+    const dates = {
+      startDate: new Date(Date.now() + 86_400_000).toISOString(),
+      endDate: new Date(Date.now() + 172_800_000).toISOString(),
+    };
+
+    const source = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Source Import Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        sections: [
+          {
+            title: 'Source PM Section',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Source PM question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+          {
+            title: 'Shared Stakeholder Import',
+            order: 1,
+            audience: 'STAKEHOLDER',
+            targetRoles: [RoleNames.BA, RoleNames.LCI],
+            questions: [
+              {
+                questionText: 'Shared import question',
+                questionType: 'RATING',
+                order: 1,
+                scaleSize: 5,
+                options: [
+                  { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+                  { label: 'Poor', value: 'poor', score: 2, order: 2 },
+                  { label: 'Average', value: 'average', score: 3, order: 3 },
+                  { label: 'Good', value: 'good', score: 4, order: 4 },
+                  { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    const destination = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Destination Import Cycle',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Destination PM Section',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Destination PM question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+          {
+            title: 'Old BA Route Section',
+            order: 1,
+            audience: 'STAKEHOLDER',
+            targetRole: RoleNames.BA,
+            questions: [
+              {
+                questionText: 'Old BA route question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${destination.body.data.id}/import-from-cycle`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        sourceCycleId: source.body.data.id,
+        targetRole: RoleNames.BA,
+      })
+      .expect(200)
+      .expect((res) => {
+        const pmSections = (res.body.data.sections as Array<Record<string, unknown>>).filter(
+          (section) => section.targetRole === RoleNames.PM,
+        );
+        const baSections = (res.body.data.sections as Array<Record<string, unknown>>).filter(
+          (section) => section.targetRole === RoleNames.BA,
+        );
+
+        expect(pmSections).toEqual(
+          expect.arrayContaining([expect.objectContaining({ title: 'Destination PM Section' })]),
+        );
+        expect(baSections).toEqual(
+          expect.arrayContaining([expect.objectContaining({ title: 'Shared Stakeholder Import' })]),
+        );
+        expect(baSections).toHaveLength(1);
+      });
+  });
+
+  it('replaces custom draft sections through cycle patch without requiring name', async () => {
+    const { token } = await authContext();
+    const dates = {
+      startDate: new Date(Date.now() + 86_400_000).toISOString(),
+      endDate: new Date(Date.now() + 172_800_000).toISOString(),
+    };
+
+    const created = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...dates,
+        name: 'Patch Replace Draft',
+        frequency: 'AD_HOC',
+        creationMode: 'CUSTOM',
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        sections: [
+          {
+            title: 'Original Self Section',
+            order: 1,
+            audience: 'SELF',
+            questions: [
+              {
+                questionText: 'Original self question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201);
+
+    await request(app)
+      .patch(`/api/v1/assessment-cycles/${created.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        sections: [
+          {
+            title: 'Updated Self Section',
+            description: 'Questions answered by the PM.',
+            order: 1,
+            audience: 'SELF',
+            targetRole: RoleNames.PM,
+            questions: [
+              {
+                questionText: 'Updated self question',
+                questionType: 'RATING',
+                order: 1,
+                scaleSize: 5,
+                options: [
+                  { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+                  { label: 'Poor', value: 'poor', score: 2, order: 2 },
+                  { label: 'Average', value: 'average', score: 3, order: 3 },
+                  { label: 'Good', value: 'good', score: 4, order: 4 },
+                  { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+                ],
+              },
+            ],
+          },
+          {
+            title: 'Updated BA Section',
+            description: 'Questions answered by BA stakeholders.',
+            order: 1,
+            audience: 'STAKEHOLDER',
+            targetRole: RoleNames.BA,
+            questions: [
+              {
+                questionText: 'Updated BA question',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'true',
+                order: 1,
+                options: [
+                  { label: 'No', value: 'false', score: 0, order: 1 },
+                  { label: 'Yes', value: 'true', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.name).toBe('Patch Replace Draft');
+        expect(res.body.data.sections).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              title: 'Updated Self Section',
+              targetRole: RoleNames.PM,
+            }),
+            expect.objectContaining({
+              title: 'Updated BA Section',
+              targetRole: RoleNames.BA,
+            }),
+          ]),
+        );
+        expect(
+          (res.body.data.sections as Array<Record<string, unknown>>).some(
+            (section) => section.title === 'Original Self Section',
+          ),
+        ).toBe(false);
+      });
   });
 });

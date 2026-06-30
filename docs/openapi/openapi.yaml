@@ -650,12 +650,33 @@ components:
           items:
             type: string
             enum: [PM, BA, LCI]
+        sections:
+          type: array
+          description: Replace the full section/question structure for a CUSTOM draft cycle. Omit to leave structure unchanged.
+          items:
+            $ref: '#/components/schemas/CreateAssessmentCycleSectionRequest'
     CancelAssessmentCycleRequest:
       type: object
       properties:
         cancellationReason:
           type: string
           nullable: true
+    ImportAssessmentCycleStructureRequest:
+      type: object
+      required: [sourceCycleId, targetRole]
+      properties:
+        sourceCycleId:
+          type: string
+          format: uuid
+          description: Existing cycle whose role-specific structure should be copied.
+        targetRole:
+          type: string
+          enum: [PM, BA, LCI]
+          description: Role whose stored sections should be replaced in the destination custom draft.
+        mode:
+          type: string
+          enum: [REPLACE_ROLE_STRUCTURE]
+          description: Replacement strategy for the selected role. Only full replacement is currently supported.
     CreateAssessmentCycleSectionRequest:
       type: object
       required: [title, order, audience]
@@ -1768,6 +1789,25 @@ paths:
         '200':
           {
             description: Cycle published,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-cycles/{id}/import-from-cycle:
+    post:
+      tags: [Assessment Cycles]
+      operationId: importAssessmentCycleStructureFromCycle
+      summary: Import one role's structure from an existing cycle into a custom draft
+      x-roles: [ADMIN]
+      parameters: [{ $ref: '#/components/parameters/IdParam' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportAssessmentCycleStructureRequest'
+      responses:
+        '200':
+          {
+            description: Role structure imported,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
   /assessment-cycles/{id}/cancel:

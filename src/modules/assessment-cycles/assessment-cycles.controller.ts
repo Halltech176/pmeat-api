@@ -64,6 +64,19 @@ export const AssessmentCycleController = {
     }),
   ),
 
+  importFromCycle: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle role structure imported successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.importRoleStructureFromCycle(
+          req.params.id,
+          req.body,
+          actorId(req),
+        ),
+      ),
+    }),
+  ),
+
   publish: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle published successfully. Eligible participants are being notified.',

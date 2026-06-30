@@ -77,13 +77,23 @@ export const RoleRepository = {
       });
 
       if (data.permissions?.length) {
-        await tx.rolePermission.createMany({
-          data: data.permissions.map((permissionId) => ({
-            roleId: persisted.id,
-            permissionId,
-          })),
-          skipDuplicates: true,
+        // First verify all permission IDs exist before trying to create relations
+        const existingPermissions = await tx.permission.findMany({
+          where: { id: { in: data.permissions } },
+          select: { id: true },
         });
+        const existingIds = new Set(existingPermissions.map((p) => p.id));
+        const validPermissionIds = data.permissions.filter((id) => existingIds.has(id));
+
+        if (validPermissionIds.length) {
+          await tx.rolePermission.createMany({
+            data: validPermissionIds.map((permissionId) => ({
+              roleId: persisted.id,
+              permissionId,
+            })),
+            skipDuplicates: true,
+          });
+        }
       }
 
       return tx.role.findUniqueOrThrow({

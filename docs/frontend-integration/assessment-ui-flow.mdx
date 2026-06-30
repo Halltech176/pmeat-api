@@ -6,7 +6,7 @@ description: Screen and state expectations for assessment-taking frontend experi
 # Assessment UI Flow
 
 - Admin flow:
-  Create a draft cycle, attach `roleTemplateIds` later for template-based cycles if needed, or add custom sections/questions until publish validation passes.
+  Create a draft cycle, set `targetRoles`, then populate each role's structure by either attaching `roleTemplateIds`, importing role-specific structure from an existing cycle with `POST /assessment-cycles/:id/import-from-cycle`, or adding custom sections/questions until publish validation passes.
 - Show only active cycles relevant to the signed-in role
 - Use `GET /assessment-cycles/active/me` for the active list and `GET /assessment-cycles/:id` when the admin or frontend needs the full cycle structure
 - Start attempts lazily when the user enters the assessment

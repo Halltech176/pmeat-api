@@ -12,6 +12,7 @@ import {
   createAssessmentCycleQuestionsSchema,
   createAssessmentCycleSectionSchema,
   createAssessmentCycleSchema,
+  importAssessmentCycleStructureSchema,
   listAssessmentCyclesQuerySchema,
   updateAssessmentCycleQuestionSchema,
   updateAssessmentCycleSectionSchema,
@@ -59,6 +60,13 @@ assessmentCycleRoutes.patch(
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema, body: updateAssessmentCycleSchema }),
   AssessmentCycleController.update,
+);
+assessmentCycleRoutes.post(
+  '/:id/import-from-cycle',
+  authorize('assessmentCycle.update'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema, body: importAssessmentCycleStructureSchema }),
+  AssessmentCycleController.importFromCycle,
 );
 assessmentCycleRoutes.post(
   '/:id/publish',

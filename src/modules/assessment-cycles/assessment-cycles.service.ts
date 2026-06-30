@@ -1,5 +1,10 @@
 import { RoleName, RoleNames } from '../../common/constants/app.constants';
-import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/http.errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableError,
+} from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
 import { TokenHashUtil, UrlUtil } from '../../common/utils/app.utils';
 import { appConfig } from '../../config';
@@ -19,6 +24,7 @@ import {
   CreateAssessmentCycleSectionsDto,
   CreateAssessmentCycleDto,
   IAssessmentCycle,
+  ImportAssessmentCycleStructureDto,
   UpdateAssessmentCycleDto,
   UpdateAssessmentCycleQuestionDto,
   UpdateAssessmentCycleSectionDto,
@@ -813,6 +819,10 @@ async function validateDraft(cycle: {
   await assertProvidedCycleTemplatesActive(cycle);
 }
 
+function roleSections(cycle: IAssessmentCycle, role: RoleName) {
+  return (cycle.sections ?? []).filter((section) => section.targetRole === role);
+}
+
 export const AssessmentCycleService = {
   async createAssessmentCycle(dto: CreateAssessmentCycleDto, actorId: string) {
     const normalized = withDefaultReviewEndDate({
@@ -874,10 +884,59 @@ export const AssessmentCycleService = {
     return getExisting(id);
   },
 
+  async importRoleStructureFromCycle(
+    cycleId: string,
+    dto: ImportAssessmentCycleStructureDto,
+    actorId: string,
+  ) {
+    const destination = await getExisting(cycleId);
+    if (destination.status !== 'DRAFT') {
+      throw ForbiddenError('Only draft cycles can import role structure.');
+    }
+    if (destination.creationMode !== 'CUSTOM') {
+      throw UnprocessableError('Only custom draft cycles can import role structure from a cycle.');
+    }
+    if (!destination.targetRoles.includes(dto.targetRole)) {
+      throw UnprocessableError(
+        `Cannot import ${dto.targetRole} structure because the role is not targeted in this cycle.`,
+      );
+    }
+
+    const source = await getExisting(dto.sourceCycleId);
+    if (roleSections(source, dto.targetRole).length === 0) {
+      throw UnprocessableError(
+        `The selected source cycle does not contain any sections for the ${dto.targetRole} role.`,
+      );
+    }
+
+    const updated = await AssessmentCycleRepository.importRoleStructureFromCycle(
+      cycleId,
+      dto,
+      actorId,
+    );
+    if (!updated) throw NotFoundError('Assessment cycle not found.');
+    await emitCycleEvent(
+      JobEvents.ASSESSMENT_CYCLE_UPDATED,
+      actorId,
+      cycleId,
+      destination,
+      updated,
+    );
+    return updated;
+  },
+
   async updateAssessmentCycle(id: string, dto: UpdateAssessmentCycleDto, actorId: string) {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertEditable(existing, dto);
     const nextCreationMode = dto.creationMode ?? existing.creationMode;
+    if (dto.sections && existing.status !== 'DRAFT') {
+      throw UnprocessableError('Only draft cycles can replace section structure.');
+    }
+    if (dto.sections && nextCreationMode !== 'CUSTOM') {
+      throw UnprocessableError(
+        'Cycle sections can only be replaced directly on custom draft cycles.',
+      );
+    }
     if (dto.classificationThresholds && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError(
         'Classification thresholds can only be edited directly on custom cycles.',
@@ -890,6 +949,11 @@ export const AssessmentCycleService = {
       throw UnprocessableError('Grade bands can only be edited directly on custom cycles.');
     }
     const next = withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, dto));
+    if (dto.sections) {
+      assertCycleStructureValid({
+        sections: dto.sections,
+      });
+    }
     const nextDraftValidationCycle =
       existing.status === 'DRAFT' && nextCreationMode === 'CUSTOM' && !dto.roleTemplateIds
         ? { ...next, roleTemplateIds: {} }

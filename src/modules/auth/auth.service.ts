@@ -313,6 +313,10 @@ export const AuthService = {
       status: UserStatus.ACTIVE,
       inviteToken: null,
       inviteTokenExpiresAt: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastFailedLoginAt: null,
+      lastLoginAt: new Date(),
     });
 
     const responseUser = await publicUser(user.id);

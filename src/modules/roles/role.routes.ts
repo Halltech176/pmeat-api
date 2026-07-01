@@ -5,6 +5,8 @@ import { idParamSchema, validateRequest } from '../../common/middlewares/validat
 import { RoleController } from './role.controller';
 import { createRoleSchema, rolePermissionsSchema, updateRoleSchema } from './role.dto';
 export const roleRoutes = Router();
+
+
 roleRoutes.use(authenticate);
 roleRoutes.get('/', RoleController.list);
 roleRoutes.get('/:id', validateRequest({ params: idParamSchema }), RoleController.getById);

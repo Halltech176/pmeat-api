@@ -393,6 +393,46 @@ describe('AuthService', () => {
     );
   });
 
+  it('accepts an invite with a password and records the automatic login timestamp', async () => {
+    const token = TokenHashUtil.generate();
+    const user = await UserRepository.create({
+      firstName: 'Invited',
+      lastName: 'User',
+      email: 'invite-password@test.com',
+      status: 'pending',
+      inviteToken: token.hashed,
+      inviteTokenExpiresAt: new Date(Date.now() + 10_000),
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        failedLoginAttempts: 3,
+        lockedUntil: new Date(Date.now() + 10_000),
+        lastFailedLoginAt: new Date(),
+      },
+    });
+
+    const result = await AuthService.acceptInvite(token.raw, 'Password2!', {
+      firstName: 'Accepted',
+      lastName: 'Invite',
+      frontendUrl: 'https://portal.example.com/accept-invite',
+    });
+
+    expect(result.tokens.accessToken).toBeTruthy();
+    expect(result.tokens.refreshToken).toBeTruthy();
+    expect(result.user.firstName).toBe('Accepted');
+    expect(result.user.lastName).toBe('Invite');
+
+    const updated = await prisma.user.findUnique({ where: { id: user.id } });
+    expect(updated?.status).toBe('active');
+    expect(updated?.inviteToken).toBeNull();
+    expect(updated?.inviteTokenExpiresAt).toBeNull();
+    expect(updated?.failedLoginAttempts).toBe(0);
+    expect(updated?.lockedUntil).toBeNull();
+    expect(updated?.lastFailedLoginAt).toBeNull();
+    expect(updated?.lastLoginAt).toBeTruthy();
+  });
+
   it('accepts an invite with a verified social identity', async () => {
     const token = TokenHashUtil.generate();
     const user = await UserRepository.create({

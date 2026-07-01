@@ -208,9 +208,7 @@ function responseScore(question: Record<string, unknown>, response?: Record<stri
     );
   }
   if (question.questionType === 'SINGLE_CHOICE' || question.questionType === 'DROPDOWN') {
-    return (
-      options.find((option) => option.value === response.selectedOptionValue)?.score ?? null
-    );
+    return options.find((option) => option.value === response.selectedOptionValue)?.score ?? null;
   }
   if (question.questionType === 'MULTIPLE_CHOICE') {
     const selected = Array.isArray(response.selectedOptionValues)
@@ -219,10 +217,15 @@ function responseScore(question: Record<string, unknown>, response?: Record<stri
     const scores = options
       .filter((option) => selected.has(String(option.value)))
       .map((option) => Number(option.score ?? 0));
-    return scores.length ? Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(2)) : null;
+    return scores.length
+      ? Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(2))
+      : null;
   }
   if (question.questionType === 'BOOLEAN') {
-    const selectedValue = booleanOptionValue(question, response.booleanValue as boolean | undefined);
+    const selectedValue = booleanOptionValue(
+      question,
+      response.booleanValue as boolean | undefined,
+    );
     return selectedValue
       ? (options.find((option) => option.value === selectedValue)?.score ?? null)
       : null;
@@ -258,7 +261,8 @@ function serializeBreakdownQuestion(
             safeOption.value === response?.selectedOptionValue ||
             (Array.isArray(response?.selectedOptionValues) &&
               response?.selectedOptionValues.includes(safeOption.value)) ||
-            safeOption.value === booleanOptionValue(question, response?.booleanValue as boolean | undefined),
+            safeOption.value ===
+              booleanOptionValue(question, response?.booleanValue as boolean | undefined),
         };
       })
     : [];
@@ -399,7 +403,19 @@ function normalizeSectionTitle(title: unknown): string {
 }
 
 function buildSectionTrendMap(sections: SerializedBreakdownSection[]) {
-  const trendMap = new Map<string, Omit<SectionTrend, 'currentTotalScore' | 'currentMaxScore' | 'currentAverageScore' | 'currentNormalizedScore' | 'scoreChange' | 'percentageChange' | 'direction'>>();
+  const trendMap = new Map<
+    string,
+    Omit<
+      SectionTrend,
+      | 'currentTotalScore'
+      | 'currentMaxScore'
+      | 'currentAverageScore'
+      | 'currentNormalizedScore'
+      | 'scoreChange'
+      | 'percentageChange'
+      | 'direction'
+    >
+  >();
 
   for (const section of sections) {
     const maxScore = Number(section.summary.maxScore ?? 0);
@@ -746,7 +762,8 @@ export function serializeAssessmentAttemptResultBreakdown(
     sections: baseCompetencyPerformance.sections.map((section) => ({
       ...section,
       trend:
-        sectionsWithTrend.find((item) => String(item.id) === section.sectionId)?.summary.trend ?? null,
+        sectionsWithTrend.find((item) => String(item.id) === section.sectionId)?.summary.trend ??
+        null,
     })),
   };
 

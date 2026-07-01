@@ -143,21 +143,19 @@ export const AssessmentAttemptController = {
       ),
     }),
   ),
-  resultBreakdown: asyncWrapper(async (req: Request, res: Response) =>
-    {
-      const result = await AssessmentAttemptService.getAssessmentAttemptResultBreakdown(
-        req.params.id,
-        scope(req),
-      );
-      return ApiResponse.success(res, {
-        message: 'Assessment attempt result breakdown retrieved successfully.',
-        data: serializeAssessmentAttemptResultBreakdown(result.attempt, {
-          stakeholderAssessments: result.stakeholderAssessments,
-          stakeholderSummary: result.stakeholderSummary,
-          previousAttempt: result.previousAttempt,
-          commentaryId: result.commentaryId,
-        }),
-      });
-    },
-  ),
+  resultBreakdown: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentAttemptService.getAssessmentAttemptResultBreakdown(
+      req.params.id,
+      scope(req),
+    );
+    return ApiResponse.success(res, {
+      message: 'Assessment attempt result breakdown retrieved successfully.',
+      data: serializeAssessmentAttemptResultBreakdown(result.attempt, {
+        stakeholderAssessments: result.stakeholderAssessments,
+        stakeholderSummary: result.stakeholderSummary,
+        previousAttempt: result.previousAttempt,
+        commentaryId: result.commentaryId,
+      }),
+    });
+  }),
 };

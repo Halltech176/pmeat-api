@@ -61,7 +61,6 @@ export async function createTestUser(role: RoleName = RoleNames.ADMIN) {
     'learningResources.manage',
   ];
 
-
   const permissions = await PermissionRepository.createMany(
     actions.map((action) => ({ action, module: action.split('.')[0], description: action })),
   );

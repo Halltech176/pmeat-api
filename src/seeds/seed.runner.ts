@@ -8,8 +8,6 @@ import { seedAssessmentTemplates } from './assessment-template.seed';
 import { seedLearningResources } from './learning-resource.seed';
 import { clearLocalDatabase } from './clear-local-db.seed';
 
-
-
 export type SeedTarget =
   | 'regions'
   | 'permissions'
@@ -19,7 +17,6 @@ export type SeedTarget =
   | 'learning-resources'
   | 'clear-local'
   | 'all';
-    
 
 export async function runSeeds(target: SeedTarget = 'all'): Promise<void> {
   await connectDatabase();

@@ -1407,13 +1407,15 @@ export const AssessmentAttemptService = {
       },
       scope,
     );
-    const commentaryId = cycle.supervisorCommentaries
-      ?.filter(
-        (commentary) =>
-          commentary.pmId === subjectPmId &&
-          (scope.actorRoles?.includes(RoleNames.ADMIN) || commentary.supervisorId === scope.actorId),
-      )
-      .map((commentary) => commentary.id)[0] ?? null;
+    const commentaryId =
+      cycle.supervisorCommentaries
+        ?.filter(
+          (commentary) =>
+            commentary.pmId === subjectPmId &&
+            (scope.actorRoles?.includes(RoleNames.ADMIN) ||
+              commentary.supervisorId === scope.actorId),
+        )
+        .map((commentary) => commentary.id)[0] ?? null;
 
     return {
       attempt,

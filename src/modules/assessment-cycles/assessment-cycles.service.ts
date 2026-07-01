@@ -45,9 +45,15 @@ type CycleEmailRecipient = {
   firstName: string;
   pmId?: string;
   pmName?: string;
+  pmNames?: string;
+  feedbackPmCount?: number;
   roleLabel: string;
   assessmentKind: string;
 };
+
+type PendingFeedbackAssignment = Awaited<
+  ReturnType<typeof AssessmentCycleRepository.findPendingFeedbackAssignments>
+>[number];
 
 async function getExisting(id: string): Promise<IAssessmentCycle> {
   await AssessmentCycleService.synchronizeAssessmentCycleStatuses();
@@ -429,6 +435,13 @@ function cycleNotificationMessage(
   recipient: CycleEmailRecipient,
 ): string {
   const endDate = dateText(cycle.endDate);
+  if (recipient.feedbackPmCount && recipient.feedbackPmCount > 1) {
+    const pms = recipient.pmNames ?? 'assigned Partnership Managers';
+    return type === 'assessment_reminder'
+      ? `Reminder: ${cycle.name} closes on ${endDate}. Submit your ${recipient.roleLabel} feedback for ${recipient.feedbackPmCount} Partnership Managers (${pms}) before the window closes.`
+      : `${cycle.name} is active and ready for your ${recipient.roleLabel} feedback across ${recipient.feedbackPmCount} Partnership Managers (${pms}). Submit feedback before ${endDate}.`;
+  }
+
   if (recipient.pmName) {
     return type === 'assessment_reminder'
       ? `Reminder: ${cycle.name} closes on ${endDate}. Submit your ${recipient.roleLabel} feedback for ${recipient.pmName} before the window closes.`
@@ -480,6 +493,8 @@ async function emitCycleEmail(
         assessmentKind: recipient.assessmentKind,
         roleLabel: recipient.roleLabel,
         pmName: recipient.pmName,
+        pmNames: recipient.pmNames,
+        feedbackPmCount: recipient.feedbackPmCount?.toString(),
       },
     },
   });
@@ -533,6 +548,60 @@ function stakeholderRoleLabel(
       ?.map(({ role }) => role.name)
       .find((role) => targetedRoles.includes(role as RoleName)) ?? targetedRoles.join('/')
   );
+}
+
+function aggregateFeedbackRecipients(
+  assignments: PendingFeedbackAssignment[],
+  targetedRoles: RoleName[],
+  type: 'assessment_assigned' | 'assessment_reminder',
+): CycleEmailRecipient[] {
+  const grouped = new Map<
+    string,
+    {
+      id: string;
+      email: string;
+      firstName: string;
+      roleLabels: Set<string>;
+      pmById: Map<string, string>;
+    }
+  >();
+
+  for (const assignment of assignments) {
+    const key = assignment.assignee.id;
+    const entry = grouped.get(key) ?? {
+      id: assignment.assignee.id,
+      email: assignment.assignee.email,
+      firstName: assignment.assignee.firstName,
+      roleLabels: new Set<string>(),
+      pmById: new Map<string, string>(),
+    };
+    entry.roleLabels.add(stakeholderRoleLabel(assignment, targetedRoles));
+    entry.pmById.set(assignment.pm.id, userFullName(assignment.pm));
+    grouped.set(key, entry);
+  }
+
+  return [...grouped.values()].map((entry) => {
+    const pmIds = [...entry.pmById.keys()];
+    const pmNames = [...entry.pmById.values()].sort((left, right) => left.localeCompare(right));
+    const roleLabel = [...entry.roleLabels].sort((left, right) => left.localeCompare(right)).join('/');
+    const count = pmNames.length;
+    const assessmentKind =
+      count > 1
+        ? `${roleLabel} feedback assessments ${type === 'assessment_reminder' ? 'reminder' : 'available'}`
+        : `${roleLabel} feedback assessment ${type === 'assessment_reminder' ? 'reminder' : 'available'}`;
+
+    return {
+      id: entry.id,
+      email: entry.email,
+      firstName: entry.firstName,
+      pmId: pmIds.length === 1 ? pmIds[0] : undefined,
+      pmName: pmNames.length === 1 ? pmNames[0] : undefined,
+      pmNames: pmNames.join(', '),
+      feedbackPmCount: count,
+      roleLabel,
+      assessmentKind,
+    };
+  });
 }
 
 async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
@@ -595,12 +664,14 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
       ...cycle,
       targetRoles: feedbackRoles,
     });
+    const recipients = aggregateFeedbackRecipients(assignments, feedbackRoles, 'assessment_assigned');
     logger.info(
       {
         event: 'assessment_cycle_feedback_recipients_resolved',
         cycleId: cycle.id,
         feedbackRoles,
         count: assignments.length,
+        uniqueRecipientCount: recipients.length,
         assignments: assignments.map((assignment) => ({
           assigneeId: assignment.assignee.id,
           assigneeEmail: assignment.assignee.email,
@@ -615,14 +686,9 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
       },
       'Resolved stakeholder feedback recipients',
     );
-    for (const assignment of assignments) {
-      const roleLabel = stakeholderRoleLabel(assignment, feedbackRoles);
+    for (const recipient of recipients) {
       await emitCycleEmail('assessment_assigned', cycle, {
-        ...assignment.assignee,
-        pmId: assignment.pm.id,
-        pmName: userFullName(assignment.pm),
-        roleLabel,
-        assessmentKind: `${roleLabel} feedback assessment available`,
+        ...recipient,
       });
       sent += 1;
     }
@@ -1149,17 +1215,17 @@ export const AssessmentCycleService = {
           ...cycle,
           targetRoles: feedbackRoles,
         });
-        for (const assignment of pendingFeedback) {
-          const roleLabel = stakeholderRoleLabel(assignment, feedbackRoles);
+        const recipients = aggregateFeedbackRecipients(
+          pendingFeedback,
+          feedbackRoles,
+          'assessment_reminder',
+        );
+        for (const recipient of recipients) {
           await emitCycleEmail(
             'assessment_reminder',
             cycle,
             {
-              ...assignment.assignee,
-              pmId: assignment.pm.id,
-              pmName: userFullName(assignment.pm),
-              roleLabel,
-              assessmentKind: `${roleLabel} feedback assessment reminder`,
+              ...recipient,
             },
             daysRemaining,
           );
@@ -1177,6 +1243,10 @@ export const AssessmentCycleService = {
     ]);
     const startOfDay = new Date(now);
     startOfDay.setHours(0, 0, 0, 0);
+    const groupedByAdmin = new Map<
+      string,
+      { admin: (typeof admins)[number]; cycles: typeof cycles }
+    >();
     let sent = 0;
 
     for (const cycle of cycles) {
@@ -1187,21 +1257,6 @@ export const AssessmentCycleService = {
           continue;
         }
         const actionUrl = UrlUtil.frontend(`/assessment-cycles/${cycle.id}`);
-        await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
-          userId: admin.id,
-          email: admin.email,
-          firstName: admin.firstName,
-          metadata: {
-            email: {
-              type: 'draft_cycle_overdue',
-              to: admin.email,
-              firstName: admin.firstName,
-              cycleName: cycle.name,
-              startDate: dateText(cycle.startDate),
-              assessmentUrl: actionUrl,
-            },
-          },
-        });
         await BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
           metadata: {
             userId: admin.id,
@@ -1213,9 +1268,42 @@ export const AssessmentCycleService = {
             actionUrl,
           },
         });
-        sent += 1;
+        const current = groupedByAdmin.get(admin.id) ?? { admin, cycles: [] };
+        current.cycles.push(cycle);
+        groupedByAdmin.set(admin.id, current);
       }
     }
+
+    for (const { admin, cycles: dueCycles } of groupedByAdmin.values()) {
+      const sorted = [...dueCycles].sort(
+        (left, right) => left.startDate.getTime() - right.startDate.getTime(),
+      );
+      const first = sorted[0];
+      const isSingle = sorted.length === 1;
+      await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
+        userId: admin.id,
+        email: admin.email,
+        firstName: admin.firstName,
+        metadata: {
+          email: {
+            type: 'draft_cycle_overdue',
+            to: admin.email,
+            firstName: admin.firstName,
+            cycleName: first.name,
+            startDate: dateText(first.startDate),
+            assessmentUrl: isSingle
+              ? UrlUtil.frontend(`/assessment-cycles/${first.id}`)
+              : UrlUtil.frontend('/assessment-cycles?status=DRAFT'),
+            overdueCycleCount: String(sorted.length),
+            overdueCycleNames: sorted
+              .map((currentCycle) => `${currentCycle.name} (start date: ${dateText(currentCycle.startDate)})`)
+              .join('; '),
+          },
+        },
+      });
+      sent += 1;
+    }
+
     return { cycles: cycles.length, admins: admins.length, sent };
   },
 

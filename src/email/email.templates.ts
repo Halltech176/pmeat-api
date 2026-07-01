@@ -104,14 +104,19 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
   },
   assessment_assigned: {
     subject: (data) =>
-      data.pmName
-        ? `${data.pmName} needs your Feedback`
-        : 'You Have a New Assessment Waiting on PMEAT',
+      data.feedbackPmCount && Number(data.feedbackPmCount) > 1
+        ? `You have feedback requests for ${data.feedbackPmCount} PMs`
+        : data.pmName
+          ? `${data.pmName} needs your Feedback`
+          : 'You Have a New Assessment Waiting on PMEAT',
     visual: (data) =>
-      data.pmName
+      data.pmName || (data.feedbackPmCount && Number(data.feedbackPmCount) > 1)
         ? {
             badgeTone: 'info',
-            title: `Share Feedback for ${data.pmName}`,
+            title:
+              data.feedbackPmCount && Number(data.feedbackPmCount) > 1
+                ? `Share Feedback for ${data.feedbackPmCount} Partnership Managers`
+                : `Share Feedback for ${data.pmName}`,
             footerText:
               'Your input helps provide a more balanced view of partnership management and development needs.',
           }
@@ -126,6 +131,15 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
   },
   assessment_reminder: {
     subject: (data) => {
+      if (data.feedbackPmCount && Number(data.feedbackPmCount) > 1) {
+        if (data.daysRemaining === '1') {
+          return `Final Reminder: ${data.feedbackPmCount} feedback windows close tomorrow`;
+        }
+        if (data.daysRemaining === '3') {
+          return `Reminder: ${data.feedbackPmCount} feedback windows closing soon`;
+        }
+        return `Reminder: ${data.feedbackPmCount} pending feedback requests`;
+      }
       if (data.pmName) {
         if (data.daysRemaining === '1') return 'Final Reminder: Feedback Window Closes Tomorrow';
         if (data.daysRemaining === '3') return 'Reminder: Feedback Window Closing Soon';
@@ -234,15 +248,23 @@ const templateDefinitions: Record<EmailTemplateName, TemplateDefinition> = {
     },
   },
   draft_cycle_overdue: {
-    subject: `${appConfig.name} cycle awaiting publication`,
-    visual: {
-      headerDate: 'Cycle Alert',
-      stripLabel: 'Publication Needed',
-      badgeLabel: 'Cycle Overdue',
-      badgeTone: 'warn',
-      title: 'Cycle Awaiting Publication',
-      footerText:
-        'This alert helps prevent missed assessment windows caused by unpublished draft cycles.',
+    subject: (data) => {
+      const count = Number(data.overdueCycleCount ?? '1');
+      return count > 1
+        ? `${appConfig.name} ${count} cycles awaiting publication`
+        : `${appConfig.name} cycle awaiting publication`;
+    },
+    visual: (data) => {
+      const count = Number(data.overdueCycleCount ?? '1');
+      return {
+        headerDate: 'Cycle Alert',
+        stripLabel: 'Publication Needed',
+        badgeLabel: count > 1 ? `${count} Cycles Overdue` : 'Cycle Overdue',
+        badgeTone: 'warn',
+        title: count > 1 ? 'Draft Cycles Awaiting Publication' : 'Cycle Awaiting Publication',
+        footerText:
+          'This alert helps prevent missed assessment windows caused by unpublished draft cycles.',
+      };
     },
   },
   feedback_submitted: {
@@ -433,7 +455,13 @@ const templateBodies: Record<EmailTemplateName, string> = {
   `,
   assessment_assigned: `
     {{#isFeedback}}
+    {{#hasMultipleFeedbackPms}}
+    <p class="email-copy">You have been invited to provide feedback for <strong>{{feedbackPmCount}} Partnership Managers</strong> in the current assessment cycle.</p>
+    <p class="email-copy">Pending feedback requests: {{pmNames}}.</p>
+    {{/hasMultipleFeedbackPms}}
+    {{#hasSingleFeedbackPm}}
     <p class="email-copy">You have been invited to provide feedback for {{pmName}} as part of an ongoing assessment cycle. Your feedback can provide valuable perspectives on partnership management activities and help contribute to a more balanced assessment process.</p>
+    {{/hasSingleFeedbackPm}}
     <table role="presentation" cellspacing="0" cellpadding="0" class="detail-table">
       <tr>
         <td class="detail-label">Feedback opens</td>
@@ -474,9 +502,17 @@ const templateBodies: Record<EmailTemplateName, string> = {
   `,
   assessment_reminder: `
     {{#isFeedback}}
+    {{#hasMultipleFeedbackPms}}
+    {{#daysRemainingIs7}}<p class="email-copy">You have pending feedback requests for {{feedbackPmCount}} Partnership Managers in this cycle.</p><p class="email-copy">There are 7 days remaining before the feedback window closes.</p>{{/daysRemainingIs7}}
+    {{#daysRemainingIs3}}<p class="email-copy">Reminder: feedback requests are still pending for {{feedbackPmCount}} Partnership Managers. Please submit your feedback within the next 3 days.</p>{{/daysRemainingIs3}}
+    {{#daysRemainingIs1}}<p class="email-copy">Final reminder: feedback windows for {{feedbackPmCount}} Partnership Managers close tomorrow.</p>{{/daysRemainingIs1}}
+    <p class="email-copy">Pending feedback requests: {{pmNames}}.</p>
+    {{/hasMultipleFeedbackPms}}
+    {{#hasSingleFeedbackPm}}
     {{#daysRemainingIs7}}<p class="email-copy">You have a pending feedback request for {{pmName}}. Your feedback can provide valuable insights that support the overall assessment process.</p><p class="email-copy">There are 7 days remaining before the feedback window closes.</p>{{/daysRemainingIs7}}
     {{#daysRemainingIs3}}<p class="email-copy">This is a reminder that you have an outstanding feedback request for {{pmName}}. If you would like to participate, please submit your feedback before the feedback window closes in 3 days.</p>{{/daysRemainingIs3}}
     {{#daysRemainingIs1}}<p class="email-copy">The feedback window for {{pmName}} closes tomorrow. If you wish to contribute feedback, please submit your response before the deadline.</p>{{/daysRemainingIs1}}
+    {{/hasSingleFeedbackPm}}
     <a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">Provide Feedback</a>
     {{/isFeedback}}
     {{#isAssessment}}
@@ -533,9 +569,17 @@ const templateBodies: Record<EmailTemplateName, string> = {
     <p class="email-copy">The participant can now access the final results. Thank you for completing the review.</p>
   `,
   draft_cycle_overdue: `
+    {{#hasMultipleOverdueCycles}}
+    <p class="email-copy"><strong>{{overdueCycleCount}} draft cycles</strong> have reached or passed their start dates and are still unpublished.</p>
+    <p class="email-copy">Affected cycles: {{overdueCycleNames}}.</p>
+    <p class="email-copy">Please review and publish, reschedule, or cancel these cycles to avoid missed assessment windows.</p>
+    <a href="{{assessmentUrl}}" class="cta-btn">Review Draft Cycles</a>
+    {{/hasMultipleOverdueCycles}}
+    {{#hasSingleOverdueCycle}}
     <p class="email-copy"><strong>{{cycleName}}</strong> was scheduled to start on {{startDate}}, but it is still in draft.</p>
     <p class="email-copy">Please review the cycle details and publish or reschedule it.</p>
     <a href="{{assessmentUrl}}" class="cta-btn">Review Cycle</a>
+    {{/hasSingleOverdueCycle}}
   `,
   feedback_submitted: `
     <p class="email-copy">New feedback has been submitted for a Partnership Manager assigned to you. The feedback is now available for review and will be included as part of the assessment process.</p>
@@ -620,6 +664,8 @@ function actionUrl(
 function contextFrom(data: EmailJobData): TemplateContext {
   const baseUrl = dashboardUrl(data.dashboardUrl);
   const normalizedRole = data.roleLabel?.toUpperCase();
+  const feedbackPmCount = Number(data.feedbackPmCount ?? '0');
+  const overdueCycleCount = Number(data.overdueCycleCount ?? '0');
   return {
     appName: appConfig.name,
     firstName: data.firstName || 'there',
@@ -635,8 +681,12 @@ function contextFrom(data: EmailJobData): TemplateContext {
     assessmentKind: data.assessmentKind,
     roleLabel: data.roleLabel,
     pmName: data.pmName,
+    pmNames: data.pmNames,
+    feedbackPmCount: data.feedbackPmCount,
     reportUrl: data.reportUrl ?? `${baseUrl}/reports`,
     classification: data.classification,
+    overdueCycleCount: data.overdueCycleCount,
+    overdueCycleNames: data.overdueCycleNames,
     expiryDate: data.expiryDate,
     submissionDate: data.submissionDate,
     completionDate: data.completionDate,
@@ -644,8 +694,14 @@ function contextFrom(data: EmailJobData): TemplateContext {
     daysRemaining: data.daysRemaining,
     submitterName: data.submitterName,
     hasAttachments: data.attachments?.length ? 'true' : undefined,
-    isFeedback: data.pmName ? 'true' : undefined,
-    isAssessment: data.pmName ? undefined : 'true',
+    isFeedback: data.pmName || feedbackPmCount > 0 ? 'true' : undefined,
+    isAssessment: data.pmName || feedbackPmCount > 0 ? undefined : 'true',
+    hasMultipleFeedbackPms: feedbackPmCount > 1 ? 'true' : undefined,
+    hasSingleFeedbackPm:
+      data.pmName || (feedbackPmCount > 0 && feedbackPmCount <= 1) ? 'true' : undefined,
+    hasSingleOverdueCycle:
+      overdueCycleCount <= 1 || Number.isNaN(overdueCycleCount) ? 'true' : undefined,
+    hasMultipleOverdueCycles: overdueCycleCount > 1 ? 'true' : undefined,
     daysRemainingIs1: data.daysRemaining === '1' ? 'true' : undefined,
     daysRemainingIs3: data.daysRemaining === '3' ? 'true' : undefined,
     daysRemainingIs7: data.daysRemaining === '7' ? 'true' : undefined,

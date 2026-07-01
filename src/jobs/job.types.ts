@@ -79,8 +79,12 @@ export interface EmailJobData {
   assessmentKind?: string;
   roleLabel?: string;
   pmName?: string;
+  pmNames?: string;
+  feedbackPmCount?: string;
   reportUrl?: string;
   classification?: string;
+  overdueCycleCount?: string;
+  overdueCycleNames?: string;
   expiryDate?: string;
   submissionDate?: string;
   completionDate?: string;

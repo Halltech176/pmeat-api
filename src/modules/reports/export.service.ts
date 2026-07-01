@@ -199,19 +199,22 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     document.on('end', () => resolve(Buffer.concat(chunks)));
 
     const palette = {
-      ink: '#1F2A24',
-      navy: '#173F35',
-      green: '#2E6B57',
-      gold: '#C58A35',
-      red: '#A64B45',
-      blue: '#3E6E8C',
-      sky: '#8FB8AC',
-      paper: '#FCFAF6',
-      line: '#E2DDD2',
-      muted: '#66736C',
+      ink: '#1E2B39',
+      navy: '#24507A',
+      green: '#1F8B68',
+      gold: '#D19432',
+      red: '#C55252',
+      blue: '#2D78C8',
+      sky: '#4AA9C4',
+      paper: '#F3F8FD',
+      line: '#D6E3EF',
+      muted: '#5F7387',
       white: '#FFFFFF',
-      sand: '#F6F3EA',
-      softGreen: '#EEF4F0',
+      sand: '#F7FAFE',
+      softGreen: '#EEF8F3',
+      accent: '#2E8FD0',
+      barTrack: '#E8F0F8',
+      cardHeader: '#EEF5FC',
     };
     const contentWidth = 499;
     const pageBottom = 770;
@@ -254,7 +257,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         document
           .font('Helvetica-Bold')
           .fontSize(8)
-          .fillColor(palette.gold)
+          .fillColor(palette.accent)
           .text(kicker.toUpperCase(), 48, document.y, {
             width: contentWidth,
             characterSpacing: 1.1,
@@ -274,7 +277,8 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       document.moveDown(0.8);
     };
     const metricCard = (x: number, y: number, width: number, title: string, value: string) => {
-      document.roundedRect(x, y, width, 66, 8).fillAndStroke(palette.paper, palette.line);
+      document.roundedRect(x, y, width, 66, 8).fillAndStroke(palette.white, palette.line);
+      document.rect(x, y, width, 6).fill(palette.cardHeader);
       document
         .font('Helvetica-Bold')
         .fontSize(8)
@@ -309,7 +313,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
           .fontSize(8)
           .fillColor(palette.ink)
           .text(row.label, x + 15, rowY, { width: 150, ellipsis: true });
-        document.roundedRect(x + 171, rowY + 1, 245, 9, 4).fill('#E7ECE9');
+        document.roundedRect(x + 171, rowY + 1, 245, 9, 4).fill(palette.barTrack);
         document
           .roundedRect(x + 171, rowY + 1, Math.max(4, (245 * Math.min(row.value, 100)) / 100), 9, 4)
           .fill(row.color ?? palette.green);
@@ -357,12 +361,20 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       });
     };
 
-    document.rect(0, 0, 595, 842).fill('#F7F8F7');
-    document.rect(0, 0, 595, 56).fill(palette.navy);
+    const classificationTint: Record<string, string> = {
+      EXCEPTIONAL: '#EAF7F1',
+      STRONG: '#EAF2FC',
+      DEVELOPING: '#FFF5E8',
+      NEEDS_SUPPORT: '#FDEEEE',
+      INSUFFICIENT_DATA: '#EFF3F7',
+    };
+
+    document.rect(0, 0, 595, 842).fill('#F7FBFF');
+    document.rect(0, 0, 595, 8).fill(palette.accent);
     document
       .font('Helvetica-Bold')
       .fontSize(9)
-      .fillColor(palette.gold)
+      .fillColor(palette.accent)
       .text('PARTNERSHIP MANAGER EVALUATION', 48, 80, { characterSpacing: 1.6 });
     document
       .font('Times-Bold')
@@ -391,16 +403,17 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         261,
       );
     const heroColor = classificationColor[report.overallClassification] ?? palette.muted;
-    document.roundedRect(375, 208, 148, 58, 8).fill(heroColor);
+    const heroTint = classificationTint[report.overallClassification] ?? '#EFF3F7';
+    document.roundedRect(375, 208, 148, 58, 8).fillAndStroke(heroTint, palette.line);
     document
       .font('Helvetica-Bold')
       .fontSize(8)
-      .fillColor('#F4F7F3')
+      .fillColor(palette.muted)
       .text('OVERALL CLASSIFICATION', 389, 220);
     document
       .font('Times-Bold')
       .fontSize(17)
-      .fillColor(palette.white)
+      .fillColor(heroColor)
       .text(resultLabel(report.overallClassification), 389, 238, { width: 120 });
 
     document.y = 329;
@@ -426,9 +439,9 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
         align: 'justify',
       });
 
-    sectionHeading('Competency profile', 'Performance', 92);
+    sectionHeading('Competency profile', 'Performance snapshot', 92);
     horizontalBars(
-      'Classification by competency',
+      'Competency classifications',
       report.competencies.map((item) => ({
         label: item.competencyName,
         value: hideScores
@@ -445,7 +458,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
 
     if (!hideScores) {
       horizontalBars(
-        'Self and stakeholder comparison',
+        'Self and stakeholder perspective comparison',
         report.competencies.flatMap((item) => [
           {
             label: `${item.competencyName} - Self`,
@@ -466,11 +479,11 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
 
     const maximumEvidence = Math.max(1, ...report.competencies.map((item) => item.evidenceCount));
     horizontalBars(
-      'Evidence coverage by competency',
+      'Response coverage by competency',
       report.competencies.map((item) => ({
         label: item.competencyName,
         value: (item.evidenceCount / maximumEvidence) * 100,
-        display: `${item.evidenceCount} item${item.evidenceCount === 1 ? '' : 's'}`,
+        display: `${item.evidenceCount} response${item.evidenceCount === 1 ? '' : 's'}`,
         color: palette.sky,
       })),
     );
@@ -529,19 +542,19 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     donut(305, chartY + 15, 'Recommendation priorities', priorityCounts);
     document.y = chartY + 184;
 
-    sectionHeading('Competency detail', 'Evidence', 84);
+    sectionHeading('Competency detail', 'Detailed breakdown', 84);
     const tableX = 48;
     const columns = [235, 105, 78, 81];
-    const headers = ['Competency', 'Classification', 'Evidence', 'Alignment'];
+    const headers = ['Competency', 'Classification', 'Responses', 'Alignment gap'];
     let tableY = document.y;
     const drawTableHeader = () => {
-      document.rect(tableX, tableY, contentWidth, 28).fill(palette.navy);
+      document.rect(tableX, tableY, contentWidth, 28).fill(palette.cardHeader);
       let x = tableX;
       headers.forEach((header, index) => {
         document
           .font('Helvetica-Bold')
-          .fontSize(8)
-          .fillColor(palette.white)
+          .fontSize(7.6)
+          .fillColor(palette.navy)
           .text(header, x + 8, tableY + 9, { width: columns[index] - 12 });
         x += columns[index];
       });
@@ -579,7 +592,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       }
       document
         .rect(tableX, tableY, contentWidth, rowHeight)
-        .fill(index % 2 === 0 ? palette.paper : palette.white);
+        .fill(index % 2 === 0 ? palette.sand : palette.white);
       let x = tableX;
       rowValues.forEach((cell, cellIndex) => {
         document
@@ -596,7 +609,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
     });
     document.y = tableY + 8;
 
-    sectionHeading('Key insights', 'Interpretation', 70);
+    sectionHeading('Key insights', 'What this means for you', 70);
     report.insights.forEach((item, index) => {
       const insightHeight = Math.max(
         74,
@@ -625,7 +638,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       document.y = y + insightHeight + 8;
     });
 
-    sectionHeading('Development plan', 'Next actions', 88);
+    sectionHeading('Development plan', 'Practical next steps', 88);
     if (!report.recommendations.length) {
       document
         .font('Times-Italic')
@@ -693,7 +706,7 @@ export function renderReportPdf(report: Report, hideScores: boolean): Promise<Bu
       document.y = y + cardHeight + 8;
     });
 
-    sectionHeading('Risks and attention areas', 'Watch list', 62);
+    sectionHeading('Risks and attention areas', 'Areas to monitor', 62);
     if (!report.risks.length) {
       document
         .roundedRect(48, document.y, contentWidth, 52, 8)

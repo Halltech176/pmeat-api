@@ -1147,6 +1147,121 @@ describe('AssessmentCycleService', () => {
     );
   });
 
+  it('sends one stakeholder assignment email when a stakeholder has multiple PM feedback requests', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const pmOne = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'aggregate-pm-1',
+      firstName: 'Pat',
+    });
+    const pmTwo = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'aggregate-pm-2',
+      firstName: 'Paul',
+    });
+    const stakeholder = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'aggregate-ba',
+      firstName: 'Bea',
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pmOne.id, assigneeId: stakeholder.id },
+        { pmId: pmTwo.id, assigneeId: stakeholder.id },
+      ],
+    });
+
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        roleTemplateIds: { PM: template.id, BA: template.id },
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(3),
+      }),
+      actor.id,
+    );
+
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email)
+      .filter((email) => email?.type === 'assessment_assigned' && email.to === stakeholder.email);
+
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({
+      roleLabel: 'BA',
+      feedbackPmCount: '2',
+    });
+    expect(emails[0]?.pmNames).toContain('Pat User');
+    expect(emails[0]?.pmNames).toContain('Paul User');
+  });
+
+  it('sends one stakeholder reminder email when a stakeholder has multiple pending PM feedbacks', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const pmOne = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'reminder-pm-1',
+      firstName: 'Pat',
+    });
+    const pmTwo = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'reminder-pm-2',
+      firstName: 'Paul',
+    });
+    const stakeholder = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'reminder-ba',
+      firstName: 'Bea',
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pmOne.id, assigneeId: stakeholder.id },
+        { pmId: pmTwo.id, assigneeId: stakeholder.id },
+      ],
+    });
+
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        roleTemplateIds: { PM: template.id, BA: template.id },
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(3),
+      }),
+      actor.id,
+    );
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(AssessmentCycleService.sendPendingAssessmentReminders(new Date())).resolves.toEqual({
+      cycles: 1,
+      sent: 3,
+    });
+
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email)
+      .filter((email) => email?.type === 'assessment_reminder' && email.to === stakeholder.email);
+
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({
+      roleLabel: 'BA',
+      feedbackPmCount: '2',
+      daysRemaining: '3',
+    });
+  });
+
   it('rejects invalid dates, inactive templates, and non-assessable target roles', async () => {
     const { actor, template } = await seedContext();
     const inactive = await prisma.assessmentTemplate.create({

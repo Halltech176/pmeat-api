@@ -278,30 +278,47 @@ function normalizePmAudienceLanguage(text: string): string {
     .replace(/\bPM self-assessment\b/gi, 'self-assessment');
 }
 
+function normalizePmReadableLanguage(text: string): string {
+  return text
+    .replace(/\bitems\b/gi, 'responses')
+    .replace(/\bitem\b/gi, 'response')
+    .replace(/\bIDs?\b/g, 'references')
+    .replace(/\b(evidence|reference)\s+reference\b/gi, 'evidence')
+    .replace(/\b\w*id\b\s*[:#-]?\s*[a-z0-9_-]{6,}/gi, 'supporting evidence')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function normalizeAnalysisAudience(analysis: ReportAiAnalysis): ReportAiAnalysis {
   return {
     ...analysis,
-    executiveSummary: normalizePmAudienceLanguage(analysis.executiveSummary),
+    executiveSummary: normalizePmReadableLanguage(
+      normalizePmAudienceLanguage(analysis.executiveSummary),
+    ),
     insights: analysis.insights.map((item) => ({
       ...item,
-      title: normalizePmAudienceLanguage(item.title),
-      narrative: normalizePmAudienceLanguage(item.narrative),
+      title: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.title)),
+      narrative: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.narrative)),
     })),
     recommendations: analysis.recommendations.map((item) => ({
       ...item,
-      title: normalizePmAudienceLanguage(item.title),
-      rationale: normalizePmAudienceLanguage(item.rationale),
-      action: normalizePmAudienceLanguage(item.action),
-      successMeasure: normalizePmAudienceLanguage(item.successMeasure),
+      title: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.title)),
+      rationale: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.rationale)),
+      action: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.action)),
+      successMeasure: normalizePmReadableLanguage(
+        normalizePmAudienceLanguage(item.successMeasure),
+      ),
     })),
     partnershipHealth: {
       ...analysis.partnershipHealth,
-      narrative: normalizePmAudienceLanguage(analysis.partnershipHealth.narrative),
+      narrative: normalizePmReadableLanguage(
+        normalizePmAudienceLanguage(analysis.partnershipHealth.narrative),
+      ),
     },
     risks: analysis.risks.map((item) => ({
       ...item,
-      title: normalizePmAudienceLanguage(item.title),
-      description: normalizePmAudienceLanguage(item.description),
+      title: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.title)),
+      description: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.description)),
     })),
   };
 }

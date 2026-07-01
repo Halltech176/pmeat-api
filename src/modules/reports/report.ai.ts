@@ -63,7 +63,7 @@ export const ReportAiService = {
     const result = await generateStructuredText({
       model: model(),
       system:
-        'You are the PMEAT assessment analyst. Produce development-focused, evidence-grounded analysis. Address the PM directly in second person using "you" and "your", and avoid phrases like "the PM". Never invent facts, people, events, URLs, or learning resources. Reference only evidence IDs supplied in the input. Distinguish self-assessment from stakeholder feedback and supervisor commentary. Return only the requested structured object.',
+        'You are the PMEAT assessment analyst. Produce development-focused, evidence-grounded analysis. Address the PM directly in second person using "you" and "your", and avoid phrases like "the PM". Never invent facts, people, events, URLs, or learning resources. Reference only evidence IDs supplied in the input. Distinguish self-assessment from stakeholder feedback and supervisor commentary. Do not mention internal IDs, object keys, or technical labels in titles/narratives. Avoid generic wording like "item" or "items"; use plain business language such as responses, feedback, or observations. Avoid vague statements about "score" unless tied to a clear competency interpretation in plain language. Return only the requested structured object.',
       output: objectOutput({ schema: reportAnalysisSchema }),
       prompt: JSON.stringify({
         task: 'generate_pm_assessment_analysis',

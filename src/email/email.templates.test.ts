@@ -103,6 +103,42 @@ describe('Email templates', () => {
     expect(reminder.subject).toBe('Assessment Window Closes in 7 Days');
   });
 
+  it('renders aggregated stakeholder feedback content when multiple PMs are pending', () => {
+    const assigned = renderEmailTemplate({
+      ...base,
+      type: 'assessment_assigned',
+      pmName: undefined,
+      pmNames: 'Pat Manager, Paul Manager',
+      feedbackPmCount: '2',
+    });
+    const reminder = renderEmailTemplate({
+      ...base,
+      type: 'assessment_reminder',
+      pmName: undefined,
+      pmNames: 'Pat Manager, Paul Manager',
+      feedbackPmCount: '2',
+      daysRemaining: '3',
+    });
+
+    expect(assigned.subject).toBe('You have feedback requests for 2 PMs');
+    expect(assigned.html).toContain('Pat Manager, Paul Manager');
+    expect(reminder.subject).toBe('Reminder: 2 feedback windows closing soon');
+    expect(reminder.html).toContain('feedback requests are still pending for 2 Partnership Managers');
+  });
+
+  it('renders consolidated overdue cycle reminders for admins', () => {
+    const overdue = renderEmailTemplate({
+      ...base,
+      type: 'draft_cycle_overdue',
+      overdueCycleCount: '3',
+      overdueCycleNames: 'Cycle A (start date: 2026-01-01); Cycle B (start date: 2026-01-02)',
+    });
+
+    expect(overdue.subject).toBe(`${appConfig.name} 3 cycles awaiting publication`);
+    expect(overdue.html).toContain('3 draft cycles');
+    expect(overdue.html).toContain('Cycle A');
+  });
+
   it('treats a provided frontendUrl as the exact destination for invite/reset actions only', () => {
     const frontendUrl = 'https://portal.example.com/app?source=email';
     const invite = renderEmailTemplate({ ...base, type: 'invite', frontendUrl });

@@ -11,7 +11,6 @@ export async function createTestUser(role: RoleName = RoleNames.ADMIN) {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}-${Math.random().toString(36).slice(2, 8)}`;
 
-  // Create a region for the user with a unique code
   const region = await prisma.region.create({
     data: { name: `Test Region ${suffix}`, code: `TR-${suffix}`, isDefault: true },
   });
@@ -61,6 +60,8 @@ export async function createTestUser(role: RoleName = RoleNames.ADMIN) {
     'learningResources.read',
     'learningResources.manage',
   ];
+
+
   const permissions = await PermissionRepository.createMany(
     actions.map((action) => ({ action, module: action.split('.')[0], description: action })),
   );

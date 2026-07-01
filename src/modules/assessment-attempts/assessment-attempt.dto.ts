@@ -17,8 +17,8 @@ const responseValueSchema = z
     cycleQuestionId: uuidSchema,
     ratingValue: z.coerce.number().int().optional(),
     booleanValue: z.boolean().optional(),
-    selectedOptionValue: z.string().trim().min(1).max(80).optional(),
-    selectedOptionValues: z.array(z.string().trim().min(1).max(80)).optional(),
+    selectedOptionValue: z.string().trim().min(1).max(1000).optional(),
+    selectedOptionValues: z.array(z.string().trim().min(1).max(1000)).optional(),
     narrativeEvidence: z.string().trim().min(20).max(5000).optional(),
   })
   .strict();

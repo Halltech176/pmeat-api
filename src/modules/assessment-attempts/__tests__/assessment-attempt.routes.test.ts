@@ -842,7 +842,7 @@ describe('AssessmentAttempt routes', () => {
   });
 
   it('lets supervisors list both PM self-attempts and stakeholder attempts for their PMs', async () => {
-    const { supervisor, pm, ba, cycle } = await context();
+    const { admin, supervisor, pm, ba, cycle } = await context();
     const pmToken = getAuthToken(pm.id, RoleNames.PM);
 
     const selfAttempt = await request(app)
@@ -870,6 +870,115 @@ describe('AssessmentAttempt routes', () => {
         respondentRole: RoleNames.BA,
         feedbackRequestId: feedbackRequest.id,
         status: 'IN_PROGRESS',
+      },
+    });
+
+    const previousCycle = await prisma.assessmentCycle.create({
+      data: {
+        name: `Previous Attempt Cycle ${Date.now()}`,
+        description: 'Previous cycle for result breakdown comparison',
+        frequency: 'QUARTERLY',
+        creationMode: 'CUSTOM',
+        startDate: new Date(Date.now() - 14 * 86_400_000),
+        endDate: new Date(Date.now() - 7 * 86_400_000),
+        reviewEndDate: new Date(Date.now() - 6 * 86_400_000),
+        targetRoles: [RoleNames.PM],
+        roleTemplateIds: {},
+        classificationThresholds: [],
+        phiAllocation: { PM: 100, BA: 0, LCI: 0 },
+        gradeBands: [{ minScore: 0, maxScore: 100, grade: 'P', label: 'Pass' }],
+        status: 'COMPLETED',
+        createdById: admin.id,
+        sections: {
+          create:
+            cycle.sections?.map((section) => ({
+              title: section.title,
+              description: section.description,
+              order: section.order,
+              audience: section.audience,
+              targetRole: section.targetRole,
+              questions: {
+                create: section.questions.map((question) => ({
+                  questionText: question.questionText,
+                  description: question.description,
+                  helpText: question.helpText,
+                  narrativePrompt: question.narrativePrompt,
+                  requiresNarrative: question.requiresNarrative,
+                  questionType: question.questionType,
+                  scoringMode: question.scoringMode,
+                  trueOptionValue: question.trueOptionValue,
+                  isRequired: question.isRequired,
+                  order: question.order,
+                  scaleSize: question.scaleSize,
+                  isCustom: true,
+                  options: {
+                    create: question.options.map((option) => ({
+                      label: option.label,
+                      value: option.value,
+                      score: 1,
+                      order: option.order,
+                    })),
+                  },
+                })),
+              },
+            })) ?? [],
+        },
+      },
+      include: {
+        sections: {
+          orderBy: { order: 'asc' },
+          include: {
+            questions: {
+              orderBy: { order: 'asc' },
+              include: { options: { orderBy: { order: 'asc' } } },
+            },
+          },
+        },
+      },
+    });
+
+    const previousQuestions =
+      previousCycle.sections?.[0]?.questions.sort((left, right) => left.order - right.order) ?? [];
+
+    await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: previousCycle.id,
+        userId: pm.id,
+        audience: 'SELF',
+        respondentRole: RoleNames.PM,
+        status: 'SUBMITTED',
+        totalScore: 3,
+        averageScore: 1,
+        maxScore: 3,
+        submittedAt: new Date(Date.now() - 6 * 86_400_000),
+        responses: {
+          create: [
+            {
+              cycleQuestionId: previousQuestions[0].id,
+              ratingValue: 1,
+              narrativeEvidence: 'Previous cycle evidence for rating question.',
+              aiValidationStatus: 'PASSED',
+              aiValidationSummary: 'Passed',
+              aiFollowUps: [],
+            },
+            {
+              cycleQuestionId: previousQuestions[1].id,
+              booleanValue: true,
+              narrativeEvidence: 'Previous cycle evidence for boolean question.',
+              aiValidationStatus: 'PASSED',
+              aiValidationSummary: 'Passed',
+              aiFollowUps: [],
+            },
+            {
+              cycleQuestionId: previousQuestions[2].id,
+              selectedOptionValue: 'A',
+              narrativeEvidence: 'Previous cycle evidence for choice question.',
+              aiValidationStatus: 'PASSED',
+              aiValidationSummary: 'Passed',
+              aiFollowUps: [],
+            },
+          ],
+        },
       },
     });
 
@@ -901,6 +1010,77 @@ describe('AssessmentAttempt routes', () => {
       });
 
     await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${cycle.id}/summary`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          overall: {
+            assigned: 2,
+            completed: 0,
+            inProgress: 2,
+            notStarted: 0,
+          },
+          roles: {
+            PM: {
+              assigned: 1,
+              completed: 0,
+              inProgress: 1,
+              notStarted: 0,
+            },
+            BA: {
+              assigned: 1,
+              completed: 0,
+              inProgress: 1,
+              notStarted: 0,
+            },
+            LCI: {
+              assigned: 0,
+              completed: 0,
+              inProgress: 0,
+              notStarted: 0,
+            },
+          },
+        });
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/cycle/${cycle.id}/summary?respondentRole=PM`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          filters: expect.objectContaining({ role: 'PM' }),
+          overall: {
+            assigned: 1,
+            completed: 0,
+            inProgress: 1,
+            notStarted: 0,
+          },
+          roles: {
+            PM: {
+              assigned: 1,
+              completed: 0,
+              inProgress: 1,
+              notStarted: 0,
+            },
+            BA: {
+              assigned: 0,
+              completed: 0,
+              inProgress: 0,
+              notStarted: 0,
+            },
+            LCI: {
+              assigned: 0,
+              completed: 0,
+              inProgress: 0,
+              notStarted: 0,
+            },
+          },
+        });
+      });
+
+    await request(app)
       .get(`/api/v1/assessment-attempts/cycle/${cycle.id}`)
       .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
       .expect(200)
@@ -913,6 +1093,13 @@ describe('AssessmentAttempt routes', () => {
               audience: 'SELF',
               commentaryId: expect.any(String),
               targetPm: expect.objectContaining({ id: pm.id }),
+              user: expect.objectContaining({
+                region: expect.objectContaining({
+                  id: expect.any(String),
+                  name: expect.any(String),
+                  code: expect.any(String),
+                }),
+              }),
               progress: expect.objectContaining({
                 totalQuestions: expect.any(Number),
                 answeredQuestions: expect.any(Number),
@@ -932,6 +1119,97 @@ describe('AssessmentAttempt routes', () => {
             }),
           ]),
         );
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/${selfAttempt.body.data.id}/result-breakdown`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          id: selfAttempt.body.data.id,
+          audience: 'SELF',
+          respondentRole: 'PM',
+          assessor: expect.objectContaining({
+            id: pm.id,
+            region: expect.objectContaining({
+              id: expect.any(String),
+              name: expect.any(String),
+              code: expect.any(String),
+            }),
+          }),
+          subjectPm: expect.objectContaining({
+            id: pm.id,
+          }),
+          commentaryId: expect.any(String),
+          stakeholderAssessments: [
+            expect.objectContaining({
+              audience: 'STAKEHOLDER',
+              respondentRole: 'BA',
+              user: expect.objectContaining({ id: ba.id }),
+              targetPm: expect.objectContaining({ id: pm.id }),
+            }),
+          ],
+          stakeholderSummary: expect.objectContaining({
+            overall: expect.objectContaining({
+              assigned: 1,
+              inProgress: 1,
+            }),
+          }),
+          competencyPerformance: expect.objectContaining({
+            overallScore: expect.any(Number),
+            sections: expect.arrayContaining([
+              expect.objectContaining({
+                title: expect.any(String),
+                totalScore: expect.any(Number),
+                maxScore: expect.any(Number),
+                normalizedScore: expect.any(Number),
+                trend: expect.objectContaining({
+                  previousTitle: expect.any(String),
+                  previousNormalizedScore: expect.any(Number),
+                  currentNormalizedScore: expect.any(Number),
+                  scoreChange: expect.any(Number),
+                  percentageChange: expect.any(Number),
+                  direction: 'DECREASED',
+                }),
+              }),
+            ]),
+          }),
+          previousCycleCompetencyPerformance: expect.objectContaining({
+            assessmentCycle: expect.objectContaining({
+              id: previousCycle.id,
+            }),
+            overallScore: expect.any(Number),
+            sections: expect.arrayContaining([
+              expect.objectContaining({
+                title: expect.any(String),
+                normalizedScore: expect.any(Number),
+              }),
+            ]),
+          }),
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              summary: expect.objectContaining({
+                questionCount: expect.any(Number),
+                trend: expect.objectContaining({
+                  previousTitle: expect.any(String),
+                  previousNormalizedScore: expect.any(Number),
+                  currentNormalizedScore: expect.any(Number),
+                  direction: 'DECREASED',
+                }),
+              }),
+              questions: expect.arrayContaining([
+                expect.objectContaining({
+                  options: expect.arrayContaining([
+                    expect.objectContaining({
+                      score: expect.any(Number),
+                    }),
+                  ]),
+                }),
+              ]),
+            }),
+          ]),
+        });
       });
   });
 

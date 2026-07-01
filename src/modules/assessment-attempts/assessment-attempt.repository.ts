@@ -15,6 +15,14 @@ const attemptUserSelect = {
   lastName: true,
   email: true,
   regionId: true,
+  region: {
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      status: true,
+    },
+  },
   supervisorId: true,
   roles: { include: { role: { select: { name: true } } } },
 } satisfies Prisma.UserSelect;
@@ -41,15 +49,25 @@ const attemptInclude = {
       question: {
         select: {
           id: true,
+          cycleSection: {
+            select: {
+              id: true,
+              title: true,
+              order: true,
+            },
+          },
           questionText: true,
           questionType: true,
+          scoringMode: true,
+          trueOptionValue: true,
           isRequired: true,
           requiresNarrative: true,
+          scaleSize: true,
           minScore: true,
           maxScore: true,
           minLabel: true,
           maxLabel: true,
-          options: { select: { value: true, label: true, order: true } },
+          options: { select: { id: true, value: true, label: true, order: true, score: true } },
         },
       },
     },
@@ -168,6 +186,38 @@ export const AssessmentAttemptRepository = {
     return prisma.assessmentAttempt.findUnique({
       where: { id },
       include: attemptInclude,
+    }) as Promise<IAssessmentAttempt | null>;
+  },
+
+  findLatestPreviousComparableAttempt(params: {
+    currentAttemptId: string;
+    currentCycleId: string;
+    subjectPmId: string;
+    audience: 'SELF' | 'STAKEHOLDER';
+    respondentRole?: RoleName | null;
+  }) {
+    return prisma.assessmentAttempt.findFirst({
+      where: {
+        id: { not: params.currentAttemptId },
+        assessmentCycleId: { not: params.currentCycleId },
+        audience: params.audience,
+        respondentRole: params.respondentRole ?? undefined,
+        status: 'SUBMITTED',
+        ...(params.audience === 'SELF'
+          ? {
+              userId: params.subjectPmId,
+              targetPmId: null,
+            }
+          : {
+              targetPmId: params.subjectPmId,
+            }),
+      },
+      include: attemptInclude,
+      orderBy: [
+        { assessmentCycle: { endDate: 'desc' } },
+        { submittedAt: 'desc' },
+        { createdAt: 'desc' },
+      ],
     }) as Promise<IAssessmentAttempt | null>;
   },
 

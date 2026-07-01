@@ -195,6 +195,44 @@ describe('AssessmentTemplate routes', () => {
       });
   });
 
+  it('accepts long option labels and values with special characters', async () => {
+    const { token } = await authContext();
+    const longValue = `value-${'x'.repeat(960)}!@#$%^&*()[]{}?/|+=:,.;`;
+    const longLabel = `Label ${'y'.repeat(960)} <>?/\\\\|~\``;
+
+    await request(app)
+      .post('/api/v1/assessment-templates')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Special Option Template ${Date.now()}`,
+        targetRoles: [RoleNames.PM],
+        sections: [
+          {
+            title: 'Delivery',
+            order: 1,
+            questions: [
+              {
+                questionText: 'Pick the closest description',
+                questionType: 'SINGLE_CHOICE',
+                order: 1,
+                options: [
+                  { label: longLabel, value: longValue, score: 5, order: 1 },
+                  { label: 'Fallback option', value: 'fallback', score: 3, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data.sections[0].questions[0].options[0]).toMatchObject({
+          label: longLabel,
+          value: longValue,
+        });
+      });
+  });
+
   it('adds sections and questions directly while the template is unlocked', async () => {
     const { token } = await authContext();
     const created = await request(app)

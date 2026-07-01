@@ -56,6 +56,13 @@ assessmentAttemptRoutes.post(
   AssessmentAttemptController.submit,
 );
 assessmentAttemptRoutes.get(
+  '/cycle/:id/summary',
+  authorize('assessmentAttempt.progress'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ params: idParamSchema, query: listAssessmentAttemptsQuerySchema }),
+  AssessmentAttemptController.summary,
+);
+assessmentAttemptRoutes.get(
   '/cycle/:id',
   authorize('assessmentAttempt.progress'),
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
@@ -87,4 +94,10 @@ assessmentAttemptRoutes.get(
   authorize('assessmentAttempt.read'),
   validateRequest({ params: idParamSchema }),
   AssessmentAttemptController.getById,
+);
+assessmentAttemptRoutes.get(
+  '/:id/result-breakdown',
+  authorize('assessmentAttempt.read'),
+  validateRequest({ params: idParamSchema }),
+  AssessmentAttemptController.resultBreakdown,
 );

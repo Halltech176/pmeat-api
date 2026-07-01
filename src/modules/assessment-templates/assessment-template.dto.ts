@@ -24,6 +24,8 @@ const OptionQuestionTypes = [
 export const AssessmentTemplateTargetRoles = [RoleNames.PM, RoleNames.BA, RoleNames.LCI] as const;
 
 const orderSchema = z.coerce.number().int().positive();
+const optionLabelSchema = z.string().trim().min(1).max(1000);
+const optionValueSchema = z.string().trim().min(1).max(1000);
 
 export const ResultClassifications = [
   'EXCEPTIONAL',
@@ -175,14 +177,8 @@ export const gradeBandsSchema = z
 
 const optionShape = {
   id: uuidSchema.optional(),
-  label: labelSchema,
-  value: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'Option value contains unsupported characters')
-    .optional(),
+  label: optionLabelSchema,
+  value: optionValueSchema.optional(),
   score: z.coerce.number().finite(),
   order: orderSchema,
 };
@@ -233,7 +229,7 @@ const questionShape = {
   requiresNarrative: z.boolean().optional(),
   questionType: questionTypeSchema,
   scoringMode: z.enum(ScoringModes).optional().default('MANUAL'),
-  trueOptionValue: z.string().trim().min(1).max(80).optional(),
+  trueOptionValue: optionValueSchema.optional(),
   isRequired: z.boolean().optional().default(true),
   order: orderSchema,
   scaleSize: z.coerce.number().int().positive().optional(),
@@ -539,7 +535,7 @@ export const updateAssessmentTemplateQuestionSchema = z
     isRequired: z.boolean().optional(),
     order: orderSchema.optional(),
     scaleSize: z.coerce.number().int().positive().optional(),
-    trueOptionValue: z.string().trim().min(1).max(80).optional(),
+    trueOptionValue: optionValueSchema.optional(),
     minScore: z.coerce.number().int().positive().optional(),
     maxScore: z.coerce.number().int().positive().optional(),
     minLabel: labelSchema.optional().nullable(),

@@ -769,7 +769,13 @@ function filterRosterEntry(
   }
   if (typeof query.status === 'string' && entry.attempt?.status !== query.status) return false;
   if (typeof query.audience === 'string' && entry.audience !== query.audience) return false;
-  if (typeof query.role === 'string' && entry.respondentRole !== query.role) return false;
+  const requestedRole =
+    typeof query.role === 'string'
+      ? query.role
+      : typeof query.respondentRole === 'string'
+        ? query.respondentRole
+        : null;
+  if (requestedRole && entry.respondentRole !== requestedRole) return false;
   if (typeof query.targetPmId === 'string' && targetPm?.id !== query.targetPmId) return false;
   if (typeof query.userId === 'string' && user?.id !== query.userId) return false;
 
@@ -876,6 +882,47 @@ function buildCycleRosterEntries(
       const rightDate = String(right.startedAt ?? right.submittedAt ?? '');
       return rightDate.localeCompare(leftDate);
     });
+}
+
+function summarizeCycleRosterEntries(entries: Array<Record<string, unknown>>) {
+  const baseSummary = {
+    assigned: 0,
+    completed: 0,
+    inProgress: 0,
+    notStarted: 0,
+  };
+  const summaryByRole: Record<'PM' | 'BA' | 'LCI', typeof baseSummary> = {
+    PM: { ...baseSummary },
+    BA: { ...baseSummary },
+    LCI: { ...baseSummary },
+  };
+  const overall = { ...baseSummary };
+
+  for (const entry of entries) {
+    const role = entry.respondentRole;
+    const progressStatus = entry.progressStatus;
+    if (role !== RoleNames.PM && role !== RoleNames.BA && role !== RoleNames.LCI) continue;
+
+    const bucket = summaryByRole[role];
+    bucket.assigned += 1;
+    overall.assigned += 1;
+
+    if (progressStatus === 'SUBMITTED') {
+      bucket.completed += 1;
+      overall.completed += 1;
+    } else if (progressStatus === 'IN_PROGRESS') {
+      bucket.inProgress += 1;
+      overall.inProgress += 1;
+    } else if (progressStatus === 'PENDING') {
+      bucket.notStarted += 1;
+      overall.notStarted += 1;
+    }
+  }
+
+  return {
+    overall,
+    roles: summaryByRole,
+  };
 }
 
 type AttemptNotificationEmail = {
@@ -1326,6 +1373,57 @@ export const AssessmentAttemptService = {
     return attempt;
   },
 
+  async getAssessmentAttemptResultBreakdown(id: string, scope: ActorScope) {
+    const attempt = await AssessmentAttemptRepository.findById(id);
+    if (!attempt) throw NotFoundError('Assessment attempt not found.');
+    assertCanReadAttempt(attempt, scope);
+
+    const subjectPmId = attempt.targetPmId ?? attempt.userId;
+    const [cycle, previousAttempt] = await Promise.all([
+      AssessmentAttemptRepository.findCycleRoster(attempt.assessmentCycleId),
+      AssessmentAttemptRepository.findLatestPreviousComparableAttempt({
+        currentAttemptId: attempt.id,
+        currentCycleId: attempt.assessmentCycleId,
+        subjectPmId,
+        audience: attempt.audience,
+        respondentRole: attempt.respondentRole,
+      }),
+    ]);
+    if (!cycle) {
+      return {
+        attempt,
+        stakeholderAssessments: [],
+        stakeholderSummary: null,
+        previousAttempt,
+        commentaryId: null,
+      };
+    }
+
+    const stakeholderAssessments = buildCycleRosterEntries(
+      cycle,
+      {
+        audience: 'STAKEHOLDER',
+        targetPmId: subjectPmId,
+      },
+      scope,
+    );
+    const commentaryId = cycle.supervisorCommentaries
+      ?.filter(
+        (commentary) =>
+          commentary.pmId === subjectPmId &&
+          (scope.actorRoles?.includes(RoleNames.ADMIN) || commentary.supervisorId === scope.actorId),
+      )
+      .map((commentary) => commentary.id)[0] ?? null;
+
+    return {
+      attempt,
+      stakeholderAssessments,
+      stakeholderSummary: summarizeCycleRosterEntries(stakeholderAssessments),
+      previousAttempt,
+      commentaryId,
+    };
+  },
+
   async getFeedbackAggregation(assessmentCycleId: string, scope: ActorScope) {
     if (!canReadReports(scope)) throw ForbiddenError('Cannot access feedback aggregation.');
     const resolvedCycleId = await AssessmentAttemptRepository.resolveCycleId(assessmentCycleId);
@@ -1340,6 +1438,36 @@ export const AssessmentAttemptService = {
     }
     const rows = await AssessmentAttemptRepository.findProgressAttemptsByCycle(assessmentCycleId);
     return summarizeProgressRows(rows, scope);
+  },
+
+  async getCycleSummary(
+    assessmentCycleId: string,
+    query: Record<string, unknown>,
+    scope: ActorScope,
+  ) {
+    if (!canReadReports(scope)) {
+      throw ForbiddenError('Cannot access cycle summary.');
+    }
+    const cycle = await AssessmentAttemptRepository.findCycleRoster(assessmentCycleId);
+    if (!cycle) throw NotFoundError('Assessment cycle not found.');
+
+    const entries = buildCycleRosterEntries(cycle, query, scope);
+    return {
+      filters: {
+        audience: typeof query.audience === 'string' ? query.audience : null,
+        role:
+          typeof query.role === 'string'
+            ? query.role
+            : typeof query.respondentRole === 'string'
+              ? query.respondentRole
+              : null,
+        targetPmId: typeof query.targetPmId === 'string' ? query.targetPmId : null,
+        userId: typeof query.userId === 'string' ? query.userId : null,
+        search: typeof query.search === 'string' ? query.search : null,
+        progressStatus: typeof query.progressStatus === 'string' ? query.progressStatus : null,
+      },
+      ...summarizeCycleRosterEntries(entries),
+    };
   },
 
   async getCycleRoster(

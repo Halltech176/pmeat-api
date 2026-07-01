@@ -4,6 +4,7 @@ import { ApiResponse } from '../../common/responses/api.response';
 import { asyncWrapper } from '../../common/utils/app.utils';
 import {
   serializeAssessmentAttempt,
+  serializeAssessmentAttemptResultBreakdown,
   serializeAssessmentAttempts,
 } from './assessment-attempt.serializer';
 import { AssessmentAttemptService } from './assessment-attempt.service';
@@ -89,6 +90,12 @@ export const AssessmentAttemptController = {
       data: await AssessmentAttemptService.getCycleProgress(req.params.id, scope(req)),
     }),
   ),
+  summary: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle summary retrieved successfully.',
+      data: await AssessmentAttemptService.getCycleSummary(req.params.id, req.query, scope(req)),
+    }),
+  ),
   cycleRoster: asyncWrapper(async (req: Request, res: Response) => {
     const result = await AssessmentAttemptService.getCycleRoster(
       req.params.id,
@@ -135,5 +142,22 @@ export const AssessmentAttemptController = {
         },
       ),
     }),
+  ),
+  resultBreakdown: asyncWrapper(async (req: Request, res: Response) =>
+    {
+      const result = await AssessmentAttemptService.getAssessmentAttemptResultBreakdown(
+        req.params.id,
+        scope(req),
+      );
+      return ApiResponse.success(res, {
+        message: 'Assessment attempt result breakdown retrieved successfully.',
+        data: serializeAssessmentAttemptResultBreakdown(result.attempt, {
+          stakeholderAssessments: result.stakeholderAssessments,
+          stakeholderSummary: result.stakeholderSummary,
+          previousAttempt: result.previousAttempt,
+          commentaryId: result.commentaryId,
+        }),
+      });
+    },
   ),
 };

@@ -305,9 +305,7 @@ function normalizeAnalysisAudience(analysis: ReportAiAnalysis): ReportAiAnalysis
       title: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.title)),
       rationale: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.rationale)),
       action: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.action)),
-      successMeasure: normalizePmReadableLanguage(
-        normalizePmAudienceLanguage(item.successMeasure),
-      ),
+      successMeasure: normalizePmReadableLanguage(normalizePmAudienceLanguage(item.successMeasure)),
     })),
     partnershipHealth: {
       ...analysis.partnershipHealth,

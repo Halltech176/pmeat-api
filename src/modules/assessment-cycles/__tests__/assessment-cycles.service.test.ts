@@ -1244,7 +1244,9 @@ describe('AssessmentCycleService', () => {
     await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
     BackgroundJobService.clearRecordedEvents();
 
-    await expect(AssessmentCycleService.sendPendingAssessmentReminders(new Date())).resolves.toEqual({
+    await expect(
+      AssessmentCycleService.sendPendingAssessmentReminders(new Date()),
+    ).resolves.toEqual({
       cycles: 1,
       sent: 3,
     });

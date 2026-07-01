@@ -123,7 +123,9 @@ describe('Email templates', () => {
     expect(assigned.subject).toBe('You have feedback requests for 2 PMs');
     expect(assigned.html).toContain('Pat Manager, Paul Manager');
     expect(reminder.subject).toBe('Reminder: 2 feedback windows closing soon');
-    expect(reminder.html).toContain('feedback requests are still pending for 2 Partnership Managers');
+    expect(reminder.html).toContain(
+      'feedback requests are still pending for 2 Partnership Managers',
+    );
   });
 
   it('renders consolidated overdue cycle reminders for admins', () => {

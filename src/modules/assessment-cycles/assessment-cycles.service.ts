@@ -583,7 +583,9 @@ function aggregateFeedbackRecipients(
   return [...grouped.values()].map((entry) => {
     const pmIds = [...entry.pmById.keys()];
     const pmNames = [...entry.pmById.values()].sort((left, right) => left.localeCompare(right));
-    const roleLabel = [...entry.roleLabels].sort((left, right) => left.localeCompare(right)).join('/');
+    const roleLabel = [...entry.roleLabels]
+      .sort((left, right) => left.localeCompare(right))
+      .join('/');
     const count = pmNames.length;
     const assessmentKind =
       count > 1
@@ -664,7 +666,11 @@ async function notifyTargetUsers(cycle: IAssessmentCycle): Promise<number> {
       ...cycle,
       targetRoles: feedbackRoles,
     });
-    const recipients = aggregateFeedbackRecipients(assignments, feedbackRoles, 'assessment_assigned');
+    const recipients = aggregateFeedbackRecipients(
+      assignments,
+      feedbackRoles,
+      'assessment_assigned',
+    );
     logger.info(
       {
         event: 'assessment_cycle_feedback_recipients_resolved',
@@ -1296,7 +1302,10 @@ export const AssessmentCycleService = {
               : UrlUtil.frontend('/assessment-cycles?status=DRAFT'),
             overdueCycleCount: String(sorted.length),
             overdueCycleNames: sorted
-              .map((currentCycle) => `${currentCycle.name} (start date: ${dateText(currentCycle.startDate)})`)
+              .map(
+                (currentCycle) =>
+                  `${currentCycle.name} (start date: ${dateText(currentCycle.startDate)})`,
+              )
               .join('; '),
           },
         },

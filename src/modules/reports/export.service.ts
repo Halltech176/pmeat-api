@@ -11,6 +11,10 @@ import { AuditLogService } from '../audit-logs/audit-log.service';
 import { parseClassificationThresholds } from '../assessment-scoring/assessment-scoring';
 import { CreateExportDto } from './report.dto';
 import { ExportRepository } from './export.repository';
+import {
+  buildTemplatePayloadForReport,
+  renderPdfFromHtmlTemplate,
+} from './report-html-renderer';
 import { ReportService } from './report.service';
 
 type Scope = { actorId: string; actorRoles?: RoleName[] };
@@ -780,10 +784,25 @@ async function artifact(report: Report, format: ExportFormat, hideEvidence: bool
       data: await spreadsheet(report, false),
     };
   }
+  const hideScores = hideEvidence;
+  try {
+    const payload = await buildTemplatePayloadForReport(
+      report,
+      hideScores,
+      (classification) => resultClassificationLabel(report, classification),
+    );
+    return {
+      filename: `${base}.pdf`,
+      contentType: 'application/pdf',
+      data: await renderPdfFromHtmlTemplate(payload),
+    };
+  } catch {
+    // Keep legacy PDF output as a safe fallback when browser-based rendering is unavailable.
+  }
   return {
     filename: `${base}.pdf`,
     contentType: 'application/pdf',
-    data: await renderReportPdf(report, hideEvidence),
+    data: await renderReportPdf(report, hideScores),
   };
 }
 

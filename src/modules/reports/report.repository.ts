@@ -33,11 +33,19 @@ export const reportInclude = {
       lastName: true,
       email: true,
       regionId: true,
+      region: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+        },
+      },
       supervisorId: true,
       supervisor: {
         select: {
           id: true,
           firstName: true,
+          lastName: true,
           email: true,
         },
       },

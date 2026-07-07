@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Performance Assessment Report</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --paper:#FAFAF9;
+  --surface:#FFFFFF;
+  --ink:#1B1D21;
+  --ink-soft:#565A62;
+  --ink-faint:#94979E;
+  --line:#E6E4DF;
+  --line-strong:#D2CFC8;
+  --graphite:#2B2D31;
+  --positive:#2E6F5E;
+  --positive-bg:#EAF2EF;
+  --caution:#97631E;
+  --caution-bg:#F7EFDE;
+  --negative:#9A3B3B;
+  --negative-bg:#F8EAEA;
+  --primary:#2E6765;
+  --primary-soft:#E8F1F0;
+  --font-sans:"IBM Plex Sans", "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-mono:"IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:40px;--s7:56px;--s8:72px;
+  --radius:3px;
+}
+*{ box-sizing:border-box; }
+html,body{ margin:0; padding:0; }
+body{
+  font-family:var(--font-sans);
+  color:var(--ink);
+  background:#E9E7E1;
+  -webkit-font-smoothing:antialiased;
+  font-size:12px;
+  line-height:1.5;
+}
+h1,h2,h3,h4,p,ul,ol{ margin:0; padding:0; }
+.page{
+  position:relative;
+  width:210mm;
+  min-height:297mm;
+  margin:0 auto var(--s5);
+  background:var(--surface);
+  padding:12mm 16mm 10mm;
+  display:flex;
+  flex-direction:column;
+  box-shadow:0 1px 3px rgba(27,29,33,0.08), 0 12px 32px rgba(27,29,33,0.06);
+}
+.page-band{display:flex;align-items:center;justify-content:space-between;padding-bottom:var(--s3);margin-bottom:var(--s5);border-bottom:1px solid var(--line);}
+.page-band .eyebrow{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);}
+.page-band .cycle-tag{font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);}
+.page-main{ flex:1 0 auto; display:block; }
+.page-footer{margin-top:auto;padding-top:var(--s3);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.page-footer .confidential{color:var(--ink-soft);font-weight:500;}
+.title-md{ font-size:16px; font-weight:600; color:var(--ink); }
+.eyebrow-label{font-family:var(--font-mono);font-size:9.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);}
+.section-heading{display:flex;align-items:baseline;gap:var(--s3);margin-bottom:var(--s4);}
+.section-heading .num{font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);}
+.section-heading .title-md{font-size:15px;}
+.body-text{font-size:11.5px;color:var(--ink-soft);line-height:1.65;}
+.caption{font-family:var(--font-mono);font-size:9px;color:var(--ink-faint);letter-spacing:.03em;}
+.cover-page{ justify-content:space-between; }
+.cover-top{ display:flex; align-items:flex-start; justify-content:space-between; }
+.logo-mark{width:58px;height:58px;border:1.5px solid var(--primary);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--primary);}
+.cover-mid{ margin-top:var(--s8); }
+.cover-kicker{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:var(--s3);}
+.cover-title{font-size:46px;font-weight:600;letter-spacing:-.015em;line-height:1.08;max-width:11.5em;margin-bottom:var(--s3);}
+.cover-cycle{font-size:15px;color:var(--ink-soft);font-weight:400;}
+.cover-grid{margin-top:var(--s8);display:grid;grid-template-columns:repeat(2,1fr);row-gap:var(--s5);column-gap:var(--s5);border-top:1px solid var(--line-strong);padding-top:var(--s5);}
+.cover-field .eyebrow-label{ margin-bottom:var(--s1); }
+.cover-field .value{ font-size:15px; font-weight:500; }
+.cover-bottom{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid var(--line);padding-top:var(--s3);}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);}
+.kpi-card{border:0;border-radius:8px;padding:var(--s3);display:flex;flex-direction:column;gap:6px;min-height:84px;background:#FBFAF8;}
+.kpi-card .kpi-label{font-family:var(--font-mono);font-size:8.3px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.kpi-card .kpi-value{font-size:21px;font-weight:600;letter-spacing:-.01em;}
+.kpi-card.trend-up{background:var(--positive-bg);}
+.kpi-card.trend-down{background:var(--negative-bg);}
+.kpi-card.trend-flat{background:var(--primary-soft);}
+.score-hero{display:flex;align-items:center;gap:var(--s5);padding:var(--s4) 0 var(--s4);border-bottom:1px solid var(--line);margin-bottom:var(--s4);}
+.score-ring-wrap{position:relative;width:132px;height:132px;flex:none;}
+.score-ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg);}
+.score-ring-track{fill:none;stroke:var(--line);stroke-width:6;}
+.score-ring-value{fill:none;stroke:var(--primary);stroke-width:6;stroke-linecap:butt;}
+.score-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.score-ring-center .num{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1;}
+.score-ring-center .denom{font-family:var(--font-mono);font-size:9px;color:var(--ink-faint);margin-top:2px;}
+.score-meta{display:flex;flex-direction:column;gap:var(--s2);}
+.score-meta .grade-row{display:flex;align-items:center;gap:var(--s3);}
+.grade-badge{font-family:var(--font-mono);font-size:13px;font-weight:600;border:1px solid var(--primary);padding:3px 10px;border-radius:2px;letter-spacing:.02em;color:var(--primary);}
+.category-pill{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;padding:4px 10px;border-radius:20px;background:var(--positive-bg);color:var(--positive);font-weight:500;}
+.trend-line{font-size:11px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;}
+.trend-line .arrow-up{ color:var(--positive); }
+.trend-line .arrow-down{ color:var(--negative); }
+.trend-line.trend-up{color:var(--positive);}
+.trend-line.trend-down{color:var(--negative);}
+.trend-line.trend-flat{color:var(--primary);}
+.two-col{display:grid;grid-template-columns:1fr;gap:var(--s4);}
+.exec-columns{display:grid;grid-template-columns:1fr;gap:var(--s4);margin-top:var(--s5);}
+.list-clean{list-style:none;display:flex;flex-direction:column;gap:var(--s3);}
+.list-clean li{display:flex;gap:var(--s2);font-size:11.5px;color:var(--ink-soft);line-height:1.6;overflow-wrap:anywhere;}
+.list-clean li::before{content:"-";color:var(--ink-faint);flex:none;}
+.recommendation-block{margin-top:var(--s3);padding:var(--s3) var(--s4);background:#FBFAF8;border-left:3px solid var(--primary);border-radius:var(--radius);page-break-inside:avoid;break-inside:avoid-page;}
+.recommendation-block .eyebrow-label{margin-bottom:var(--s2);}
+.recommendation-block p{font-size:12px;color:var(--ink);line-height:1.7;}
+.chart-card{border:0;border-radius:10px;padding:var(--s4);background:#FBFAF8;}
+.overview-chart-stack{display:grid;grid-template-columns:1fr;gap:var(--s3);margin-top:var(--s3);}
+.bar-row{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3);}
+.bar-row:last-child{margin-bottom:0;}
+.bar-label{width:148px;flex:none;font-size:10.5px;color:var(--ink-soft);}
+.bar-track{flex:1;height:14px;background:#F1F0EC;border-radius:2px;overflow:hidden;position:relative;}
+.bar-fill{height:100%;background:var(--graphite);border-radius:2px;}
+.bar-value{width:58px;flex:none;text-align:right;font-family:var(--font-mono);font-size:11px;font-weight:600;}
+.pie-wrap{display:flex;align-items:center;gap:var(--s4);}
+.donut{width:128px;height:128px;border-radius:50%;flex:none;position:relative;}
+.donut::after{content:"";position:absolute;inset:20px;border-radius:50%;background:var(--surface);}
+.pie-legend{display:flex;flex-direction:column;gap:var(--s3);}
+.legend-row{display:flex;align-items:center;gap:var(--s2);font-size:11px;}
+.legend-swatch{width:10px;height:10px;border-radius:2px;flex:none;}
+.legend-label{color:var(--ink-soft);width:150px;}
+.legend-value{font-family:var(--font-mono);font-weight:600;}
+.radar-wrap{display:flex;justify-content:center;padding:var(--s2) 0 0;overflow:visible;min-height:332px;}
+.radar-wrap svg text{font-family:var(--font-mono);font-size:10px;fill:var(--ink-soft);}
+.radar-legend{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 14px;margin-top:10px;}
+.radar-legend-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--ink-soft);}
+.radar-legend-row .label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.radar-legend-row .value{font-family:var(--font-mono);font-weight:600;color:var(--ink);}
+.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:var(--s3);}
+.metric-card{border:0;border-radius:10px;padding:var(--s3);background:#EEF0F3;}
+.metric-card .kpi-label{font-family:var(--font-mono);font-size:8.3px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.metric-card .kpi-value{font-size:17px;font-weight:600;margin-top:4px;}
+.metric-card.tone-primary{background:#DCEBEA;}
+.metric-card.tone-positive{background:#E1F2EB;}
+.metric-card.tone-caution{background:#F6EBD7;}
+.metric-card.tone-negative{background:#F4DCDD;}
+.competency-card{border:0;border-radius:10px;padding:var(--s3) var(--s4);margin-bottom:var(--s3);page-break-inside:avoid;background:#FBFAF8;}
+.competency-card:last-child{margin-bottom:0;}
+.competency-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s2);}
+.competency-name{font-size:12.5px;font-weight:600;}
+.competency-score{font-family:var(--font-mono);font-size:15px;font-weight:700;}
+.mini-track{height:6px;background:#F1F0EC;border-radius:3px;overflow:hidden;margin:var(--s2) 0;}
+.mini-fill{height:100%;background:var(--graphite);border-radius:3px;}
+.competency-desc{font-size:10.5px;color:var(--ink-soft);line-height:1.55;margin-top:2px;}
+.indicator-row{display:flex;gap:var(--s4);margin-top:var(--s2);}
+.indicator{font-size:9.5px;display:flex;align-items:center;gap:4px;}
+.indicator.strength{color:var(--positive);}
+.indicator.weakness{color:var(--caution);}
+.indicator .dot{width:5px;height:5px;border-radius:50%;background:currentColor;}
+.qa-section{margin-bottom:var(--s5);}
+.qa-section:last-child{margin-bottom:0;}
+.qa-section-title{font-size:12px;font-weight:600;margin-bottom:var(--s3);padding-bottom:var(--s2);color:var(--primary);}
+table.qa-table{width:100%;border-collapse:separate;border-spacing:0;}
+table.qa-table thead th{text-align:left;font-family:var(--font-mono);font-size:8.3px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;padding:var(--s2) var(--s2);}
+table.qa-table tbody td{padding:var(--s2);font-size:10.3px;color:var(--ink);vertical-align:top;}
+table.qa-table tbody tr.qa-main-row td{background:#FBFAF8;border-top:1px solid #F1F0EC;}
+table.qa-table tbody tr.qa-main-row:first-child td{border-top:none;}
+table.qa-table tbody tr.qa-detail-row td{padding-top:0;padding-bottom:var(--s3);background:#FBFAF8;}
+table.qa-table td.q-col{width:42%;color:var(--ink);}
+table.qa-table td.a-col{width:33%;color:var(--ink-soft);}
+table.qa-table td.score-col{font-family:var(--font-mono);font-weight:600;white-space:nowrap;}
+.qa-detail-cell{padding-left:var(--s2);padding-right:var(--s2);}
+.qa-note-stack{display:grid;grid-template-columns:1fr;gap:10px;}
+.qa-note-block{padding:10px 12px;border-radius:8px;background:#FFFFFF;border:1px solid #F1F0EC;}
+.qa-note-label{font-family:var(--font-mono);font-size:8.3px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:5px;}
+.qa-note-body{font-size:10px;color:var(--ink-soft);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
+.panel{border:0;border-radius:10px;padding:var(--s4);background:#FBFAF8;}
+.panel-title{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s4);}
+.panel-title .dot-lg{width:8px;height:8px;border-radius:50%;}
+.panel-title.strengths .dot-lg{background:var(--positive);}
+.panel-title.improve .dot-lg{background:var(--caution);}
+.item-block{margin-bottom:var(--s4);padding-bottom:var(--s4);border-bottom:0;}
+.item-block:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none;}
+.item-title{font-size:11.5px;font-weight:600;margin-bottom:6px;}
+.item-field{font-size:10px;color:var(--ink-soft);margin-bottom:4px;line-height:1.5;}
+.item-field .field-label{font-family:var(--font-mono);font-size:8.3px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-faint);margin-right:6px;}
+.plan-row{display:grid;grid-template-columns:1fr;gap:var(--s3);margin-bottom:var(--s4);}
+.plan-col{border:0;border-radius:10px;padding:var(--s4);background:#FBFAF8;}
+.plan-col .plan-heading{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--s3);}
+.plan-col .plan-heading .title-md{font-size:13px;}
+.plan-col .timeframe{font-family:var(--font-mono);font-size:8.5px;color:var(--ink-faint);}
+.plan-col ol{list-style:none;display:flex;flex-direction:column;gap:var(--s2);counter-reset:step;}
+.plan-col ol li{display:flex;gap:8px;font-size:10.5px;color:var(--ink-soft);line-height:1.55;counter-increment:step;}
+.plan-col ol li::before{content:counter(step, decimal-leading-zero);font-family:var(--font-mono);font-size:9px;color:var(--ink-faint);flex:none;padding-top:1px;}
+.learning-row{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);}
+.advice-block{margin-top:var(--s5);padding:var(--s4);background:#F4F7F7;border-radius:10px;border-left:3px solid var(--primary);}
+.coaching-tags{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2);}
+.coaching-tag{font-family:var(--font-mono);font-size:9px;letter-spacing:.03em;border:1px solid var(--line-strong);border-radius:20px;padding:3px 10px;color:var(--ink-soft);}
+.final-hero{text-align:center;padding:var(--s7) 0 var(--s6);border-bottom:1px solid var(--line);}
+.final-hero .grade-huge{font-size:64px;font-weight:700;letter-spacing:-.02em;line-height:1;}
+.final-hero .score-huge-sub{font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);margin-top:var(--s2);}
+.final-hero .category-pill{margin-top:var(--s3);display:inline-block;}
+.confidential-notice{margin-top:var(--s5);padding:var(--s4);border:1px solid var(--line-strong);border-radius:var(--radius);font-size:9.5px;color:var(--ink-faint);line-height:1.6;}
+.signoff-row{display:flex;justify-content:space-between;margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line);}
+.signoff-field .eyebrow-label{margin-bottom:4px;}
+.signoff-field .value{font-size:12.5px;font-weight:500;}
+@media print{
+  @page{ size:A4; margin:0; }
+  body{ background:none; }
+  .page{ box-shadow:none; margin:0; min-height:297mm; page-break-after:always; page-break-inside:avoid; break-inside:avoid-page; }
+  .page:last-child{ page-break-after:auto; }
+  .page-main{ padding-bottom: 16mm; }
+  section[data-page="2"] .exec-columns{margin-top:var(--s4);gap:var(--s3);}
+  section[data-page="2"] .list-clean{gap:var(--s2);}
+  section[data-page="2"] .list-clean li{font-size:10.8px;line-height:1.48;}
+  section[data-page="2"] .recommendation-block{margin-top:var(--s2);padding:var(--s3);}
+  section[data-page="2"] #exec-recommendation{orphans:3;widows:3;}
+  section[data-page="3"] .section-heading{margin-bottom:10px;}
+  section[data-page="3"] #bar-chart-card{margin-bottom:var(--s3);}
+  section[data-page="3"] .overview-chart-stack{margin-top:var(--s3);gap:var(--s3);}
+  section[data-page="3"] .chart-card{padding:18px;}
+  section[data-page="3"] .pie-wrap{gap:var(--s3);}
+  section[data-page="3"] .donut{width:108px;height:108px;}
+  section[data-page="3"] .donut::after{inset:16px;}
+  section[data-page="3"] .legend-row{font-size:10px;}
+  section[data-page="3"] .legend-label{width:130px;}
+  section[data-page="3"] .radar-wrap{min-height:270px;padding-top:4px;}
+  section[data-page="3"] .radar-wrap svg text{font-size:9.5px;}
+  section[data-page="3"] .radar-legend{margin-top:8px;gap:6px 10px;}
+  .page-footer{ position:absolute; left:16mm; right:16mm; bottom:10mm; margin-top:0; }
+}
+@media screen and (max-width: 900px){
+  .page{ width:100%; padding:8mm; }
+  .kpi-grid{ grid-template-columns:repeat(2,1fr); }
+  .two-col,.plan-row,.learning-row{ grid-template-columns:1fr; }
+  .metric-grid{ grid-template-columns:repeat(2,1fr); gap:12px; }
+  .radar-legend{ grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body data-render-status="pending">
+<section class="page cover-page" data-page="1">
+  <div class="cover-top">
+    <div class="logo-mark" id="logo-initial">PMEAT</div>
+    <div style="text-align:right;"><div class="caption">PMEAT - PERFORMANCE MANAGEMENT &amp; EVALUATION</div></div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-kicker">Confidential - Individual Report</div>
+    <h1 class="cover-title">Performance<br>Assessment Report</h1>
+    <div class="cover-cycle" id="cover-cycle">Assessment Cycle</div>
+  </div>
+  <div class="cover-grid">
+    <div class="cover-field"><div class="eyebrow-label">Employee</div><div class="value" id="cover-name">-</div></div>
+    <div class="cover-field"><div class="eyebrow-label">Role</div><div class="value" id="cover-role">-</div></div>
+    <div class="cover-field"><div class="eyebrow-label">Supervisor</div><div class="value" id="cover-supervisor">-</div></div>
+    <div class="cover-field"><div class="eyebrow-label">Region</div><div class="value" id="cover-region">-</div></div>
+    <div class="cover-field"><div class="eyebrow-label">Assessment Period</div><div class="value" id="cover-period">-</div></div>
+    <div class="cover-field"><div class="eyebrow-label">Report Generated</div><div class="value" id="cover-generated">-</div></div>
+  </div>
+  <div class="cover-bottom"><div class="caption" id="cover-footer-cycle">-</div><div class="caption">CONFIDENTIAL - PAGE 1 OF 8</div></div>
+</section>
+<section class="page" data-page="2">
+  <div class="page-band"><div class="eyebrow">EXECUTIVE SUMMARY</div><div class="cycle-tag" data-bind="cycleTag">-</div></div>
+  <div class="page-main">
+    <div class="score-hero">
+      <div class="score-ring-wrap">
+        <svg viewBox="0 0 132 132"><circle class="score-ring-track" cx="66" cy="66" r="58"></circle><circle class="score-ring-value" id="score-ring-value" cx="66" cy="66" r="58"></circle></svg>
+        <div class="score-ring-center"><div class="num" id="score-ring-num">-</div><div class="denom">OUT OF 100</div></div>
+      </div>
+      <div class="score-meta">
+        <div class="eyebrow-label">Overall Performance Score</div>
+        <div class="grade-row"><div class="grade-badge" id="summary-grade">-</div><div class="category-pill" id="summary-category">-</div></div>
+        <div class="trend-line" id="summary-trend">-</div>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Overall Score</div><div class="kpi-value" id="kpi-overall">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">Self Score</div><div class="kpi-value" id="kpi-self">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">Stakeholder Score</div><div class="kpi-value" id="kpi-stakeholder">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">Completion Rate</div><div class="kpi-value" id="kpi-completion">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">Assessments</div><div class="kpi-value" id="kpi-count">-</div></div>
+      <div class="kpi-card" id="kpi-trend-card"><div class="kpi-label">Trend</div><div class="kpi-value" id="kpi-trend" style="font-size:14px;">-</div></div>
+    </div>
+    <div style="margin-top: var(--s4);"><div class="eyebrow-label" style="margin-bottom:8px;">Summary</div><p class="body-text" id="exec-narrative">-</p></div>
+    <div class="exec-columns">
+      <div><div class="eyebrow-label" style="margin-bottom:10px; color:var(--positive);">Key Strengths</div><ul class="list-clean" id="exec-strengths"></ul></div>
+      <div><div class="eyebrow-label" style="margin-bottom:10px; color:var(--caution);">Areas of Improvement</div><ul class="list-clean" id="exec-improvements"></ul></div>
+    </div>
+    <div class="recommendation-block"><div class="eyebrow-label">Overall Recommendation</div><p id="exec-recommendation">-</p></div>
+  </div>
+  <div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 2 OF 8</span></div>
+</section>
+<section class="page" data-page="3">
+  <div class="page-band"><div class="eyebrow">PERFORMANCE OVERVIEW</div><div class="cycle-tag" data-bind="cycleTag">-</div></div>
+  <div class="page-main">
+    <div class="section-heading" style="margin-bottom: var(--s3);"><span class="num">3.1</span><span class="title-md">Score Comparison</span></div>
+    <div class="chart-card" id="bar-chart-card"></div>
+    <div class="section-heading"><span class="num">3.2</span><span class="title-md">Score Contribution</span></div>
+    <div class="chart-card"><div class="pie-wrap"><div class="donut" id="pie-donut"></div><div class="pie-legend" id="pie-legend"></div></div></div>
+    <div class="overview-chart-stack">
+      <div>
+        <div class="section-heading"><span class="num">3.3</span><span class="title-md">Competency Radar</span></div>
+        <div class="chart-card"><div class="radar-wrap" id="radar-chart"></div><div class="radar-legend" id="radar-legend"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 3 OF 8</span></div>
+</section>
+<section class="page" data-page="4"><div class="page-band"><div class="eyebrow">COMPETENCY BREAKDOWN</div><div class="cycle-tag" data-bind="cycleTag">-</div></div><div class="page-main"><div class="section-heading" style="margin-bottom: var(--s3);"><span class="num">4.1</span><span class="title-md">Cycle Metrics</span></div><div class="metric-grid" id="overview-metrics"></div><div class="section-heading" style="margin-top: var(--s4); margin-bottom: var(--s3);"><span class="num">4.2</span><span class="title-md">Competency Breakdown</span></div><div id="competency-list"></div></div><div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 4 OF 8</span></div></section>
+<section class="page" data-page="5"><div class="page-band"><div class="eyebrow">QUESTION ANALYSIS</div><div class="cycle-tag" data-bind="cycleTag">-</div></div><div class="page-main" id="question-analysis"></div><div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 5 OF 8</span></div></section>
+<section class="page" data-page="6">
+  <div class="page-band"><div class="eyebrow">STRENGTHS &amp; IMPROVEMENT AREAS</div><div class="cycle-tag" data-bind="cycleTag">-</div></div>
+  <div class="page-main"><div class="two-col"><div class="panel"><div class="panel-title strengths"><span class="dot-lg"></span><span class="title-md">Strengths</span></div><div id="strengths-list"></div></div><div class="panel"><div class="panel-title improve"><span class="dot-lg"></span><span class="title-md">Areas for Improvement</span></div><div id="improvements-list"></div></div></div></div>
+  <div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 6 OF 8</span></div>
+</section>
+<section class="page" data-page="7">
+  <div class="page-band"><div class="eyebrow">DEVELOPMENT PLAN</div><div class="cycle-tag" data-bind="cycleTag">-</div></div>
+  <div class="page-main">
+    <div class="plan-row" id="plan-row"></div>
+    <div class="learning-row">
+      <div><div class="section-heading"><span class="num">7.1</span><span class="title-md">Recommended Learning</span></div><ul class="list-clean" id="plan-learning"></ul></div>
+      <div><div class="section-heading"><span class="num">7.2</span><span class="title-md">Suggested Coaching Areas</span></div><div class="coaching-tags" id="plan-coaching"></div></div>
+    </div>
+    <div class="advice-block"><div class="eyebrow-label" style="margin-bottom:8px;">Leadership Advice</div><p class="body-text" id="plan-advice">-</p></div>
+  </div>
+  <div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 7 OF 8</span></div>
+</section>
+<section class="page" data-page="8">
+  <div class="page-band"><div class="eyebrow">FINAL SUMMARY</div><div class="cycle-tag" data-bind="cycleTag">-</div></div>
+  <div class="page-main">
+    <div class="final-hero"><div class="eyebrow-label">Final Grade</div><div class="grade-huge" id="final-grade">-</div><div class="score-huge-sub" id="final-score-sub">-</div><div class="category-pill" id="final-category">-</div></div>
+    <div style="margin-top: var(--s6);"><div class="eyebrow-label" style="margin-bottom:8px;">Overall Conclusion</div><p class="body-text" id="final-conclusion">-</p></div>
+    <div style="margin-top: var(--s5);"><div class="eyebrow-label" style="margin-bottom:8px;">Performance Recap</div><p class="body-text" id="final-recap">-</p></div>
+    <div style="margin-top: var(--s5);"><div class="eyebrow-label" style="margin-bottom:8px;">AI Summary</div><p class="body-text" id="final-ai-summary">-</p></div>
+    <div class="signoff-row"><div class="signoff-field"><div class="eyebrow-label">Prepared By</div><div class="value" id="final-prepared-by">-</div></div><div class="signoff-field"><div class="eyebrow-label">Report Generated</div><div class="value" id="final-generated">-</div></div></div>
+    <div class="confidential-notice" id="final-confidential-notice">-</div>
+  </div>
+  <div class="page-footer"><span data-bind="footerCycle">-</span><span class="confidential">CONFIDENTIAL - PAGE 8 OF 8</span></div>
+</section>
+
+<script>
+window.REPORT_DATA = __REPORT_DATA__;
+
+function el(tag, className, html){
+  var e = document.createElement(tag);
+  if(className) e.className = className;
+  if(html !== undefined) e.innerHTML = html;
+  return e;
+}
+function setText(id, value){
+  var node = document.getElementById(id);
+  if(node) node.textContent = value;
+}
+function renderCoverAndBands(data){
+  var m = data.meta;
+  setText("cover-cycle", m.cycleName);
+  setText("cover-name", m.employeeName);
+  setText("cover-role", m.role);
+  setText("cover-supervisor", m.supervisorName || m.department || "N/A");
+  setText("cover-region", m.region);
+  setText("cover-period", m.period);
+  setText("cover-generated", m.generatedDate);
+  setText("cover-footer-cycle", m.cycleName);
+  setText("logo-initial", m.companyName || "PMEAT");
+  document.querySelectorAll('[data-bind="cycleTag"]').forEach(function(n){ n.textContent = m.cycleName; });
+  document.querySelectorAll('[data-bind="footerCycle"]').forEach(function(n){ n.textContent = m.employeeName + " - " + m.cycleName; });
+}
+function renderExecutiveSummary(data){
+  var s = data.summary;
+  var circumference = 2 * Math.PI * 58;
+  var pct = Math.max(0, Math.min(100, s.overallScore)) / (s.maxScore || 100);
+  var offset = circumference * (1 - pct);
+  var ring = document.getElementById("score-ring-value");
+  ring.style.strokeDasharray = circumference.toFixed(2);
+  ring.style.strokeDashoffset = offset.toFixed(2);
+  setText("score-ring-num", s.overallScore);
+  setText("summary-grade", s.grade);
+  setText("summary-category", s.category);
+  var trendEl = document.getElementById("summary-trend");
+  var arrow = s.trendDirection === "up" ? '<span class="arrow-up">&#9650;</span>' : s.trendDirection === "down" ? '<span class="arrow-down">&#9660;</span>' : '<span>-</span>';
+  trendEl.classList.remove("trend-up", "trend-down", "trend-flat");
+  trendEl.classList.add("trend-" + s.trendDirection);
+  trendEl.innerHTML = arrow + " " + s.trendLabel;
+  setText("kpi-overall", s.kpis.overallScore);
+  setText("kpi-self", s.kpis.selfScore);
+  setText("kpi-stakeholder", s.kpis.stakeholderScore);
+  setText("kpi-completion", s.kpis.completionRate);
+  setText("kpi-count", s.kpis.assessmentCount);
+  setText("kpi-trend", s.kpis.trend);
+  var trendCard = document.getElementById("kpi-trend-card");
+  trendCard.classList.remove("trend-up", "trend-down", "trend-flat");
+  trendCard.classList.add("trend-" + s.trendDirection);
+  setText("exec-narrative", s.narrative);
+  setText("exec-recommendation", s.recommendation);
+  var strengthsList = document.getElementById("exec-strengths");
+  s.strengths.forEach(function(t){ strengthsList.appendChild(el("li", null, t)); });
+  var improvementsList = document.getElementById("exec-improvements");
+  s.improvements.forEach(function(t){ improvementsList.appendChild(el("li", null, t)); });
+}
+function renderBarChart(data){
+  var card = document.getElementById("bar-chart-card");
+  var max = 100;
+  data.overview.barChart.forEach(function(row){
+    var wrap = el("div", "bar-row");
+    wrap.appendChild(el("div", "bar-label", row.label));
+    var track = el("div", "bar-track");
+    var fill = el("div", "bar-fill");
+    fill.style.width = Math.min(100, (row.value / max) * 100) + "%";
+    track.appendChild(fill);
+    wrap.appendChild(track);
+    wrap.appendChild(el("div", "bar-value", row.value + "%"));
+    card.appendChild(wrap);
+  });
+}
+function renderPieChart(data){
+  var donut = document.getElementById("pie-donut");
+  var legend = document.getElementById("pie-legend");
+  var segments = data.overview.pieChart;
+  var palette = ["#2E6765", "#00A6A6", "#3A86FF", "#FF9F1C", "#EF476F", "#7B61FF"];
+  var total = segments.reduce(function(a, b){ return a + b.value; }, 0);
+  var cursor = 0;
+  var stops = segments.map(function(seg, idx){
+    var segColor = palette[idx % palette.length];
+    var start = (cursor / total) * 100;
+    cursor += seg.value;
+    var end = (cursor / total) * 100;
+    return segColor + " " + start.toFixed(2) + "% " + end.toFixed(2) + "%";
+  });
+  donut.style.background = "conic-gradient(" + stops.join(", ") + ")";
+  segments.forEach(function(seg, idx){
+    var segColor = palette[idx % palette.length];
+    var row = el("div", "legend-row");
+    var swatch = el("div", "legend-swatch");
+    swatch.style.background = segColor;
+    row.appendChild(swatch);
+    row.appendChild(el("div", "legend-label", seg.label));
+    row.appendChild(el("div", "legend-value", Math.round((seg.value / total) * 100) + "%"));
+    legend.appendChild(row);
+  });
+}
+function renderRadarChart(data){
+  var container = document.getElementById("radar-chart");
+  var legend = document.getElementById("radar-legend");
+  var points = data.overview.radar;
+  var n = points.length;
+  var size = 560, cx = size / 2, cy = size / 2, maxR = 170;
+  var rings = [0.25, 0.5, 0.75, 1];
+  function coord(index, radiusFraction){
+    var angle = (Math.PI * 2 * index) / n - Math.PI / 2;
+    return { x: cx + Math.cos(angle) * maxR * radiusFraction, y: cy + Math.sin(angle) * maxR * radiusFraction };
+  }
+  var svgParts = [];
+  svgParts.push('<svg viewBox="0 0 ' + size + ' ' + size + '" width="100%" height="340">');
+  rings.forEach(function(r){
+    var ringPoints = [];
+    for(var i = 0; i < n; i++){
+      var c = coord(i, r);
+      ringPoints.push(c.x.toFixed(1) + "," + c.y.toFixed(1));
+    }
+    svgParts.push('<polygon points="' + ringPoints.join(" ") + '" fill="none" stroke="#D2DFDE" stroke-width="1"/>');
+  });
+  for(var i = 0; i < n; i++){
+    var c2 = coord(i, 1);
+    svgParts.push('<line x1="' + cx + '" y1="' + cy + '" x2="' + c2.x.toFixed(1) + '" y2="' + c2.y.toFixed(1) + '" stroke="#D2DFDE" stroke-width="1"/>');
+  }
+  var dataPoints = points.map(function(p, i){
+    var c3 = coord(i, Math.min(1, p.value / 100));
+    return c3.x.toFixed(1) + "," + c3.y.toFixed(1);
+  });
+  svgParts.push('<polygon points="' + dataPoints.join(" ") + '" fill="rgba(46,103,101,0.20)" stroke="#2E6765" stroke-width="2"/>');
+  points.forEach(function(p, i){
+    var c4 = coord(i, Math.min(1, p.value / 100));
+    svgParts.push('<circle cx="' + c4.x.toFixed(1) + '" cy="' + c4.y.toFixed(1) + '" r="2.5" fill="#2E6765"/>');
+  });
+  points.forEach(function(p, i){
+    var c5 = coord(i, 1.18);
+    var anchor = "middle";
+    if(c5.x < cx - 10) anchor = "end";
+    else if(c5.x > cx + 10) anchor = "start";
+    svgParts.push('<text x="' + c5.x.toFixed(1) + '" y="' + c5.y.toFixed(1) + '" text-anchor="' + anchor + '">' + p.axis + ' (' + p.value + '%)</text>');
+  });
+  svgParts.push('</svg>');
+  container.innerHTML = svgParts.join("");
+
+  legend.innerHTML = "";
+  points.forEach(function(p){
+    var row = el("div", "radar-legend-row");
+    row.appendChild(el("div", "label", p.axis));
+    row.appendChild(el("div", "value", p.value + "%"));
+    legend.appendChild(row);
+  });
+}
+function renderOverviewMetrics(data){
+  var grid = document.getElementById("overview-metrics");
+  data.overview.metrics.forEach(function(m){
+    var card = el("div", "metric-card" + (m.tone ? " tone-" + m.tone : ""));
+    card.appendChild(el("div", "kpi-label", m.label));
+    card.appendChild(el("div", "kpi-value", m.value));
+    grid.appendChild(card);
+  });
+}
+function renderCompetencies(data){
+  var list = document.getElementById("competency-list");
+  data.competencies.forEach(function(c){
+    var card = el("div", "competency-card");
+    var top = el("div", "competency-top");
+    top.appendChild(el("div", "competency-name", c.name));
+    top.appendChild(el("div", "competency-score", c.percentage + "%"));
+    card.appendChild(top);
+    var track = el("div", "mini-track"); var fill = el("div", "mini-fill"); fill.style.width = c.percentage + "%"; track.appendChild(fill); card.appendChild(track);
+    card.appendChild(el("div", "competency-desc", c.description));
+    var indicators = el("div", "indicator-row");
+    if(c.strength){ indicators.appendChild(el("div", "indicator strength", '<span class="dot"></span> Strength Area')); }
+    else if(c.percentage < 75){ indicators.appendChild(el("div", "indicator weakness", '<span class="dot"></span> Development Focus')); }
+    card.appendChild(indicators);
+    list.appendChild(card);
+  });
+}
+function renderQuestionAnalysis(data){
+  var container = document.getElementById("question-analysis");
+  data.questionAnalysis.forEach(function(section){
+    var wrap = el("div", "qa-section");
+    wrap.appendChild(el("div", "qa-section-title", section.section));
+    var table = el("table", "qa-table");
+    table.innerHTML = '<thead><tr><th class="q-col">Question</th><th class="a-col">Selected Answer</th><th class="score-col">Score (%)</th></tr></thead>';
+    var tbody = el("tbody");
+    section.questions.forEach(function(q){
+      var tr = el("tr", "qa-main-row");
+      tr.appendChild(el("td", "q-col", q.question));
+      tr.appendChild(el("td", "a-col", q.answer));
+      tr.appendChild(el("td", "score-col", q.score === null ? "N/A" : q.score + "%"));
+      tbody.appendChild(tr);
+
+      var detailRow = el("tr", "qa-detail-row");
+      var detailCell = el("td", "qa-detail-cell");
+      detailCell.colSpan = 3;
+      var stack = el("div", "qa-note-stack");
+      var evidence = el("div", "qa-note-block");
+      evidence.appendChild(el("div", "qa-note-label", "Narrative Evidence"));
+      evidence.appendChild(el("div", "qa-note-body", q.comments));
+      stack.appendChild(evidence);
+      var aiBlock = el("div", "qa-note-block");
+      aiBlock.appendChild(el("div", "qa-note-label", "AI Summary"));
+      aiBlock.appendChild(el("div", "qa-note-body", q.aiObservation));
+      stack.appendChild(aiBlock);
+      detailCell.appendChild(stack);
+      detailRow.appendChild(detailCell);
+      tbody.appendChild(detailRow);
+    });
+    table.appendChild(tbody); wrap.appendChild(table); container.appendChild(wrap);
+  });
+}
+function renderStrengthsImprovements(data){
+  var strengthsList = document.getElementById("strengths-list");
+  data.strengths.forEach(function(s){
+    var block = el("div", "item-block");
+    block.appendChild(el("div", "item-title", s.title));
+    block.appendChild(el("div", "item-field", '<span class="field-label">Evidence</span>' + s.evidence));
+    block.appendChild(el("div", "item-field", '<span class="field-label">Behaviors</span>' + s.behaviors));
+    block.appendChild(el("div", "item-field", '<span class="field-label">Impact</span>' + s.impact));
+    strengthsList.appendChild(block);
+  });
+  var improvementsList = document.getElementById("improvements-list");
+  data.improvements.forEach(function(i){
+    var block2 = el("div", "item-block");
+    block2.appendChild(el("div", "item-title", i.title));
+    block2.appendChild(el("div", "item-field", '<span class="field-label">Reason</span>' + i.reason));
+    block2.appendChild(el("div", "item-field", '<span class="field-label">Suggested Action</span>' + i.action));
+    block2.appendChild(el("div", "item-field", '<span class="field-label">Expected Outcome</span>' + i.outcome));
+    improvementsList.appendChild(block2);
+  });
+}
+function renderDevelopmentPlan(data){
+  var plan = data.developmentPlan;
+  var row = document.getElementById("plan-row");
+  function planColumn(title, timeframe, items){
+    var col = el("div", "plan-col");
+    var heading = el("div", "plan-heading");
+    heading.appendChild(el("div", "title-md", title));
+    heading.appendChild(el("div", "timeframe", timeframe));
+    col.appendChild(heading);
+    var ol = el("ol"); items.forEach(function(i){ ol.appendChild(el("li", null, i)); }); col.appendChild(ol);
+    return col;
+  }
+  row.appendChild(planColumn("Immediate Actions", "NEXT 30 DAYS", plan.immediate));
+  row.appendChild(planColumn("Medium-Term Goals", "90 DAYS", plan.mediumTerm));
+  row.appendChild(planColumn("Long-Term Development", "12+ MONTHS", plan.longTerm));
+  var learningList = document.getElementById("plan-learning");
+  plan.learning.forEach(function(l){ learningList.appendChild(el("li", null, l)); });
+  var coaching = document.getElementById("plan-coaching");
+  plan.coachingAreas.forEach(function(c){ coaching.appendChild(el("div", "coaching-tag", c)); });
+  setText("plan-advice", plan.leadershipAdvice);
+}
+function renderFinalSummary(data){
+  var s = data.summary; var f = data.finalSummary; var m = data.meta;
+  setText("final-grade", s.grade);
+  setText("final-score-sub", s.overallScore + "% - " + m.cycleName.toUpperCase());
+  setText("final-category", s.category);
+  setText("final-conclusion", f.conclusion);
+  setText("final-recap", f.recap);
+  setText("final-ai-summary", f.aiSummary);
+  setText("final-prepared-by", m.reportPreparedBy);
+  setText("final-generated", m.generatedDate);
+  setText("final-confidential-notice", f.confidentialNotice);
+}
+function render(data){
+  renderCoverAndBands(data);
+  renderExecutiveSummary(data);
+  renderBarChart(data);
+  renderPieChart(data);
+  renderRadarChart(data);
+  renderOverviewMetrics(data);
+  renderCompetencies(data);
+  renderQuestionAnalysis(data);
+  renderStrengthsImprovements(data);
+  renderDevelopmentPlan(data);
+  renderFinalSummary(data);
+  document.body.setAttribute("data-render-status", "complete");
+}
+document.addEventListener("DOMContentLoaded", function(){ render(window.REPORT_DATA); });
+</script>
+</body>
+</html>

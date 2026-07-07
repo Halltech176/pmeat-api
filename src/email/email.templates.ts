@@ -603,10 +603,15 @@ function escapeHtml(value: string): string {
 }
 
 function renderString(template: string, context: TemplateContext): string {
-  const withSections = template.replace(
-    /{{#\s*([\w]+)\s*}}([\s\S]*?){{\/\s*\1\s*}}/g,
-    (_, key: string, body: string) => (context[key] ? body : ''),
-  );
+  let withSections = template;
+  const sectionPattern = /{{#\s*([\w]+)\s*}}([\s\S]*?){{\/\s*\1\s*}}/g;
+  while (sectionPattern.test(withSections)) {
+    sectionPattern.lastIndex = 0;
+    withSections = withSections.replace(
+      sectionPattern,
+      (_, key: string, body: string) => (context[key] ? body : ''),
+    );
+  }
 
   return withSections
     .replace(/{{{\s*([\w]+)\s*}}}/g, (_, key: string) => context[key] ?? '')

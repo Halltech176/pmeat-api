@@ -126,6 +126,8 @@ describe('Email templates', () => {
     expect(reminder.html).toContain(
       'feedback requests are still pending for 2 Partnership Managers',
     );
+    expect(reminder.html).not.toContain('{{#hasMultipleFeedbackPms}}');
+    expect(reminder.html).not.toContain('{{#daysRemainingIs3}}');
   });
 
   it('renders consolidated overdue cycle reminders for admins', () => {

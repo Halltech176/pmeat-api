@@ -14,7 +14,10 @@ export const ExportRepository = {
     });
   },
 
-  complete(id: string, input: { filename: string; contentType: string; storedFileId?: string | null }) {
+  complete(
+    id: string,
+    input: { filename: string; contentType: string; storedFileId?: string | null },
+  ) {
     return prisma.reportExport.update({
       where: { id },
       data: {

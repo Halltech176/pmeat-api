@@ -582,7 +582,7 @@ function orderedCycleQuestions(attempt: IAssessmentAttempt): Record<string, unkn
     .flatMap((section): Record<string, unknown>[] => {
       const safeSection = section as Record<string, unknown>;
       return Array.isArray(safeSection.questions)
-        ? safeSection.questions.map((question) => question as Record<string, unknown>)  
+        ? safeSection.questions.map((question) => question as Record<string, unknown>)
         : [];
     });
 }

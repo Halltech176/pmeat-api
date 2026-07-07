@@ -1,7 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { chromium } from 'playwright';
-import { normalizeResponseScore, parsePhiAllocation } from '../assessment-scoring/assessment-scoring';
+import {
+  normalizeResponseScore,
+  parsePhiAllocation,
+} from '../assessment-scoring/assessment-scoring';
 import { ReportRepository } from './report.repository';
 
 type Report = NonNullable<Awaited<ReturnType<typeof ReportRepository.findById>>>;
@@ -82,7 +85,9 @@ function trendLabel(direction: 'up' | 'down' | 'flat'): string {
 
 function parseAnswer(response: Response): string {
   if (response.selectedOptionValue) {
-    const option = response.question.options.find((item) => item.value === response.selectedOptionValue);
+    const option = response.question.options.find(
+      (item) => item.value === response.selectedOptionValue,
+    );
     return option?.label ?? response.selectedOptionValue;
   }
   if (response.selectedOptionValues?.length) {
@@ -298,7 +303,11 @@ export function buildReportTemplateData(
       ],
       pieChart: [
         { label: 'Self Assessment', value: phi.PM ?? 40, color: '#2B2D31' },
-        { label: 'Stakeholder Assessment', value: (phi.BA ?? 0) + (phi.LCI ?? 0), color: '#B7B4AC' },
+        {
+          label: 'Stakeholder Assessment',
+          value: (phi.BA ?? 0) + (phi.LCI ?? 0),
+          color: '#B7B4AC',
+        },
       ],
       radar: report.competencies.slice(0, 8).map((item) => ({
         axis: shortAxisLabel(item.competencyName),

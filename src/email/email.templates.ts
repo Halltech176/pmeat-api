@@ -607,9 +607,8 @@ function renderString(template: string, context: TemplateContext): string {
   const sectionPattern = /{{#\s*([\w]+)\s*}}([\s\S]*?){{\/\s*\1\s*}}/g;
   while (sectionPattern.test(withSections)) {
     sectionPattern.lastIndex = 0;
-    withSections = withSections.replace(
-      sectionPattern,
-      (_, key: string, body: string) => (context[key] ? body : ''),
+    withSections = withSections.replace(sectionPattern, (_, key: string, body: string) =>
+      context[key] ? body : '',
     );
   }
 

@@ -11,10 +11,7 @@ import { AuditLogService } from '../audit-logs/audit-log.service';
 import { parseClassificationThresholds } from '../assessment-scoring/assessment-scoring';
 import { CreateExportDto } from './report.dto';
 import { ExportRepository } from './export.repository';
-import {
-  buildTemplatePayloadForReport,
-  renderPdfFromHtmlTemplate,
-} from './report-html-renderer';
+import { buildTemplatePayloadForReport, renderPdfFromHtmlTemplate } from './report-html-renderer';
 import { ReportService } from './report.service';
 
 type Scope = { actorId: string; actorRoles?: RoleName[] };
@@ -786,10 +783,8 @@ async function artifact(report: Report, format: ExportFormat, hideEvidence: bool
   }
   const hideScores = hideEvidence;
   try {
-    const payload = await buildTemplatePayloadForReport(
-      report,
-      hideScores,
-      (classification) => resultClassificationLabel(report, classification),
+    const payload = await buildTemplatePayloadForReport(report, hideScores, (classification) =>
+      resultClassificationLabel(report, classification),
     );
     return {
       filename: `${base}.pdf`,

@@ -11,7 +11,8 @@ model StoredFile {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  uploadedBy User? @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedBy   User?          @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  reportExports ReportExport[] @relation("ReportExportStoredFile")
 
   @@index([category, createdAt])
   @@index([uploadedById, createdAt])

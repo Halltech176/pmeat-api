@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import path from 'path';
+import { Readable } from 'stream';
 import { Upload } from '@aws-sdk/lib-storage';
 import { S3Client } from '@aws-sdk/client-s3';
 import { v2 as cloudinary } from 'cloudinary';
@@ -45,6 +46,8 @@ type StorageProvider = {
     input: StorageUploadInput,
   ): Promise<{ url: string; key: string; provider: UploadedFileResult['provider'] }>;
 };
+
+const mockStorage = new Map<string, { buffer: Buffer; contentType: string }>();
 
 function sanitizePathSegment(value: string): string {
   return value
@@ -146,7 +149,8 @@ function ensureStorageUrl(baseUrl: string | undefined, key: string): string {
 }
 
 const mockProvider: StorageProvider = {
-  async upload({ key }) {
+  async upload({ file, key }) {
+    mockStorage.set(key, { buffer: Buffer.from(file.buffer), contentType: file.mimetype });
     return {
       url: `https://mock-storage.local/${key}`,
       key,
@@ -274,6 +278,32 @@ function resolveStorageProvider(): StorageProvider {
 const storageProvider = resolveStorageProvider();
 
 export const FileService = {
+  async uploadBuffer(
+    input: {
+      buffer: Buffer;
+      originalName: string;
+      contentType: string;
+      category: UploadCategory;
+      target: UploadTarget;
+    },
+    options?: { uploadedById?: string },
+  ): Promise<UploadedFileResult> {
+    const file = {
+      fieldname: 'file',
+      originalname: input.originalName,
+      encoding: '7bit',
+      mimetype: input.contentType,
+      size: input.buffer.length,
+      buffer: input.buffer,
+      stream: Readable.from(input.buffer),
+      destination: '',
+      filename: input.originalName,
+      path: '',
+    } as unknown as Express.Multer.File;
+    const [uploaded] = await this.uploadFiles([file], input.category, input.target, options);
+    return uploaded;
+  },
+
   async uploadFiles(
     files: Express.Multer.File[],
     category: UploadCategory,
@@ -316,5 +346,9 @@ export const FileService = {
     const file = await FileRepository.findById(id);
     if (!file) throw NotFoundError('File not found');
     return file;
+  },
+
+  getMockFileBuffer(key: string): Buffer | null {
+    return mockStorage.get(key)?.buffer ?? null;
   },
 };

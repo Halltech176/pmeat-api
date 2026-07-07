@@ -127,6 +127,29 @@ async function ensureAssessmentSchema() {
       END IF;
     END $$;
   `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "report_exports"
+    ADD COLUMN IF NOT EXISTS "stored_file_id" UUID;
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "report_exports_stored_file_id_idx"
+    ON "report_exports"("stored_file_id");
+  `);
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'report_exports_stored_file_id_fkey'
+      ) THEN
+        ALTER TABLE "report_exports"
+        ADD CONSTRAINT "report_exports_stored_file_id_fkey"
+        FOREIGN KEY ("stored_file_id") REFERENCES "stored_files"("id")
+        ON DELETE SET NULL ON UPDATE CASCADE;
+      END IF;
+    END $$;
+  `);
 }
 
 beforeAll(async () => {

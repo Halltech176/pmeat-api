@@ -9,6 +9,7 @@ import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { AuditLogService } from '../audit-logs/audit-log.service';
 import { parseClassificationThresholds } from '../assessment-scoring/assessment-scoring';
+import { FileService } from '../files/file.service';
 import { CreateExportDto } from './report.dto';
 import { ExportRepository } from './export.repository';
 import { buildTemplatePayloadForReport, renderPdfFromHtmlTemplate } from './report-html-renderer';
@@ -837,6 +838,30 @@ async function sendExportEmail(
   });
 }
 
+async function storeExportArtifact(
+  report: Report,
+  output: { filename: string; contentType: string; data: Buffer },
+  scope: Scope,
+) {
+  return FileService.uploadBuffer(
+    {
+      buffer: output.data,
+      originalName: output.filename,
+      contentType: output.contentType,
+      category: 'document',
+      target: {
+        folder: `reports/exports/${safeName(report.assessmentCycle.name)}`,
+        fileNamePrefix: `${safeName(report.pm.firstName)}-${safeName(report.pm.lastName)}-${safeName(output.filename)}`,
+      },
+    },
+    { uploadedById: scope.actorId },
+  );
+}
+
+type DownloadResult =
+  | { kind: 'buffer'; data: Buffer; filename: string; contentType: string }
+  | { kind: 'redirect'; url: string };
+
 export const ExportService = {
   async create(dto: CreateExportDto, scope: Scope) {
     const report = await ReportService.getById(dto.assessmentResultId, scope);
@@ -850,12 +875,12 @@ export const ExportService = {
         dto.format,
         Boolean(scope.actorRoles?.includes(RoleNames.PM)),
       );
-      const completed = await ExportRepository.complete(
-        record.id,
-        output.filename,
-        output.contentType,
-        output.data,
-      );
+      const storedFile = await storeExportArtifact(report, output, scope);
+      const completed = await ExportRepository.complete(record.id, {
+        filename: output.filename,
+        contentType: output.contentType,
+        storedFileId: storedFile.id,
+      });
       await sendExportEmail(report, output, scope, dto.format);
       await AuditLogService.saveAsync({
         actorId: scope.actorId,
@@ -891,16 +916,34 @@ export const ExportService = {
     return record;
   },
 
-  async download(id: string, scope: Scope) {
+  async download(id: string, scope: Scope): Promise<DownloadResult> {
     const record = await this.get(id, scope);
-    if (
-      record.status !== 'COMPLETED' ||
-      !record.fileData ||
-      !record.filename ||
-      !record.contentType
-    ) {
+    if (record.status !== 'COMPLETED' || !record.filename || !record.contentType) {
       throw UnprocessableError('The report export is not ready for download.');
     }
-    return record;
+    if (record.storedFile?.url) {
+      if (record.storedFile.provider === 'mock') {
+        const buffer = FileService.getMockFileBuffer(record.storedFile.key);
+        if (!buffer) {
+          throw UnprocessableError('The report export file is not available for download.');
+        }
+        return {
+          kind: 'buffer',
+          data: buffer,
+          filename: record.filename,
+          contentType: record.contentType,
+        };
+      }
+      return { kind: 'redirect', url: record.storedFile.url };
+    }
+    if (!record.fileData) {
+      throw UnprocessableError('The report export file is not available for download.');
+    }
+    return {
+      kind: 'buffer',
+      data: Buffer.from(record.fileData),
+      filename: record.filename,
+      contentType: record.contentType,
+    };
   },
 };

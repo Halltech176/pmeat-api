@@ -14,14 +14,15 @@ export const ExportRepository = {
     });
   },
 
-  complete(id: string, filename: string, contentType: string, fileData: Buffer) {
+  complete(id: string, input: { filename: string; contentType: string; storedFileId?: string | null }) {
     return prisma.reportExport.update({
       where: { id },
       data: {
         status: 'COMPLETED',
-        filename,
-        contentType,
-        fileData: Uint8Array.from(fileData),
+        filename: input.filename,
+        contentType: input.contentType,
+        fileData: null,
+        storedFile: input.storedFileId ? { connect: { id: input.storedFileId } } : undefined,
         completedAt: new Date(),
         failureReason: null,
       },
@@ -33,6 +34,16 @@ export const ExportRepository = {
         status: true,
         filename: true,
         contentType: true,
+        storedFileId: true,
+        storedFile: {
+          select: {
+            id: true,
+            provider: true,
+            key: true,
+            url: true,
+            size: true,
+          },
+        },
         completedAt: true,
         createdAt: true,
       },
@@ -49,7 +60,18 @@ export const ExportRepository = {
   findById(id: string) {
     return prisma.reportExport.findUnique({
       where: { id },
-      include: { assessmentResult: { select: { pmId: true } } },
+      include: {
+        assessmentResult: { select: { pmId: true } },
+        storedFile: {
+          select: {
+            id: true,
+            provider: true,
+            key: true,
+            url: true,
+            size: true,
+          },
+        },
+      },
     });
   },
 
@@ -71,6 +93,16 @@ export const ExportRepository = {
       status: true,
       filename: true,
       contentType: true,
+      storedFileId: true,
+      storedFile: {
+        select: {
+          id: true,
+          provider: true,
+          key: true,
+          url: true,
+          size: true,
+        },
+      },
       failureReason: true,
       completedAt: true,
       createdAt: true,

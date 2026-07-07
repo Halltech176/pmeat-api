@@ -198,6 +198,17 @@ describe('Report, workspace, analytics, and export routes', () => {
       .set('Idempotency-Key', 'report-export-pdf')
       .send({ assessmentResultId: result.id, format: 'PDF' })
       .expect(201);
+    expect(exported.body.data).toEqual(
+      expect.objectContaining({
+        storageUrl: expect.stringContaining('mock-storage.local/'),
+        previewUrl: expect.stringContaining(
+          `/api/v1/report-exports/${exported.body.data.id}/download?disposition=inline`,
+        ),
+        downloadUrl: expect.stringContaining(
+          `/api/v1/report-exports/${exported.body.data.id}/download`,
+        ),
+      }),
+    );
 
     const pdfDownload = await request(app)
       .get(`/api/v1/report-exports/${exported.body.data.id}/download`)
@@ -275,6 +286,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       .set('Idempotency-Key', 'report-export-json-private')
       .send({ assessmentResultId: result.id, format: 'JSON' })
       .expect(201);
+    expect(jsonExport.body.data.storageUrl).toContain('mock-storage.local/');
 
     await request(app)
       .get(`/api/v1/report-exports/${jsonExport.body.data.id}/download`)

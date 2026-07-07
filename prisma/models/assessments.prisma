@@ -542,6 +542,7 @@ model ReportExport {
   assessmentCycleId  String?      @map("assessment_cycle_id") @db.Uuid
   assessmentResultId String?      @map("assessment_result_id") @db.Uuid
   requestedById      String       @map("requested_by_id") @db.Uuid
+  storedFileId       String?      @map("stored_file_id") @db.Uuid
   format             ExportFormat
   status             ExportStatus @default(PENDING)
   filename           String?
@@ -554,9 +555,11 @@ model ReportExport {
   assessmentCycle  AssessmentCycle?  @relation(fields: [assessmentCycleId], references: [id], onDelete: Cascade)
   assessmentResult AssessmentResult? @relation(fields: [assessmentResultId], references: [id], onDelete: Cascade)
   requestedBy      User              @relation("ReportExportRequestedBy", fields: [requestedById], references: [id], onDelete: Cascade)
+  storedFile       StoredFile?       @relation("ReportExportStoredFile", fields: [storedFileId], references: [id], onDelete: SetNull)
 
   @@index([requestedById, status, createdAt])
   @@index([assessmentResultId])
   @@index([assessmentCycleId])
+  @@index([storedFileId])
   @@map("report_exports")
 }

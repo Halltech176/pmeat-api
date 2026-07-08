@@ -76,6 +76,8 @@ function restrictedProjection(value: RecordValue, includeEvidence: boolean): Rec
       'id',
       'name',
       'frequency',
+      'period',
+      'year',
       'startDate',
       'endDate',
       'reviewEndDate',

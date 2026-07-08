@@ -210,6 +210,8 @@ describe('Analytics routes', () => {
       data: {
         name: 'Analytics Flow Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q2',
+        year: 2026,
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
@@ -294,6 +296,8 @@ describe('Analytics routes', () => {
       data: {
         name: 'Analytics Regional Flow Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q2',
+        year: 2026,
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
@@ -353,6 +357,8 @@ describe('Analytics routes', () => {
       data: {
         name: 'Analytics Insight Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q2',
+        year: 2026,
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
@@ -445,6 +451,8 @@ describe('Analytics routes', () => {
       data: {
         name: 'Self Result Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q2',
+        year: 2026,
         startDate: new Date('2026-06-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T23:59:59.999Z'),
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),

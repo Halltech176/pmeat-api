@@ -17,6 +17,8 @@ export const reportInclude = {
       id: true,
       name: true,
       frequency: true,
+      period: true,
+      year: true,
       startDate: true,
       endDate: true,
       reviewEndDate: true,

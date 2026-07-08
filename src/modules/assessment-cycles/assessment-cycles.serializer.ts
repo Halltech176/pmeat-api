@@ -36,6 +36,8 @@ export function serializeAssessmentCycle(
     description: cycle.description,
     frequency: cycle.frequency,
     creationMode: cycle.creationMode,
+    period: cycle.period,
+    year: cycle.year,
     startDate: cycle.startDate,
     endDate: cycle.endDate,
     frontendUrl: cycle.frontendUrl ?? null,

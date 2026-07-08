@@ -347,6 +347,8 @@ describe('AssessmentTemplate routes', () => {
       data: {
         name: `Locked Builder Cycle ${suffix}`,
         frequency: 'QUARTERLY',
+        period: 'Q3',
+        year: new Date(Date.now() + 86_400_000).getUTCFullYear(),
         startDate: new Date(Date.now() + 86_400_000),
         endDate: new Date(Date.now() + 172_800_000),
         roleTemplateIds: { PM: created.body.data.id },
@@ -598,6 +600,8 @@ describe('AssessmentTemplate routes', () => {
       data: {
         name: `Scheduled Template Cycle ${suffix}`,
         frequency: 'QUARTERLY',
+        period: 'Q3',
+        year: new Date(Date.now() + 86_400_000).getUTCFullYear(),
         startDate: new Date(Date.now() + 86_400_000),
         endDate: new Date(Date.now() + 172_800_000),
         roleTemplateIds: { PM: created.body.data.id },
@@ -631,6 +635,8 @@ describe('AssessmentTemplate routes', () => {
         {
           name: `Clone Route Q1 ${suffix}`,
           frequency: 'QUARTERLY',
+          period: 'Q3',
+          year: new Date(Date.now() + 86_400_000).getUTCFullYear(),
           startDate: new Date(Date.now() + 86_400_000),
           endDate: new Date(Date.now() + 172_800_000),
           roleTemplateIds: { PM: created.body.data.id },
@@ -641,6 +647,8 @@ describe('AssessmentTemplate routes', () => {
         {
           name: `Clone Route Q2 ${suffix}`,
           frequency: 'QUARTERLY',
+          period: 'Q3',
+          year: new Date(Date.now() + 259_200_000).getUTCFullYear(),
           startDate: new Date(Date.now() + 259_200_000),
           endDate: new Date(Date.now() + 345_600_000),
           roleTemplateIds: { PM: created.body.data.id },

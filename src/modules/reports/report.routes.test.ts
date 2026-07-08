@@ -34,6 +34,8 @@ describe('Report, workspace, analytics, and export routes', () => {
       data: {
         name: 'Report Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q3',
+        year: new Date(Date.now() - 172_800_000).getUTCFullYear(),
         startDate: new Date(Date.now() - 172_800_000),
         endDate: new Date(Date.now() - 86_400_000),
         reviewEndDate: new Date(Date.now() + 86_400_000),
@@ -327,6 +329,8 @@ describe('Report, workspace, analytics, and export routes', () => {
       data: {
         name: 'Generated Report Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q3',
+        year: new Date(Date.now() - 172_800_000).getUTCFullYear(),
         startDate: new Date(Date.now() - 172_800_000),
         endDate: new Date(Date.now() - 86_400_000),
         reviewEndDate: new Date(Date.now() + 86_400_000),
@@ -492,6 +496,8 @@ describe('Report, workspace, analytics, and export routes', () => {
       data: {
         name: 'Active Commentary Cycle',
         frequency: 'QUARTERLY',
+        period: 'Q3',
+        year: new Date(Date.now() - 86_400_000).getUTCFullYear(),
         startDate: new Date(Date.now() - 86_400_000),
         endDate: new Date(Date.now() + 86_400_000),
         reviewEndDate: new Date(Date.now() + 172_800_000),

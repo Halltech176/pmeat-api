@@ -43,6 +43,8 @@ describe('report html renderer payload', () => {
       },
       assessmentCycle: {
         name: 'Q2 2026',
+        period: 'Q2',
+        year: 2026,
         startDate: new Date('2026-04-01T00:00:00.000Z'),
         endDate: new Date('2026-06-30T00:00:00.000Z'),
         phiAllocation: { PM: 40, BA: 30, LCI: 30 },
@@ -98,6 +100,7 @@ describe('report html renderer payload', () => {
 
     expect(payload.summary.kpis.overallScore).toBe('82.0%');
     expect(payload.summary.kpis.selfScore).toBe('75.0%');
+    expect(payload.meta.period).toBe('Q2 2026');
     expect(payload.competencies[0]).toEqual(
       expect.objectContaining({
         percentage: 82,

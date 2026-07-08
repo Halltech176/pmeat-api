@@ -8,7 +8,13 @@ const report = {
   overallClassification: 'STRONG',
   sourceSnapshot: { private: true },
   newlyAddedPrivateField: 'must-not-leak',
-  assessmentCycle: { id: 'cycle-id', name: 'Cycle', internalField: 'private' },
+  assessmentCycle: {
+    id: 'cycle-id',
+    name: 'Cycle',
+    period: 'Q2',
+    year: 2026,
+    internalField: 'private',
+  },
   pm: { id: 'pm-id', firstName: 'PM', password: 'private' },
   competencies: [
     {
@@ -33,6 +39,7 @@ describe('report serializer', () => {
     expect(result).not.toHaveProperty('sourceSnapshot');
     expect(result).not.toHaveProperty('newlyAddedPrivateField');
     expect(result.assessmentCycle).not.toHaveProperty('internalField');
+    expect(result.assessmentCycle).toMatchObject({ period: 'Q2', year: 2026 });
     expect(result.pm).not.toHaveProperty('password');
     expect((result.insights as Array<Record<string, unknown>>)[0]).not.toHaveProperty('evidence');
     expect((result.risks as Array<Record<string, unknown>>)[0]).not.toHaveProperty('evidence');

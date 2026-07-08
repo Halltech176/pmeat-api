@@ -60,7 +60,29 @@ async function ensureAssessmentSchema() {
   await prisma.$executeRawUnsafe(`
     ALTER TABLE "assessment_cycles"
     ADD COLUMN IF NOT EXISTS "phi_allocation" JSONB NOT NULL DEFAULT '{"LCI":40,"BA":30,"PM":30}',
-    ADD COLUMN IF NOT EXISTS "grade_bands" JSONB NOT NULL DEFAULT '[{"minScore":90,"maxScore":100,"grade":"A","label":"Excellent"},{"minScore":80,"maxScore":89.99,"grade":"B","label":"Very Good"},{"minScore":70,"maxScore":79.99,"grade":"C","label":"Good"},{"minScore":60,"maxScore":69.99,"grade":"D","label":"Fair"},{"minScore":0,"maxScore":59.99,"grade":"E","label":"Needs Improvement"}]';
+    ADD COLUMN IF NOT EXISTS "grade_bands" JSONB NOT NULL DEFAULT '[{"minScore":90,"maxScore":100,"grade":"A","label":"Excellent"},{"minScore":80,"maxScore":89.99,"grade":"B","label":"Very Good"},{"minScore":70,"maxScore":79.99,"grade":"C","label":"Good"},{"minScore":60,"maxScore":69.99,"grade":"D","label":"Fair"},{"minScore":0,"maxScore":59.99,"grade":"E","label":"Needs Improvement"}]',
+    ADD COLUMN IF NOT EXISTS "period" TEXT,
+    ADD COLUMN IF NOT EXISTS "year" INTEGER;
+  `);
+  await prisma.$executeRawUnsafe(`
+    UPDATE "assessment_cycles"
+    SET
+      "period" = CASE
+        WHEN "frequency" = 'ANNUAL' THEN 'Year'
+        WHEN "frequency" = 'HALF_YEARLY' AND EXTRACT(MONTH FROM "start_date") <= 6 THEN 'H1'
+        WHEN "frequency" = 'HALF_YEARLY' AND EXTRACT(MONTH FROM "start_date") > 6 THEN 'H2'
+        WHEN EXTRACT(MONTH FROM "start_date") <= 3 THEN 'Q1'
+        WHEN EXTRACT(MONTH FROM "start_date") <= 6 THEN 'Q2'
+        WHEN EXTRACT(MONTH FROM "start_date") <= 9 THEN 'Q3'
+        ELSE 'Q4'
+      END,
+      "year" = EXTRACT(YEAR FROM "start_date")::INTEGER
+    WHERE "period" IS NULL OR "year" IS NULL;
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "assessment_cycles"
+    ALTER COLUMN "period" SET NOT NULL,
+    ALTER COLUMN "year" SET NOT NULL;
   `);
   await prisma.$executeRawUnsafe(`
     ALTER TABLE "assessment_template_questions"

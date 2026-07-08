@@ -87,6 +87,8 @@ async function cycleContext(
     data: {
       name: `Template Cycle ${suffix}`,
       frequency: 'QUARTERLY',
+      period: 'Q3',
+      year: new Date(Date.now() + 86_400_000).getUTCFullYear(),
       startDate: new Date(Date.now() + 86_400_000),
       endDate: new Date(Date.now() + 172_800_000),
       roleTemplateIds: { PM: templateId },

@@ -146,6 +146,8 @@ describe('AssessmentCycle routes', () => {
     );
     expect(created.body.data.classificationThresholds).toBeUndefined();
     expect(created.body.data.status).toBe('DRAFT');
+    expect(created.body.data.period).toBe('Q3');
+    expect(created.body.data.year).toBe(new Date(created.body.data.startDate).getUTCFullYear());
     expect(created.body.data.frontendUrl).toBe('https://portal.example.com/custom-assessment');
 
     await request(app)
@@ -230,6 +232,7 @@ describe('AssessmentCycle routes', () => {
       .expect(201);
 
     expect(lightweightDraft.body.data.creationMode).toBe('TEMPLATE_BASED');
+    expect(lightweightDraft.body.data.period).toBe('Q3');
     expect(lightweightDraft.body.data.targetRoles).toEqual([]);
 
     await request(app)

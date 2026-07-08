@@ -99,6 +99,8 @@ model AssessmentCycle {
   description              String?
   frequency                CycleFrequency
   creationMode             CycleCreationMode @default(TEMPLATE_BASED) @map("creation_mode")
+  period                   String
+  year                     Int
   startDate                DateTime          @map("start_date")
   endDate                  DateTime          @map("end_date")
   frontendUrl              String?           @map("frontend_url")
@@ -141,6 +143,8 @@ model AssessmentCycle {
 
   @@index([status])
   @@index([frequency])
+  @@index([period])
+  @@index([year])
   @@index([startDate])
   @@index([endDate])
   @@index([createdById])

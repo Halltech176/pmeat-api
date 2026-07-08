@@ -29,6 +29,10 @@ import {
 import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
 
 type CreateCycleData = CreateAssessmentCycleDto & { createdById: string };
+type PersistedCreateCycleData = Omit<CreateCycleData, 'period' | 'year'> & {
+  period: string;
+  year: number;
+};
 type UpdateCycleData = UpdateAssessmentCycleDto & {
   status?: IAssessmentCycle['status'];
   publishedAt?: Date;
@@ -590,7 +594,7 @@ export const AssessmentCycleRepository = {
     return { data, meta: QueryBuilder.withTotals(query.meta, total) };
   },
 
-  async create(data: CreateCycleData): Promise<IAssessmentCycle> {
+  async create(data: PersistedCreateCycleData): Promise<IAssessmentCycle> {
     const {
       status = 'DRAFT',
       sections,

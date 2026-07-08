@@ -879,6 +879,8 @@ describe('AssessmentAttempt routes', () => {
         description: 'Previous cycle for result breakdown comparison',
         frequency: 'QUARTERLY',
         creationMode: 'CUSTOM',
+        period: 'Q2',
+        year: new Date(Date.now() - 14 * 86_400_000).getUTCFullYear(),
         startDate: new Date(Date.now() - 14 * 86_400_000),
         endDate: new Date(Date.now() - 7 * 86_400_000),
         reviewEndDate: new Date(Date.now() - 6 * 86_400_000),

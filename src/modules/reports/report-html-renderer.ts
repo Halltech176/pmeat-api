@@ -59,6 +59,16 @@ function periodLabel(startDate: Date, endDate: Date): string {
   return `${toDateLabel(startDate)} - ${toDateLabel(endDate)}`;
 }
 
+function cyclePeriodLabel(cycle: {
+  period?: string | null;
+  year?: number | null;
+  startDate: Date;
+  endDate: Date;
+}): string {
+  if (cycle.period && cycle.year) return `${cycle.period} ${cycle.year}`;
+  return periodLabel(cycle.startDate, cycle.endDate);
+}
+
 function sanitizeReportText(value?: string | null): string {
   if (!value) return '';
   return value
@@ -260,7 +270,7 @@ export function buildReportTemplateData(
       department,
       region,
       supervisorName,
-      period: periodLabel(report.assessmentCycle.startDate, report.assessmentCycle.endDate),
+      period: cyclePeriodLabel(report.assessmentCycle),
       generatedDate,
       companyName: 'PMEAT',
       reportPreparedBy: 'PMEAT Performance Intelligence',

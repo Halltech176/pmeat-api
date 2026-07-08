@@ -122,6 +122,8 @@ describe('AssessmentCycleService', () => {
     );
 
     expect(created.status).toBe('DRAFT');
+    expect(created.period).toBe('Q3');
+    expect(created.year).toBe(daysFromNow(10).getUTCFullYear());
     expect(created.roleTemplateIds).toEqual({ PM: template.id });
     expect(created.targetRoles).toEqual([RoleNames.PM]);
     expect(BackgroundJobService.recordedEvents()[0]?.event).toBe(
@@ -148,6 +150,8 @@ describe('AssessmentCycleService', () => {
     );
 
     expect(created.status).toBe('DRAFT');
+    expect(created.period).toBe('Q3');
+    expect(created.year).toBe(daysFromNow(10).getUTCFullYear());
     expect(created.roleTemplateIds).toEqual({});
 
     await expect(

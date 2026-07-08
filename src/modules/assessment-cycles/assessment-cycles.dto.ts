@@ -3,6 +3,11 @@ import { RoleNames, RoleName } from '../../common/constants/app.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 import { descriptionSchema, labelSchema, urlSchema } from '../../common/validation/common.schemas';
 import {
+  currentCycleYearMinimum,
+  CyclePeriods,
+  CyclePeriod,
+} from './assessment-cycle-period';
+import {
   createAssessmentTemplateQuestionSchema,
   createAssessmentTemplateQuestionsSchema,
   updateAssessmentTemplateQuestionSchema,
@@ -32,6 +37,13 @@ const isoDateSchema = z.preprocess((value) => {
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? value : date;
 }, z.date());
+const cycleYearMinimum = currentCycleYearMinimum();
+const cycleYearSchema = z.preprocess((value) => {
+  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
+  return value;
+}, z.number().int().min(cycleYearMinimum, {
+  message: `Assessment cycle year cannot be earlier than ${cycleYearMinimum}.`,
+}));
 
 const draftTargetRolesSchema = z
   .array(z.enum(AssessableRoles))
@@ -131,6 +143,8 @@ export const createAssessmentCycleSchema = z
     name: labelSchema,
     description: descriptionSchema.optional(),
     frequency: z.enum(CycleFrequencies),
+    period: z.enum(CyclePeriods).optional(),
+    year: cycleYearSchema.optional(),
     startDate: isoDateSchema,
     endDate: isoDateSchema,
     creationMode: z.enum(CycleCreationModes).optional().default('TEMPLATE_BASED'),
@@ -250,6 +264,8 @@ export const updateAssessmentCycleSchema = z
     name: labelSchema.optional(),
     description: descriptionSchema.optional().nullable(),
     frequency: z.enum(CycleFrequencies).optional(),
+    period: z.enum(CyclePeriods).optional(),
+    year: cycleYearSchema.optional(),
     startDate: isoDateSchema.optional(),
     endDate: isoDateSchema.optional(),
     frontendUrl: urlSchema.optional().nullable(),
@@ -367,6 +383,8 @@ export const listAssessmentCyclesQuerySchema = z
     status: z.enum(CycleStatuses).optional(),
     frequency: z.enum(CycleFrequencies).optional(),
     creationMode: z.enum(CycleCreationModes).optional(),
+    period: z.enum(CyclePeriods).optional(),
+    year: z.string().regex(/^\d+$/).optional(),
     templateId: uuidSchema.optional(),
     createdById: uuidSchema.optional(),
     regionId: uuidSchema.optional(),
@@ -399,6 +417,8 @@ export interface IAssessmentCycle {
   description?: string | null;
   frequency: CycleFrequency;
   creationMode: CycleCreationMode;
+  period: string;
+  year: number;
   startDate: Date;
   endDate: Date;
   frontendUrl?: string | null;
@@ -489,6 +509,8 @@ export const AssessmentCycleAllowedFilters = [
   'status',
   'frequency',
   'creationMode',
+  'period',
+  'year',
   'createdById',
   'regionId',
   'startDate',
@@ -500,6 +522,8 @@ export const AssessmentCycleAllowedSortFields = [
   'status',
   'frequency',
   'creationMode',
+  'period',
+  'year',
   'startDate',
   'endDate',
   'createdAt',
@@ -511,6 +535,8 @@ export const AssessmentCycleSelectableFields = [
   'description',
   'frequency',
   'creationMode',
+  'period',
+  'year',
   'startDate',
   'endDate',
   'frontendUrl',
@@ -540,6 +566,7 @@ export type CycleFrequency = (typeof CycleFrequencies)[number];
 export type CycleCreationMode = (typeof CycleCreationModes)[number];
 export type CycleStatus = (typeof CycleStatuses)[number];
 export type AssessableRole = (typeof AssessableRoles)[number];
+export type AssessmentCyclePeriod = CyclePeriod;
 type AssessmentCycleSectionOutput = z.input<typeof assessmentTemplateSectionSchema> & {
   audience: 'SELF' | 'STAKEHOLDER';
   targetRole?: AssessableRole;
@@ -550,6 +577,8 @@ export interface CreateAssessmentCycleDto {
   description?: string;
   frequency: CycleFrequency;
   creationMode?: CycleCreationMode;
+  period?: AssessmentCyclePeriod;
+  year?: number;
   startDate: Date;
   endDate: Date;
   frontendUrl?: string;

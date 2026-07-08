@@ -27,10 +27,12 @@ import {
   ImportAssessmentCycleStructureDto,
   normalizeAssessmentCycleSectionInput,
   normalizeAssessmentCycleSectionsInput,
+  AssessmentCyclePeriod,
   UpdateAssessmentCycleDto,
   UpdateAssessmentCycleQuestionDto,
   UpdateAssessmentCycleSectionDto,
 } from './assessment-cycles.dto';
+import { resolveCyclePeriodYear } from './assessment-cycle-period';
 import { AssessmentCyclePolicy } from './assessment-cycles.policy';
 import { AssessmentCycleRepository, isUniqueConstraintError } from './assessment-cycles.repository';
 
@@ -167,6 +169,12 @@ function withDefaultReviewEndDate<T extends { endDate: Date; reviewEndDate?: Dat
     reviewEndDate:
       cycle.reviewEndDate ?? new Date(cycle.endDate.getTime() + 7 * 24 * 60 * 60 * 1000),
   };
+}
+
+function withDerivedPeriodYear<
+  T extends { frequency: 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUAL' | 'AD_HOC'; startDate: Date },
+>(cycle: T & { period?: IAssessmentCycle['period']; year?: number }) {
+  return resolveCyclePeriodYear(cycle);
 }
 
 function assertCycleStructureComplete(cycle: {
@@ -899,13 +907,15 @@ function roleSections(cycle: IAssessmentCycle, role: RoleName) {
 
 export const AssessmentCycleService = {
   async createAssessmentCycle(dto: CreateAssessmentCycleDto, actorId: string) {
-    const normalized = withDefaultReviewEndDate({
-      ...dto,
-      creationMode: dto.creationMode ?? 'TEMPLATE_BASED',
-      targetRoles: dto.targetRoles ?? [],
-      regionIds: dto.regionIds ?? [],
-      sections: normalizeAssessmentCycleSectionsInput(dto.sections ?? []),
-    });
+    const normalized = withDerivedPeriodYear(
+      withDefaultReviewEndDate({
+        ...dto,
+        creationMode: dto.creationMode ?? 'TEMPLATE_BASED',
+        targetRoles: dto.targetRoles ?? [],
+        regionIds: dto.regionIds ?? [],
+        sections: normalizeAssessmentCycleSectionsInput(dto.sections ?? []),
+      }),
+    );
     if (normalized.status === 'ACTIVE') {
       await validateReadyForScheduling(normalized);
       if (normalized.startDate > new Date()) {
@@ -1038,8 +1048,8 @@ export const AssessmentCycleService = {
     if (normalizedDto.gradeBands && nextCreationMode !== 'CUSTOM') {
       throw UnprocessableError('Grade bands can only be edited directly on custom cycles.');
     }
-    const next = withDefaultReviewEndDate(
-      AssessmentCyclePolicy.mergeCycle(existing, normalizedDto),
+    const next = withDerivedPeriodYear(
+      withDefaultReviewEndDate(AssessmentCyclePolicy.mergeCycle(existing, normalizedDto)),
     );
     if (normalizedDto.sections) {
       assertCycleStructureValid({
@@ -1083,6 +1093,8 @@ export const AssessmentCycleService = {
     try {
       const updated = await AssessmentCycleRepository.update(id, {
         ...normalizedDto,
+        period: next.period as AssessmentCyclePeriod,
+        year: next.year,
         updatedById: actorId,
       });
       if (!updated) throw NotFoundError('Assessment cycle not found.');

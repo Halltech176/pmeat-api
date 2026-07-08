@@ -7,10 +7,7 @@ export function currentCycleYearMinimum(now = new Date()): number {
   return now.getUTCFullYear() - 1;
 }
 
-export function deriveCyclePeriod(
-  frequency: CycleFrequency,
-  startDate: Date,
-): CyclePeriod {
+export function deriveCyclePeriod(frequency: CycleFrequency, startDate: Date): CyclePeriod {
   const month = startDate.getUTCMonth() + 1;
   if (frequency === 'ANNUAL') return 'Year';
   if (frequency === 'HALF_YEARLY') return month <= 6 ? 'H1' : 'H2';

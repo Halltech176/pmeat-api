@@ -2,11 +2,7 @@ import { z } from 'zod';
 import { RoleNames, RoleName } from '../../common/constants/app.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 import { descriptionSchema, labelSchema, urlSchema } from '../../common/validation/common.schemas';
-import {
-  currentCycleYearMinimum,
-  CyclePeriods,
-  CyclePeriod,
-} from './assessment-cycle-period';
+import { currentCycleYearMinimum, CyclePeriods, CyclePeriod } from './assessment-cycle-period';
 import {
   createAssessmentTemplateQuestionSchema,
   createAssessmentTemplateQuestionsSchema,
@@ -38,12 +34,18 @@ const isoDateSchema = z.preprocess((value) => {
   return Number.isNaN(date.valueOf()) ? value : date;
 }, z.date());
 const cycleYearMinimum = currentCycleYearMinimum();
-const cycleYearSchema = z.preprocess((value) => {
-  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
-  return value;
-}, z.number().int().min(cycleYearMinimum, {
-  message: `Assessment cycle year cannot be earlier than ${cycleYearMinimum}.`,
-}));
+const cycleYearSchema = z.preprocess(
+  (value) => {
+    if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
+    return value;
+  },
+  z
+    .number()
+    .int()
+    .min(cycleYearMinimum, {
+      message: `Assessment cycle year cannot be earlier than ${cycleYearMinimum}.`,
+    }),
+);
 
 const draftTargetRolesSchema = z
   .array(z.enum(AssessableRoles))

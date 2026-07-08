@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { TokenHashUtil } from '@/common/utils/app.utils';
 import { RoleNames } from '@/common/constants/app.constants';
+import { appConfig } from '@/config';
 import { BackgroundJobService } from '@/jobs/background-job.service';
 import { JobEvents } from '@/jobs/job.types';
 import { AuthService } from '@/modules/auth/auth.service';
@@ -145,6 +146,71 @@ describe('AuthService', () => {
     await expect(
       AuthService.login({ email: 'a@test.com', password: 'Password1!' }),
     ).rejects.toThrow('Account inactive');
+  });
+
+  it('locks non-admin users after too many failed logins', async () => {
+    await AuthService.register({
+      firstName: 'Ada',
+      lastName: 'User',
+      email: 'locked-user@test.com',
+      password: 'Password1!',
+      regionId,
+    });
+
+    for (let attempt = 0; attempt < appConfig.loginLockout.maxFailedAttempts; attempt += 1) {
+      await expect(
+        AuthService.login({ email: 'locked-user@test.com', password: 'bad-password' }),
+      ).rejects.toThrow('Invalid email or password');
+    }
+
+    await expect(
+      AuthService.login({ email: 'locked-user@test.com', password: 'Password1!' }),
+    ).rejects.toThrow('Account temporarily locked. Reset your password to regain access.');
+
+    const updated = await prisma.user.findUnique({ where: { email: 'locked-user@test.com' } });
+    expect(updated?.lockedUntil).toBeTruthy();
+  });
+
+  it('never locks admin users and clears stale lockout state on login', async () => {
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const admin = await UserRepository.create({
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'never-locked-admin@test.com',
+      password: 'Password1!',
+      status: 'active',
+      roles: [adminRole.id],
+      regionId,
+    });
+
+    await prisma.user.update({
+      where: { id: admin.id },
+      data: {
+        failedLoginAttempts: 99,
+        lockedUntil: new Date(Date.now() + 60_000),
+        lastFailedLoginAt: new Date(),
+      },
+    });
+
+    await expect(
+      AuthService.login({ email: 'never-locked-admin@test.com', password: 'bad-password' }),
+    ).rejects.toThrow('Invalid email or password');
+
+    let updated = await prisma.user.findUnique({ where: { id: admin.id } });
+    expect(updated?.failedLoginAttempts).toBe(99);
+    expect(updated?.lockedUntil).toBeTruthy();
+
+    const result = await AuthService.login({
+      email: 'never-locked-admin@test.com',
+      password: 'Password1!',
+    });
+
+    expect(result.tokens.refreshToken).toBeTruthy();
+
+    updated = await prisma.user.findUnique({ where: { id: admin.id } });
+    expect(updated?.failedLoginAttempts).toBe(0);
+    expect(updated?.lockedUntil).toBeNull();
+    expect(updated?.lastFailedLoginAt).toBeNull();
   });
 
   it('logs out and refreshes tokens using hashed refresh-token storage', async () => {
@@ -515,6 +581,44 @@ describe('AuthService', () => {
         }),
       ]),
     );
+  });
+
+  it('lets admin social logins bypass stale lockout state and clears it', async () => {
+    const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
+    const user = await UserRepository.create({
+      firstName: 'Social',
+      lastName: 'Admin',
+      email: 'social-admin@test.com',
+      status: 'active',
+      roles: [adminRole.id],
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        socialAuthProvider: 'GOOGLE',
+        failedLoginAttempts: 4,
+        lockedUntil: new Date(Date.now() + 60_000),
+        lastFailedLoginAt: new Date(),
+      },
+    });
+    jest.spyOn(SocialAuthService, 'verifyIdToken').mockResolvedValueOnce({
+      provider: 'GOOGLE',
+      email: 'social-admin@test.com',
+      firstName: 'Google',
+      lastName: 'Admin',
+    });
+
+    const result = await AuthService.socialLogin({
+      provider: 'GOOGLE',
+      idToken: 'verified.google.id.token',
+    });
+
+    expect(result.tokens.refreshToken).toBeTruthy();
+
+    const updated = await prisma.user.findUnique({ where: { id: user.id } });
+    expect(updated?.failedLoginAttempts).toBe(0);
+    expect(updated?.lockedUntil).toBeNull();
+    expect(updated?.lastFailedLoginAt).toBeNull();
   });
 
   it('rejects social login for unlinked pending inactive or mismatched provider users', async () => {

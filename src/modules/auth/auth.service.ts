@@ -53,6 +53,11 @@ async function isAdminUser(userId: string): Promise<boolean> {
   return Boolean(user?.roles?.some((assignment) => assignment.role.name === RoleNames.ADMIN));
 }
 
+async function isAdminAuthUser(user: { id: string } | null | undefined): Promise<boolean> {
+  if (!user) return false;
+  return isAdminUser(user.id);
+}
+
 function invitationRoleLabel(
   roles: Array<{ role: { name: string } }> | undefined,
 ): string | undefined {
@@ -84,6 +89,12 @@ async function recordFailedLogin(user: {
   });
 }
 
+const successfulLoginReset = {
+  failedLoginAttempts: 0,
+  lockedUntil: null,
+  lastFailedLoginAt: null,
+} as const;
+
 export const AuthService = {
   async register(dto: RegisterDto, ipAddress?: string, userAgent?: string) {
     if (await AuthRepository.findUserByEmail(dto.email))
@@ -109,8 +120,9 @@ export const AuthService = {
 
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
     const user = await AuthRepository.findUserByEmail(dto.email);
+    const isAdmin = await isAdminAuthUser(user);
 
-    if (user?.lockedUntil && user.lockedUntil > new Date()) {
+    if (!isAdmin && user?.lockedUntil && user.lockedUntil > new Date()) {
       throw UnauthorizedError('Account temporarily locked. Reset your password to regain access.');
     }
 
@@ -118,16 +130,14 @@ export const AuthService = {
       throw UnauthorizedError('Please accept your invitation first');
 
     if (!user?.password || !(await PasswordUtil.compare(dto.password, user.password))) {
-      if (user) await recordFailedLogin(user);
+      if (user && !isAdmin) await recordFailedLogin(user);
       throw UnauthorizedError('Invalid email or password');
     }
     if (isBlockedStatus(user.status)) throw UnauthorizedError('Account inactive');
 
     await AuthRepository.updateUser(user.id, {
       lastLoginAt: new Date(),
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-      lastFailedLoginAt: null,
+      ...successfulLoginReset,
     });
 
     const responseUser = await publicUser(user.id);
@@ -145,9 +155,10 @@ export const AuthService = {
   async socialLogin(dto: SocialLoginDto, ipAddress?: string, userAgent?: string) {
     const socialProfile = await SocialAuthService.verifyIdToken(dto.provider, dto.idToken);
     const user = await AuthRepository.findUserByEmail(socialProfile.email);
+    const isAdmin = await isAdminAuthUser(user);
 
     if (!user) throw UnauthorizedError('Invalid social login');
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
+    if (!isAdmin && user.lockedUntil && user.lockedUntil > new Date()) {
       throw UnauthorizedError('Account temporarily locked. Reset your password to regain access.');
     }
     if (user.status === UserStatus.PENDING)
@@ -161,9 +172,7 @@ export const AuthService = {
 
     await AuthRepository.updateUser(user.id, {
       lastLoginAt: new Date(),
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-      lastFailedLoginAt: null,
+      ...successfulLoginReset,
     });
 
     const responseUser = await publicUser(user.id);

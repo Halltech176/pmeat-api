@@ -235,6 +235,7 @@ export const UserAllowedFilters = [
   'regionId.code',
   'regionName',
   'regionCode',
+  'region',
 ] as const;
 
 export const UserAllowedSortFields = [
@@ -259,6 +260,7 @@ export const UserSearchableFields = [
   'regionId.code',
   'regionName',
   'regionCode',
+  'region',
 ] as const;
 
 export const UserSelectableFields = [
@@ -286,6 +288,7 @@ export const UserQueryFieldPathMap = {
   'regionId.code': 'region.code',
   regionName: 'region.name',
   regionCode: 'region.code',
+  region: 'region.name',
   'supervisor.email': 'supervisor.email',
   'supervisor.roles.name': 'supervisor.roles.role.name',
   'onboardedBy.roles.name': 'onboardedBy.roles.role.name',

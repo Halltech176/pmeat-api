@@ -363,20 +363,24 @@ export const UserRepository = {
     const { query, where } = buildUserQuery(params);
     const combinedWhere: Prisma.UserWhereInput =
       Object.keys(scopeWhere).length > 0 ? { AND: [where, scopeWhere] } : where;
-    const [data, total] = await Promise.all([
-      prisma.user.findMany({
-        where: combinedWhere,
-        include: options.includeOnboardedBy ? adminUserListInclude : publicUserInclude,
-        orderBy: toPrismaOrderBy(query.sort, UserQueryFieldPathMap),
-        skip: query.skip,
-        take: query.limit,
-      }),
-      prisma.user.count({ where: combinedWhere }),
-    ]);
+    const total = await prisma.user.count({ where: combinedWhere });
+
+    // Clamp page to last valid page when requested page exceeds total pages
+    const totalPages = Math.max(1, Math.ceil(total / query.limit));
+    const clampedPage = Math.min(query.meta.page, totalPages);
+    const clampedSkip = (clampedPage - 1) * query.limit;
+
+    const data = await prisma.user.findMany({
+      where: combinedWhere,
+      include: options.includeOnboardedBy ? adminUserListInclude : publicUserInclude,
+      orderBy: toPrismaOrderBy(query.sort, UserQueryFieldPathMap),
+      skip: clampedSkip,
+      take: query.limit,
+    });
 
     return {
       data: data.map(mapUser),
-      meta: QueryBuilder.withTotals(query.meta, total),
+      meta: QueryBuilder.withTotals({ ...query.meta, page: clampedPage, skip: clampedSkip }, total),
     };
   },
 
@@ -479,20 +483,24 @@ export const UserRepository = {
       },
     } satisfies Prisma.UserInclude;
 
-    const [data, total] = await Promise.all([
-      prisma.user.findMany({
-        where: stakeholderWhere,
-        include: stakeholderInclude,
-        orderBy: toPrismaOrderBy(query.sort, UserQueryFieldPathMap),
-        skip: query.skip,
-        take: query.limit,
-      }),
-      prisma.user.count({ where: stakeholderWhere }),
-    ]);
+    const total = await prisma.user.count({ where: stakeholderWhere });
+
+    // Clamp page to last valid page when requested page exceeds total pages
+    const totalPages = Math.max(1, Math.ceil(total / query.limit));
+    const clampedPage = Math.min(query.meta.page, totalPages);
+    const clampedSkip = (clampedPage - 1) * query.limit;
+
+    const data = await prisma.user.findMany({
+      where: stakeholderWhere,
+      include: stakeholderInclude,
+      orderBy: toPrismaOrderBy(query.sort, UserQueryFieldPathMap),
+      skip: clampedSkip,
+      take: query.limit,
+    });
 
     return {
       data: data.map(mapUser),
-      meta: QueryBuilder.withTotals(query.meta, total),
+      meta: QueryBuilder.withTotals({ ...query.meta, page: clampedPage, skip: clampedSkip }, total),
     };
   },
 

@@ -94,6 +94,12 @@ export const AssessmentCyclePolicy = {
     return 'UNDER_REVIEW';
   },
 
+  assertWithdrawable(existing: IAssessmentCycle): void {
+    if (!['SCHEDULED', 'ACTIVE'].includes(existing.status)) {
+      throw ForbiddenError('Only scheduled or active cycles can be withdrawn.');
+    }
+  },
+
   assertCancellable(existing: IAssessmentCycle): void {
     if (!['DRAFT', 'SCHEDULED', 'ACTIVE'].includes(existing.status)) {
       throw ForbiddenError('Only draft, scheduled, or active cycles can be cancelled.');

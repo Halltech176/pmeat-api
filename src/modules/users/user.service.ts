@@ -326,9 +326,6 @@ async function resolveInitialLciAssignments(
     if (!UserPolicy.hasRole(lci!, RoleNames.LCI)) {
       throw BadRequestError('lciIds must belong to LCI users');
     }
-    if (lci!.status !== UserStatus.ACTIVE) {
-      throw BadRequestError('lciIds must belong to active LCI users');
-    }
     if (lci!.regionId !== regionId) {
       throw BadRequestError('LCI users must belong to the PM region');
     }

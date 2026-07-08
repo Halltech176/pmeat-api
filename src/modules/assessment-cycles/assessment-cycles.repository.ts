@@ -782,6 +782,81 @@ export const AssessmentCycleRepository = {
       .then((cycleId) => (cycleId ? this.findById(cycleId) : null));
   },
 
+  async countSubmittedAttempts(cycleId: string): Promise<number> {
+    return prisma.assessmentAttempt.count({
+      where: {
+        assessmentCycleId: cycleId,
+        status: 'SUBMITTED',
+      },
+    });
+  },
+
+  async withdraw(id: string, withdrawnById: string): Promise<IAssessmentCycle | null> {
+    const existing = await prisma.assessmentCycle.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, status: true },
+    });
+    if (!existing) return null;
+
+    await prisma.$transaction(async (tx) => {
+      // Delete assessment responses linked to this cycle's attempts
+      await tx.assessmentResponse.deleteMany({
+        where: {
+          question: {
+            cycleSection: { cycleId: id },
+          },
+        },
+      });
+
+      // Delete assessment attempts
+      await tx.assessmentAttempt.deleteMany({
+        where: { assessmentCycleId: id },
+      });
+
+      // Delete assessment results and related data (cascading deletes handle related records)
+      await tx.assessmentResult.deleteMany({
+        where: { assessmentCycleId: id },
+      });
+
+      // Delete report exports
+      await tx.reportExport.deleteMany({
+        where: { assessmentCycleId: id },
+      });
+
+      // Delete feedback requests
+      await tx.feedbackRequest.deleteMany({
+        where: { assessmentCycleId: id },
+      });
+
+      // Delete supervisor commentaries
+      await tx.supervisorCommentary.deleteMany({
+        where: { assessmentCycleId: id },
+      });
+
+      // Delete assessment participants
+      await tx.assessmentParticipant.deleteMany({
+        where: { assessmentCycleId: id },
+      });
+
+      // Revoke public share if enabled and reset to draft
+      await tx.assessmentCycle.update({
+        where: { id },
+        data: {
+          status: 'DRAFT',
+          publishedAt: null,
+          publishedById: null,
+          updatedById: withdrawnById,
+          publicShareTokenHash: null,
+          publicShareEnabled: false,
+          publicSharedAt: null,
+        },
+        select: { id: true },
+      });
+    });
+
+    return this.findById(id);
+  },
+
   cancel(id: string, cancelledById: string, dto: CancelAssessmentCycleDto) {
     return this.update(id, {
       status: 'CANCELLED',

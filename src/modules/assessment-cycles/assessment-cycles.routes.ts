@@ -69,6 +69,13 @@ assessmentCycleRoutes.post(
   AssessmentCycleController.importFromCycle,
 );
 assessmentCycleRoutes.post(
+  '/:id/withdraw',
+  authorize('assessmentCycle.publish'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.withdraw,
+);
+assessmentCycleRoutes.post(
   '/:id/publish',
   authorize('assessmentCycle.publish'),
   requireRoles(RoleNames.ADMIN),

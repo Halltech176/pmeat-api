@@ -84,6 +84,16 @@ export const AssessmentCycleController = {
     }),
   ),
 
+  withdraw: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle withdrawn successfully. All participation data has been cleaned up.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.withdrawAssessmentCycle(req.params.id, actorId(req)),
+        { includeStructure: false },
+      ),
+    }),
+  ),
+
   publish: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle published successfully. Eligible participants are being notified.',

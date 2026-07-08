@@ -1106,6 +1106,35 @@ export const AssessmentCycleService = {
     }
   },
 
+  async withdrawAssessmentCycle(id: string, actorId: string) {
+    const existing = await getExisting(id);
+    AssessmentCyclePolicy.assertWithdrawable(existing);
+
+    // Block withdraw if any submissions exist for ACTIVE cycles
+    if (existing.status === 'ACTIVE') {
+      const submittedAttempts = await AssessmentCycleRepository.countSubmittedAttempts(id);
+      if (submittedAttempts > 0) {
+        throw UnprocessableError(
+          'Cannot withdraw an active cycle with existing submissions. Please cancel the cycle instead.',
+        );
+      }
+    }
+
+    const withdrawn = await AssessmentCycleRepository.withdraw(id, actorId);
+    if (!withdrawn) throw NotFoundError('Assessment cycle not found.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_WITHDRAWN, actorId, id, existing, withdrawn);
+    logger.info(
+      {
+        event: 'assessment_cycle_withdrawn',
+        cycleId: withdrawn.id,
+        cycleName: withdrawn.name,
+        previousStatus: existing.status,
+      },
+      'Assessment cycle withdrawn successfully',
+    );
+    return withdrawn;
+  },
+
   async publishAssessmentCycle(id: string, actorId: string) {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertPublishable(existing);

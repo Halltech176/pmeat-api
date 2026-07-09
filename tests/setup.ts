@@ -114,7 +114,6 @@ async function ensureAssessmentSchema() {
     ADD COLUMN IF NOT EXISTS "combined_score" DOUBLE PRECISION;
   `);
 
-
   await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "stored_files" (
       "id" UUID NOT NULL,

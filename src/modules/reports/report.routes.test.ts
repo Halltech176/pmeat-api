@@ -125,7 +125,6 @@ describe('Report, workspace, analytics, and export routes', () => {
         expect(res.body.data.insights[0].evidence).toBeUndefined();
       });
 
-
     await request(app)
       .get(`/api/v1/reports/${result.id}`)
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)

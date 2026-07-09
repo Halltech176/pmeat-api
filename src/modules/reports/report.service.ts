@@ -70,7 +70,6 @@ type Competency = {
   }>;
 };
 
-
 function slug(value: string): string {
   return competencyKey(value);
 }
@@ -177,7 +176,6 @@ function competencyResults(bundle: SourceBundle): Competency[] {
     })
     .sort((left, right) => left.order - right.order);
 }
-
 
 function fallbackAnalysis(
   competencies: Competency[],

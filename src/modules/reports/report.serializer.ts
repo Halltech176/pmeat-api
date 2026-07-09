@@ -98,11 +98,17 @@ function restrictedProjection(value: RecordValue, includeEvidence: boolean): Rec
       'assessmentResultId',
       'competencyKey',
       'competencyName',
+      'selfScore',
+      'lciScore',
+      'baScore',
+      'stakeholderScore',
+      'combinedScore',
       'classification',
       'alignmentGap',
       'evidenceCount',
       'order',
     ]),
+
     insights: projectMany(value.insights, [
       'id',
       'assessmentResultId',

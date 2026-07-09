@@ -117,9 +117,14 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect((res) => {
         expect(res.body.data.overallClassification).toBe('STRONG');
         expect(res.body.data.overallScore).toBe(82);
-        expect(res.body.data.competencies[0].combinedScore).toBeUndefined();
+        expect(res.body.data.competencies[0].combinedScore).toBe(82);
+        expect(res.body.data.competencies[0].selfScore).toBe(85);
+        expect(res.body.data.competencies[0].stakeholderScore).toBe(80);
+        expect(res.body.data.competencies[0].lciScore).toBeNull();
+        expect(res.body.data.competencies[0].baScore).toBeNull();
         expect(res.body.data.insights[0].evidence).toBeUndefined();
       });
+
 
     await request(app)
       .get(`/api/v1/reports/${result.id}`)

@@ -53,6 +53,8 @@ type Competency = {
   competencyKey: string;
   competencyName: string;
   selfScore: number | null;
+  lciScore: number | null;
+  baScore: number | null;
   stakeholderScore: number | null;
   combinedScore: number | null;
   classification: ResultClassification;
@@ -67,6 +69,7 @@ type Competency = {
     score: number | null;
   }>;
 };
+
 
 function slug(value: string): string {
   return competencyKey(value);
@@ -96,6 +99,8 @@ function competencyResults(bundle: SourceBundle): Competency[] {
       name: string;
       order: number;
       self: number[];
+      lci: number[];
+      ba: number[];
       stakeholder: number[];
       evidence: Competency['evidence'];
     }
@@ -109,13 +114,24 @@ function competencyResults(bundle: SourceBundle): Competency[] {
         name: section.title,
         order: section.order,
         self: [],
+        lci: [],
+        ba: [],
         stakeholder: [],
         evidence: [],
       };
       const score = responseScore(response);
       if (score !== null) {
-        if (attempt.audience === 'SELF') current.self.push(score);
-        else current.stakeholder.push(score);
+        if (attempt.audience === 'SELF') {
+          current.self.push(score);
+        } else if (attempt.respondentRole === 'LCI') {
+          current.lci.push(score);
+          current.stakeholder.push(score);
+        } else if (attempt.respondentRole === 'BA') {
+          current.ba.push(score);
+          current.stakeholder.push(score);
+        } else {
+          current.stakeholder.push(score);
+        }
       }
       const narrative = response.narrativeEvidence ?? response.textValue;
       if (narrative || score !== null) {
@@ -134,6 +150,8 @@ function competencyResults(bundle: SourceBundle): Competency[] {
   return [...grouped.entries()]
     .map(([competencyKey, item]) => {
       const selfScore = average(item.self);
+      const lciScore = average(item.lci);
+      const baScore = average(item.ba);
       const stakeholderScore = average(item.stakeholder);
       const combinedScore =
         selfScore !== null && stakeholderScore !== null
@@ -143,6 +161,8 @@ function competencyResults(bundle: SourceBundle): Competency[] {
         competencyKey,
         competencyName: item.name,
         selfScore,
+        lciScore,
+        baScore,
         stakeholderScore,
         combinedScore,
         classification: classifyScore(combinedScore, thresholds),
@@ -157,6 +177,7 @@ function competencyResults(bundle: SourceBundle): Competency[] {
     })
     .sort((left, right) => left.order - right.order);
 }
+
 
 function fallbackAnalysis(
   competencies: Competency[],

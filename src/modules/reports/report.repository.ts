@@ -177,6 +177,8 @@ export const ReportRepository = {
         competencyKey: string;
         competencyName: string;
         selfScore: number | null;
+        lciScore: number | null;
+        baScore: number | null;
         stakeholderScore: number | null;
         combinedScore: number | null;
         classification: ResultClassification;
@@ -184,6 +186,7 @@ export const ReportRepository = {
         evidenceCount: number;
         order: number;
       }>;
+
       insights: Array<{
         type: InsightType;
         title: string;

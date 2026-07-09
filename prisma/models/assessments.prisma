@@ -415,6 +415,8 @@ model CompetencyResult {
   competencyKey      String               @map("competency_key")
   competencyName     String               @map("competency_name")
   selfScore          Float?               @map("self_score")
+  lciScore           Float?               @map("lci_score")
+  baScore            Float?               @map("ba_score")
   stakeholderScore   Float?               @map("stakeholder_score")
   combinedScore      Float?               @map("combined_score")
   classification     ResultClassification

@@ -1437,4 +1437,36 @@ export const AssessmentCycleService = {
     if (!updated) throw NotFoundError('Assessment cycle question not found.');
     return updated;
   },
+
+  async getMyPmsForCycle(cycleId: string, stakeholderId: string) {
+    const cycle = await AssessmentCycleRepository.findById(cycleId);
+    if (!cycle) throw NotFoundError('Assessment cycle not found.');
+
+    const feedbackRequests = await AssessmentCycleRepository.findFeedbackRequestsForCycle(
+      cycleId,
+      stakeholderId,
+    );
+
+    return feedbackRequests.map((request) => ({
+      id: request.id,
+      status: request.status,
+      dueAt: request.dueAt,
+      createdAt: request.createdAt,
+      startedAt: request.startedAt,
+      submittedAt: request.submittedAt,
+      targetPm: request.targetPm,
+      attempt: request.attempt
+        ? {
+            id: request.attempt.id,
+            status: request.attempt.status,
+            audience: request.attempt.audience,
+            startedAt: request.attempt.startedAt,
+            submittedAt: request.attempt.submittedAt,
+            totalScore: request.attempt.totalScore,
+            averageScore: request.attempt.averageScore,
+            maxScore: request.attempt.maxScore,
+          }
+        : null,
+    }));
+  },
 };

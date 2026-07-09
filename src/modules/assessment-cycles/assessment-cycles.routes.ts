@@ -40,6 +40,12 @@ assessmentCycleRoutes.get(
   authorize('assessmentCycle.read'),
   AssessmentCycleController.activeForMe,
 );
+assessmentCycleRoutes.get(
+  '/:id/my-pms',
+  authorize('assessmentCycle.read'),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.myPms,
+);
 assessmentCycleRoutes.post(
   '/',
   authorize('assessmentCycle.create'),

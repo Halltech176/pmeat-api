@@ -1090,6 +1090,47 @@ export const AssessmentCycleRepository = {
     });
   },
 
+  findFeedbackRequestsForCycle(cycleId: string, stakeholderId: string) {
+    return prisma.feedbackRequest.findMany({
+      where: {
+        assessmentCycleId: cycleId,
+        stakeholderId,
+      },
+      include: {
+        targetPm: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            regionId: true,
+            region: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                status: true,
+              },
+            },
+          },
+        },
+        attempt: {
+          select: {
+            id: true,
+            status: true,
+            audience: true,
+            startedAt: true,
+            submittedAt: true,
+            totalScore: true,
+            averageScore: true,
+            maxScore: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  },
+
   async ensureParticipationSnapshot(cycleId: string): Promise<void> {
     await prisma.$transaction((tx) => createParticipationSnapshot(tx, cycleId));
   },

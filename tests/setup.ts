@@ -62,7 +62,8 @@ async function ensureAssessmentSchema() {
     ADD COLUMN IF NOT EXISTS "phi_allocation" JSONB NOT NULL DEFAULT '{"LCI":40,"BA":30,"PM":30}',
     ADD COLUMN IF NOT EXISTS "grade_bands" JSONB NOT NULL DEFAULT '[{"minScore":90,"maxScore":100,"grade":"A","label":"Excellent"},{"minScore":80,"maxScore":89.99,"grade":"B","label":"Very Good"},{"minScore":70,"maxScore":79.99,"grade":"C","label":"Good"},{"minScore":60,"maxScore":69.99,"grade":"D","label":"Fair"},{"minScore":0,"maxScore":59.99,"grade":"E","label":"Needs Improvement"}]',
     ADD COLUMN IF NOT EXISTS "period" TEXT,
-    ADD COLUMN IF NOT EXISTS "year" INTEGER;
+    ADD COLUMN IF NOT EXISTS "year" INTEGER,
+    ADD COLUMN IF NOT EXISTS "last_published_snapshot" JSONB;
   `);
   await prisma.$executeRawUnsafe(`
     UPDATE "assessment_cycles"

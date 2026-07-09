@@ -193,6 +193,13 @@ function buildUserQuery(params: Record<string, unknown>) {
     sensitiveFields: ['password', 'resetPasswordToken', 'inviteToken'],
     defaultSort: { field: 'createdAt', order: 'desc' },
   });
+
+  // Convert region filter to case-insensitive contains search on region name
+  // so that ?region=africa matches "Africa", "africa", etc.
+  if (query.filter.region && typeof query.filter.region === 'string') {
+    query.filter.region = { contains: query.filter.region, mode: 'insensitive' };
+  }
+
   const where = toPrismaWhere(query.filter, {
     fieldPathMap: UserQueryFieldPathMap,
     listRelationFields: [...UserQueryListRelationFields],

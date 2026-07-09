@@ -1110,16 +1110,6 @@ export const AssessmentCycleService = {
     const existing = await getExisting(id);
     AssessmentCyclePolicy.assertWithdrawable(existing);
 
-    // Block withdraw if any submissions exist for ACTIVE cycles
-    if (existing.status === 'ACTIVE') {
-      const submittedAttempts = await AssessmentCycleRepository.countSubmittedAttempts(id);
-      if (submittedAttempts > 0) {
-        throw UnprocessableError(
-          'Cannot withdraw an active cycle with existing submissions. Please cancel the cycle instead.',
-        );
-      }
-    }
-
     const withdrawn = await AssessmentCycleRepository.withdraw(id, actorId);
     if (!withdrawn) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_WITHDRAWN, actorId, id, existing, withdrawn);
@@ -1342,12 +1332,10 @@ export const AssessmentCycleService = {
               ? UrlUtil.frontend(`/assessment-cycles/${first.id}`)
               : UrlUtil.frontend('/assessment-cycles?status=DRAFT'),
             overdueCycleCount: String(sorted.length),
-            overdueCycleNames: sorted
-              .map(
-                (currentCycle) =>
-                  `${currentCycle.name} (start date: ${dateText(currentCycle.startDate)})`,
-              )
-              .join('; '),
+            overdueCycleNames: sorted.map((currentCycle) => ({
+              name: currentCycle.name,
+              startDate: dateText(currentCycle.startDate),
+            })),
           },
         },
       });

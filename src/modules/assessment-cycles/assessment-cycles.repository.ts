@@ -768,12 +768,148 @@ export const AssessmentCycleRepository = {
       .$transaction(async (tx) => {
         const existing = await tx.assessmentCycle.findFirst({
           where: { id, deletedAt: null },
-          select: { id: true },
+          select: { id: true, lastPublishedSnapshot: true, status: true },
         });
         if (!existing) return null;
+
+        // If this is a republish (was previously published), check if we should clear data
+        if (existing.lastPublishedSnapshot && existing.status === 'DRAFT') {
+          // Build current snapshot to compare
+          const currentCycle = await tx.assessmentCycle.findFirst({
+            where: { id },
+            select: {
+              startDate: true,
+              endDate: true,
+              targetRoles: true,
+              roleTemplateIds: true,
+              sections: {
+                select: {
+                  id: true,
+                  title: true,
+                  order: true,
+                  audience: true,
+                  targetRole: true,
+                  questions: {
+                    select: {
+                      id: true,
+                      questionText: true,
+                      questionType: true,
+                      order: true,
+                      options: {
+                        select: { id: true, label: true, value: true, score: true, order: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          const currentSnapshot = {
+            startDate: currentCycle?.startDate.toISOString(),
+            endDate: currentCycle?.endDate.toISOString(),
+            targetRoles: currentCycle?.targetRoles,
+            roleTemplateIds: currentCycle?.roleTemplateIds,
+            sections: currentCycle?.sections.map((s) => ({
+              title: s.title,
+              order: s.order,
+              audience: s.audience,
+              targetRole: s.targetRole,
+              questions: s.questions.map((q) => ({
+                questionText: q.questionText,
+                questionType: q.questionType,
+                order: q.order,
+                options: q.options.map((o) => ({
+                  label: o.label,
+                  value: o.value,
+                  score: o.score,
+                  order: o.order,
+                })),
+              })),
+            })),
+          };
+
+          const previousSnapshot = existing.lastPublishedSnapshot as Record<string, unknown>;
+          const snapshotChanged =
+            JSON.stringify(currentSnapshot) !== JSON.stringify(previousSnapshot);
+
+          if (snapshotChanged) {
+            // Clear all assessment data since structure/configuration changed
+            await tx.assessmentResponse.deleteMany({
+              where: { question: { cycleSection: { cycleId: id } } },
+            });
+            await tx.assessmentAttempt.deleteMany({ where: { assessmentCycleId: id } });
+            await tx.assessmentResult.deleteMany({ where: { assessmentCycleId: id } });
+            await tx.reportExport.deleteMany({ where: { assessmentCycleId: id } });
+            await tx.feedbackRequest.deleteMany({ where: { assessmentCycleId: id } });
+            await tx.supervisorCommentary.deleteMany({ where: { assessmentCycleId: id } });
+            await tx.assessmentParticipant.deleteMany({ where: { assessmentCycleId: id } });
+          }
+        }
+
+        // Save the snapshot for future comparison
+        const currentCycle = await tx.assessmentCycle.findFirst({
+          where: { id },
+          select: {
+            startDate: true,
+            endDate: true,
+            targetRoles: true,
+            roleTemplateIds: true,
+            sections: {
+              select: {
+                id: true,
+                title: true,
+                order: true,
+                audience: true,
+                targetRole: true,
+                questions: {
+                  select: {
+                    id: true,
+                    questionText: true,
+                    questionType: true,
+                    order: true,
+                    options: {
+                      select: { id: true, label: true, value: true, score: true, order: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        const snapshot = {
+          startDate: currentCycle?.startDate.toISOString(),
+          endDate: currentCycle?.endDate.toISOString(),
+          targetRoles: currentCycle?.targetRoles,
+          roleTemplateIds: currentCycle?.roleTemplateIds,
+          sections: currentCycle?.sections.map((s) => ({
+            title: s.title,
+            order: s.order,
+            audience: s.audience,
+            targetRole: s.targetRole,
+            questions: s.questions.map((q) => ({
+              questionText: q.questionText,
+              questionType: q.questionType,
+              order: q.order,
+              options: q.options.map((o) => ({
+                label: o.label,
+                value: o.value,
+                score: o.score,
+                order: o.order,
+              })),
+            })),
+          })),
+        };
+
         await tx.assessmentCycle.update({
           where: { id },
-          data: { status, publishedAt: new Date(), publishedById },
+          data: {
+            status,
+            publishedAt: new Date(),
+            publishedById,
+            lastPublishedSnapshot: snapshot as Prisma.InputJsonValue,
+          },
           select: { id: true },
         });
         await createParticipationSnapshot(tx, id);

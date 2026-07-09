@@ -448,6 +448,7 @@ export interface IAssessmentCycle {
   reviewEndDate?: Date | null;
   createdById: string;
   updatedById?: string | null;
+  lastPublishedSnapshot?: unknown;
   publicShareEnabled?: boolean;
   publicSharedAt?: Date | null;
   createdAt: Date;

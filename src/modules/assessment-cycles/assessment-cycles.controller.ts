@@ -160,10 +160,7 @@ export const AssessmentCycleController = {
   ),
 
   myPms: asyncWrapper(async (req: Request, res: Response) => {
-    const data = await AssessmentCycleService.getMyPmsForCycle(
-      req.params.id,
-      actorId(req),
-    );
+    const data = await AssessmentCycleService.getMyPmsForCycle(req.params.id, actorId(req));
     return ApiResponse.success(res, {
       message: 'Your assigned PMs for this cycle retrieved successfully.',
       data,

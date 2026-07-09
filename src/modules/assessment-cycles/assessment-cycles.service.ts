@@ -967,13 +967,23 @@ export const AssessmentCycleService = {
     return AssessmentCycleRepository.findAll({
       ...query,
       excludedStatuses: ['DRAFT'],
+      participantUserId: scope?.actorId,
     });
   },
 
   async getAssessmentCycleById(id: string, scope?: ActorScope) {
     const cycle = await getExisting(id);
-    if (!scope?.actorRoles?.includes(RoleNames.ADMIN) && cycle.status === 'DRAFT') {
-      throw NotFoundError('Assessment cycle not found.');
+    if (!scope?.actorRoles?.includes(RoleNames.ADMIN)) {
+      if (cycle.status === 'DRAFT') {
+        throw NotFoundError('Assessment cycle not found.');
+      }
+      const isParticipant = await AssessmentCycleRepository.isUserParticipant(
+        id,
+        scope?.actorId ?? '',
+      );
+      if (!isParticipant) {
+        throw NotFoundError('Assessment cycle not found.');
+      }
     }
     return cycle;
   },

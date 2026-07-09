@@ -547,7 +547,7 @@ export const AssessmentCycleRepository = {
   },
 
   async findAll(params: Record<string, unknown>) {
-    const { templateId, regionId, excludedStatuses, ...queryParams } = params;
+    const { templateId, regionId, excludedStatuses, participantUserId, ...queryParams } = params;
     const query = QueryBuilder.build(normalizeQuery(queryParams), {
       allowedFilterFields: [...AssessmentCycleAllowedFilters],
       allowedSortFields: [...AssessmentCycleAllowedSortFields],
@@ -576,6 +576,14 @@ export const AssessmentCycleRepository = {
             regions: {
               some: { regionId },
             },
+          }
+        : {}),
+      ...(typeof participantUserId === 'string'
+        ? {
+            OR: [
+              { participants: { some: { userId: participantUserId } } },
+              { feedbackRequests: { some: { stakeholderId: participantUserId } } },
+            ],
           }
         : {}),
     };
@@ -1088,6 +1096,20 @@ export const AssessmentCycleRepository = {
       include: cycleStructureInclude,
       orderBy: { startDate: 'desc' },
     });
+  },
+
+  isUserParticipant(cycleId: string, userId: string) {
+    return prisma.assessmentCycle.findFirst({
+      where: {
+        id: cycleId,
+        deletedAt: null,
+        OR: [
+          { participants: { some: { userId } } },
+          { feedbackRequests: { some: { stakeholderId: userId } } },
+        ],
+      },
+      select: { id: true },
+    }).then(Boolean);
   },
 
   findFeedbackRequestsForCycle(cycleId: string, stakeholderId: string) {

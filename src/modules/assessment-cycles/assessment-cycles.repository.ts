@@ -1099,17 +1099,19 @@ export const AssessmentCycleRepository = {
   },
 
   isUserParticipant(cycleId: string, userId: string) {
-    return prisma.assessmentCycle.findFirst({
-      where: {
-        id: cycleId,
-        deletedAt: null,
-        OR: [
-          { participants: { some: { userId } } },
-          { feedbackRequests: { some: { stakeholderId: userId } } },
-        ],
-      },
-      select: { id: true },
-    }).then(Boolean);
+    return prisma.assessmentCycle
+      .findFirst({
+        where: {
+          id: cycleId,
+          deletedAt: null,
+          OR: [
+            { participants: { some: { userId } } },
+            { feedbackRequests: { some: { stakeholderId: userId } } },
+          ],
+        },
+        select: { id: true },
+      })
+      .then(Boolean);
   },
 
   findFeedbackRequestsForCycle(cycleId: string, stakeholderId: string) {

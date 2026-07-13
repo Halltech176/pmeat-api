@@ -51,6 +51,7 @@ function projectRecommendations(value: unknown): RecordValue[] {
 }
 
 function restrictedProjection(value: RecordValue, includeEvidence: boolean): RecordValue {
+  const dataCoverage = record(record(value.sourceSnapshot).dataCoverage);
   const projected = {
     ...pick(value, [
       'id',
@@ -72,6 +73,9 @@ function restrictedProjection(value: RecordValue, includeEvidence: boolean): Rec
       'createdAt',
       'updatedAt',
     ]),
+    selfAssessmentStatus:
+      dataCoverage.selfAssessmentStatus ??
+      (value.pmSelfAssessmentScore === null ? 'MISSING' : 'SUBMITTED'),
     assessmentCycle: pick(record(value.assessmentCycle), [
       'id',
       'name',

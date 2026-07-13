@@ -103,6 +103,22 @@ describe('Email templates', () => {
     expect(reminder.subject).toBe('Assessment Window Closes in 7 Days');
   });
 
+  it('uses invitation acceptance as the assessment action for pending users', () => {
+    const inviteUrl = `${appConfig.frontendUrl}/accept-invite?token=pending-token`;
+    const reminder = renderEmailTemplate({
+      ...base,
+      type: 'assessment_reminder',
+      pmName: undefined,
+      roleLabel: 'PM',
+      daysRemaining: '3',
+      inviteUrl,
+    });
+
+    expect(reminder.html).toContain(inviteUrl);
+    expect(reminder.html).toContain('Accept Invitation');
+    expect(reminder.html).not.toContain(`href="${base.assessmentUrl}"`);
+  });
+
   it('renders aggregated stakeholder feedback content when multiple PMs are pending', () => {
     const assigned = renderEmailTemplate({
       ...base,

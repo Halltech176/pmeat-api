@@ -80,13 +80,14 @@ async function seedTargetUser(params: {
   regionId: string;
   suffix: string;
   firstName?: string;
+  status?: 'active' | 'pending';
 }) {
   return prisma.user.create({
     data: {
       firstName: params.firstName ?? 'Target',
       lastName: 'User',
       email: `target-${params.suffix}@test.com`,
-      status: 'active',
+      status: params.status ?? 'active',
       regionId: params.regionId,
       roles: { create: { roleId: params.roleId } },
     },
@@ -1036,6 +1037,107 @@ describe('AssessmentCycleService', () => {
       assessmentKind: 'PM self-assessment available',
       roleLabel: 'PM',
     });
+  });
+
+  it('snapshots pending PMs and stakeholder assignments and sends invite-aware assessment emails', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const pendingPm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'pending-roster-pm',
+      firstName: 'Pending PM',
+      status: 'pending',
+    });
+    const activeBa = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'active-roster-ba',
+      firstName: 'Active BA',
+    });
+    const pendingBa = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'pending-roster-ba',
+      firstName: 'Pending BA',
+      status: 'pending',
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pendingPm.id, assigneeId: activeBa.id },
+        { pmId: pendingPm.id, assigneeId: pendingBa.id },
+      ],
+    });
+
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        targetRoles: [RoleNames.PM, RoleNames.BA],
+        roleTemplateIds: { PM: template.id, BA: template.id },
+      }),
+      actor.id,
+    );
+    const published = await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+
+    await expect(
+      prisma.assessmentParticipant.findUnique({
+        where: {
+          assessmentCycleId_userId_role: {
+            assessmentCycleId: published.id,
+            userId: pendingPm.id,
+            role: RoleNames.PM,
+          },
+        },
+      }),
+    ).resolves.toMatchObject({ status: 'PENDING' });
+    await expect(
+      prisma.feedbackRequest.count({
+        where: { assessmentCycleId: published.id, targetPmId: pendingPm.id },
+      }),
+    ).resolves.toBe(2);
+
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
+    const emails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+
+    expect(emails).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          to: pendingPm.email,
+          inviteUrl: expect.stringContaining('/accept-invite?token='),
+        }),
+        expect.objectContaining({ to: activeBa.email, inviteUrl: undefined }),
+        expect.objectContaining({
+          to: pendingBa.email,
+          inviteUrl: expect.stringContaining('/accept-invite?token='),
+        }),
+      ]),
+    );
+    await expect(
+      prisma.user.findUnique({ where: { id: pendingPm.id }, select: { inviteToken: true } }),
+    ).resolves.toEqual({ inviteToken: expect.any(String) });
+
+    BackgroundJobService.clearRecordedEvents();
+    await AssessmentCycleService.sendPendingAssessmentReminders(daysFromNow(17));
+    const reminders = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email);
+    expect(reminders).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'assessment_reminder',
+          to: pendingPm.email,
+          inviteUrl: expect.stringContaining('/accept-invite?token='),
+        }),
+        expect.objectContaining({
+          type: 'assessment_reminder',
+          to: pendingBa.email,
+          inviteUrl: expect.stringContaining('/accept-invite?token='),
+        }),
+      ]),
+    );
   });
 
   it('limits regional cycle notifications to users inside the selected regions', async () => {

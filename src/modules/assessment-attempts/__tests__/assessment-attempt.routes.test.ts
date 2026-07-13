@@ -245,12 +245,10 @@ describe('AssessmentAttempt routes', () => {
     expect(
       BackgroundJobService.recordedEvents().find(
         (event: { event: string }) => event.event === 'ASSESSMENT_ATTEMPT_STARTED',
-      )?.sideEffects.email,
+      )?.sideEffects,
     ).toMatchObject({
-      to: supervisor.email,
-      assessmentUrl: expect.stringMatching(
-        /^https:\/\/portal\.example\.com\/custom-assessment\?cycleId=.*&attemptId=.*$/,
-      ),
+      email: undefined,
+      notification: expect.objectContaining({ userId: pm.id }),
     });
 
     await request(app)
@@ -370,6 +368,19 @@ describe('AssessmentAttempt routes', () => {
       .set('Authorization', `Bearer ${pmToken}`)
       .expect(200)
       .expect((res) => expect(res.body.data.status).toBe('SUBMITTED'));
+
+    const attemptEvents = BackgroundJobService.recordedEvents();
+    expect(attemptEvents.some((event) => event.sideEffects.email?.to === supervisor.email)).toBe(
+      false,
+    );
+    expect(
+      attemptEvents.some((event) => event.sideEffects.notification?.userId === supervisor.id),
+    ).toBe(false);
+    expect(
+      attemptEvents.some(
+        (event) => event.event === 'SEND_EMAIL' && event.sideEffects.email?.to === pm.email,
+      ),
+    ).toBe(true);
 
     await request(app)
       .get(`/api/v1/assessment-attempts/cycle/${attemptId}/aggregation`)

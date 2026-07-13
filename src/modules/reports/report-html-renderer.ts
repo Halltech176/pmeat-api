@@ -231,11 +231,16 @@ export function buildReportTemplateData(
     hideScores,
   );
 
-  const selfScore = scoreValue(
-    report.pmSelfAssessmentScore,
-    classificationProxy[report.overallClassification] ?? overallScore,
-    hideScores,
+  const hasSelfAssessment = Boolean(
+    bundle?.attempts.some((attempt) => attempt.audience === 'SELF'),
   );
+  const selfScore = hasSelfAssessment
+    ? scoreValue(
+        report.pmSelfAssessmentScore,
+        classificationProxy[report.overallClassification] ?? overallScore,
+        hideScores,
+      )
+    : 0;
   const stakeholderScores = report.competencies
     .map((item) => item.stakeholderScore)
     .filter((value): value is number => typeof value === 'number');
@@ -282,9 +287,10 @@ export function buildReportTemplateData(
       category: classificationLabel(report.overallClassification),
       trendDirection: direction,
       trendLabel: trendLabel(direction),
-      narrative:
+      narrative: `${hasSelfAssessment ? '' : 'Self-assessment not submitted. '}${
         sanitizeReportText(report.executiveSummary ?? report.partnershipHealth?.narrative ?? '') ||
-        'This report summarizes assessed performance and development priorities.',
+        'This report summarizes assessed performance and development priorities.'
+      }`,
       strengths:
         strengths.length > 0
           ? strengths.map((item) => sanitizeReportText(item))
@@ -298,21 +304,25 @@ export function buildReportTemplateData(
         'Follow the development plan on Page 7 to improve the next cycle outcome.',
       kpis: {
         overallScore: formatPercent(overallScore),
-        selfScore: formatPercent(selfScore),
+        selfScore: hasSelfAssessment ? formatPercent(selfScore) : 'Not submitted',
         stakeholderScore: formatPercent(stakeholderScore),
-        completionRate: '100%',
-        assessmentCount: String(report.stakeholderCount + 1),
+        completionRate: hasSelfAssessment ? '100%' : 'Stakeholder evidence only',
+        assessmentCount: String(report.stakeholderCount + (hasSelfAssessment ? 1 : 0)),
         trend: direction === 'up' ? 'Improving' : direction === 'down' ? 'Declining' : 'Stable',
       },
     },
     overview: {
       barChart: [
-        { label: 'Self Assessment', value: Number(selfScore.toFixed(1)) },
+        ...(hasSelfAssessment
+          ? [{ label: 'Self Assessment', value: Number(selfScore.toFixed(1)) }]
+          : []),
         { label: 'Stakeholder Assessment', value: Number(stakeholderScore.toFixed(1)) },
         { label: 'Final Score', value: Number(overallScore.toFixed(1)) },
       ],
       pieChart: [
-        { label: 'Self Assessment', value: phi.PM ?? 40, color: '#2B2D31' },
+        ...(hasSelfAssessment
+          ? [{ label: 'Self Assessment', value: phi.PM ?? 40, color: '#2B2D31' }]
+          : []),
         {
           label: 'Stakeholder Assessment',
           value: (phi.BA ?? 0) + (phi.LCI ?? 0),

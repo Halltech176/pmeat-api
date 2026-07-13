@@ -472,6 +472,108 @@ describe('Report, workspace, analytics, and export routes', () => {
       .expect(409);
   });
 
+  it('generates a stakeholder-only report when coverage is sufficient and marks self-assessment missing', async () => {
+    jest
+      .spyOn(ReportAiService, 'analyze')
+      .mockRejectedValue(new Error('Use deterministic analysis'));
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const pm = await createTestUser(RoleNames.PM);
+    const lci = await createTestUser(RoleNames.LCI);
+    const region = await prisma.region.create({
+      data: { name: 'Stakeholder Only Region', code: 'SOR', isDefault: true },
+    });
+    await prisma.user.updateMany({
+      where: { id: { in: [admin.id, supervisor.id, pm.id, lci.id] } },
+      data: { regionId: region.id },
+    });
+    await prisma.user.update({
+      where: { id: pm.id },
+      data: { supervisorId: supervisor.id, status: 'pending' },
+    });
+    const cycle = await prisma.assessmentCycle.create({
+      data: {
+        name: 'Stakeholder Only Cycle',
+        frequency: 'QUARTERLY',
+        period: 'Q3',
+        year: new Date().getUTCFullYear(),
+        startDate: new Date(Date.now() - 172_800_000),
+        endDate: new Date(Date.now() - 86_400_000),
+        reviewEndDate: new Date(Date.now() + 86_400_000),
+        roleTemplateIds: {},
+        targetRoles: [RoleNames.PM, RoleNames.LCI],
+        status: 'COMPLETED',
+        createdById: admin.id,
+      },
+    });
+    const section = await prisma.assessmentCycleSection.create({
+      data: {
+        cycleId: cycle.id,
+        title: 'Stakeholder Communication',
+        audience: 'STAKEHOLDER',
+        targetRole: RoleNames.LCI,
+        order: 1,
+      },
+    });
+    const question = await prisma.assessmentCycleQuestion.create({
+      data: {
+        cycleSectionId: section.id,
+        questionText: 'How effectively did the PM communicate?',
+        questionType: 'RATING',
+        scaleSize: 5,
+        order: 1,
+        options: {
+          create: [
+            { label: 'Very Poor', value: 'very_poor', score: 1, order: 1 },
+            { label: 'Poor', value: 'poor', score: 2, order: 2 },
+            { label: 'Average', value: 'average', score: 3, order: 3 },
+            { label: 'Good', value: 'good', score: 4, order: 4 },
+            { label: 'Excellent', value: 'excellent', score: 5, order: 5 },
+          ],
+        },
+      },
+    });
+    const stakeholderAttempt = await prisma.assessmentAttempt.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        userId: lci.id,
+        targetPmId: pm.id,
+        audience: 'STAKEHOLDER',
+        respondentRole: RoleNames.LCI,
+        status: 'SUBMITTED',
+        submittedAt: new Date(),
+        totalScore: 4,
+        averageScore: 80,
+        maxScore: 5,
+      },
+    });
+    await prisma.assessmentResponse.create({
+      data: {
+        assessmentAttemptId: stakeholderAttempt.id,
+        cycleQuestionId: question.id,
+        ratingValue: 4,
+        narrativeEvidence: 'The PM consistently documented decisions and followed up clearly.',
+      },
+    });
+
+    await request(app)
+      .post('/api/v1/reports/generate')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .set('Idempotency-Key', 'stakeholder-only-report')
+      .send({ assessmentCycleId: cycle.id, pmId: pm.id })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          status: 'COMPLETED',
+          pmSelfAssessmentScore: null,
+          selfAssessmentStatus: 'MISSING',
+          lciAverageScore: 80,
+          finalPhiScore: 80,
+        });
+        expect(res.body.data.executiveSummary).toContain('self-assessment was not submitted');
+      });
+  });
+
   it('lets supervisors save commentary during active cycles and includes submitted BA/LCI participants', async () => {
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);

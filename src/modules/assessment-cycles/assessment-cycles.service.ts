@@ -1,4 +1,9 @@
-import { RoleName, RoleNames } from '../../common/constants/app.constants';
+import {
+  RoleName,
+  RoleNames,
+  UserStatus,
+  UserStatusType,
+} from '../../common/constants/app.constants';
 import {
   ConflictError,
   ForbiddenError,
@@ -6,8 +11,8 @@ import {
   UnprocessableError,
 } from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
-import { TokenHashUtil, UrlUtil } from '../../common/utils/app.utils';
-import { appConfig, assessmentCycleConfig } from '../../config';
+import { DateUtil, TokenHashUtil, UrlUtil } from '../../common/utils/app.utils';
+import { appConfig, assessmentCycleConfig, jwtConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
@@ -45,6 +50,8 @@ type CycleEmailRecipient = {
   id: string;
   email: string;
   firstName: string;
+  status: UserStatusType;
+  inviteUrl?: string;
   pmId?: string;
   pmName?: string;
   pmNames?: string;
@@ -468,6 +475,22 @@ async function emitCycleEmail(
   daysRemaining?: number,
 ): Promise<void> {
   const url = assessmentUrl(cycle, recipient.pmId);
+  let inviteUrl: string | undefined;
+  if (recipient.status === UserStatus.PENDING) {
+    const token = TokenHashUtil.generate();
+    const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
+    const updated = await AssessmentCycleRepository.refreshPendingUserInvite(
+      recipient.id,
+      token.hashed,
+      inviteTokenExpiresAt,
+    );
+    if (updated.count > 0) {
+      inviteUrl = UrlUtil.frontend('/accept-invite', {
+        token: token.raw,
+        email: recipient.email,
+      });
+    }
+  }
   logger.info(
     {
       event: 'assessment_cycle_email_emit_started',
@@ -495,6 +518,7 @@ async function emitCycleEmail(
         to: recipient.email,
         firstName: recipient.firstName,
         assessmentUrl: url,
+        inviteUrl,
         cycleName: cycle.name,
         startDate: dateText(cycle.startDate),
         endDate: dateText(cycle.endDate),
@@ -522,6 +546,7 @@ async function emitCycleEmail(
         pmName: recipient.pmName,
         roleLabel: recipient.roleLabel,
         assessmentKind: recipient.assessmentKind,
+        requiresInviteAcceptance: Boolean(inviteUrl),
       },
     },
   });
@@ -570,6 +595,7 @@ function aggregateFeedbackRecipients(
       id: string;
       email: string;
       firstName: string;
+      status: UserStatusType;
       roleLabels: Set<string>;
       pmById: Map<string, string>;
     }
@@ -581,6 +607,7 @@ function aggregateFeedbackRecipients(
       id: assignment.assignee.id,
       email: assignment.assignee.email,
       firstName: assignment.assignee.firstName,
+      status: assignment.assignee.status,
       roleLabels: new Set<string>(),
       pmById: new Map<string, string>(),
     };
@@ -605,6 +632,7 @@ function aggregateFeedbackRecipients(
       id: entry.id,
       email: entry.email,
       firstName: entry.firstName,
+      status: entry.status,
       pmId: pmIds.length === 1 ? pmIds[0] : undefined,
       pmName: pmNames.length === 1 ? pmNames[0] : undefined,
       pmNames: pmNames.join(', '),

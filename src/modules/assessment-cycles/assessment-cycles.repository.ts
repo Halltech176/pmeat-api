@@ -384,7 +384,7 @@ async function createParticipationSnapshot(
     ? await tx.user.findMany({
         where: {
           deletedAt: null,
-          status: 'active',
+          status: { in: ['active', 'pending'] },
           roles: { some: { role: { name: 'PM' } } },
           ...userRegionScope,
         },
@@ -402,10 +402,14 @@ async function createParticipationSnapshot(
     stakeholderRoles.length > 0
       ? await tx.pmAssignment.findMany({
           where: {
-            pm: { deletedAt: null, status: 'active', ...userRegionScope },
+            pm: {
+              deletedAt: null,
+              status: { in: ['active', 'pending'] },
+              ...userRegionScope,
+            },
             assignee: {
               deletedAt: null,
-              status: 'active',
+              status: { in: ['active', 'pending'] },
               roles: { some: { role: { name: { in: stakeholderRoles } } } },
               ...userRegionScope,
             },
@@ -1159,15 +1163,22 @@ export const AssessmentCycleRepository = {
     await prisma.$transaction((tx) => createParticipationSnapshot(tx, cycleId));
   },
 
+  refreshPendingUserInvite(userId: string, inviteToken: string, inviteTokenExpiresAt: Date) {
+    return prisma.user.updateMany({
+      where: { id: userId, status: 'pending', deletedAt: null },
+      data: { inviteToken, inviteTokenExpiresAt },
+    });
+  },
+
   findTargetUsers(cycle: Pick<IAssessmentCycle, 'targetRoles'> & { regionIds?: string[] }) {
     return prisma.user.findMany({
       where: {
         deletedAt: null,
-        status: 'active',
+        status: { in: ['active', 'pending'] },
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
         ...regionScopeForUsers(cycle),
       },
-      select: { id: true, firstName: true, email: true },
+      select: { id: true, firstName: true, email: true, status: true },
       orderBy: { firstName: 'asc' },
     });
   },
@@ -1192,7 +1203,7 @@ export const AssessmentCycleRepository = {
     return prisma.user.findMany({
       where: {
         deletedAt: null,
-        status: 'active',
+        status: { in: ['active', 'pending'] },
         roles: { some: { role: { name: { in: cycle.targetRoles } } } },
         ...regionScopeForUsers(cycle),
         assessmentAttempts: {
@@ -1204,7 +1215,7 @@ export const AssessmentCycleRepository = {
           },
         },
       },
-      select: { id: true, firstName: true, email: true },
+      select: { id: true, firstName: true, email: true, status: true },
       orderBy: { firstName: 'asc' },
     });
   },
@@ -1215,21 +1226,26 @@ export const AssessmentCycleRepository = {
     const userRegionScope = regionScopeForUsers(cycle);
     const assignments = await prisma.pmAssignment.findMany({
       where: {
-        pm: { deletedAt: null, status: 'active', ...userRegionScope },
+        pm: {
+          deletedAt: null,
+          status: { in: ['active', 'pending'] },
+          ...userRegionScope,
+        },
         assignee: {
           deletedAt: null,
-          status: 'active',
+          status: { in: ['active', 'pending'] },
           roles: { some: { role: { name: { in: cycle.targetRoles } } } },
           ...userRegionScope,
         },
       },
       include: {
-        pm: { select: { id: true, firstName: true, lastName: true } },
+        pm: { select: { id: true, firstName: true, lastName: true, status: true } },
         assignee: {
           select: {
             id: true,
             firstName: true,
             email: true,
+            status: true,
             roles: { select: { role: { select: { name: true } } } },
           },
         },

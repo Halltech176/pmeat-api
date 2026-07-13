@@ -183,6 +183,7 @@ function fallbackAnalysis(
   competencies: Competency[],
   commentary?: string | null,
 ): ReportAiAnalysis {
+  const hasSelfAssessment = competencies.some((item) => item.selfScore !== null);
   const scored = competencies.filter((item) => item.combinedScore !== null);
   const strengths = [...scored].sort(
     (left, right) => (right.combinedScore ?? 0) - (left.combinedScore ?? 0),
@@ -197,7 +198,9 @@ function fallbackAnalysis(
     insights.push({
       type: 'STRENGTH',
       title: `${item.competencyName} is a demonstrated strength`,
-      narrative: `Your self-assessment and stakeholder evidence place ${item.competencyName} among your strongest assessed competencies.`,
+      narrative: hasSelfAssessment
+        ? `Your self-assessment and stakeholder evidence place ${item.competencyName} among your strongest assessed competencies.`
+        : `Submitted stakeholder evidence places ${item.competencyName} among your strongest assessed competencies. Your self-assessment was not submitted.`,
       competencyKey: item.competencyKey,
       evidenceRefs: item.evidence.slice(0, 4).map((evidence) => evidence.id),
       confidence: Math.min(95, 60 + item.evidenceCount * 5),
@@ -272,8 +275,12 @@ function fallbackAnalysis(
 
   return {
     executiveSummary: commentary?.trim()
-      ? `This report combines your self-assessment, submitted stakeholder feedback, and supervisor commentary. ${commentary}`
-      : 'This report combines your self-assessment and submitted stakeholder feedback to highlight strengths, development priorities, and partnership risks.',
+      ? hasSelfAssessment
+        ? `This report combines your self-assessment, submitted stakeholder feedback, and supervisor commentary. ${commentary}`
+        : `Your self-assessment was not submitted. This report uses available stakeholder feedback and supervisor commentary. ${commentary}`
+      : hasSelfAssessment
+        ? 'This report combines your self-assessment and submitted stakeholder feedback to highlight strengths, development priorities, and partnership risks.'
+        : 'Your self-assessment was not submitted. This report uses available stakeholder feedback to highlight strengths, development priorities, and partnership risks.',
     insights,
     recommendations,
     partnershipHealth: {
@@ -505,7 +512,30 @@ export const ReportService = {
       throw UnprocessableError('Reports can only be generated after the assessment closes.');
     }
     const selfAttempt = bundle.attempts.find((attempt) => attempt.audience === 'SELF');
-    if (!selfAttempt) throw UnprocessableError('The PM self-assessment has not been submitted.');
+    const attemptAverageByRole = (role: RoleName) =>
+      average(
+        bundle.attempts
+          .filter((attempt) => attempt.respondentRole === role)
+          .map((attempt) => attempt.averageScore ?? null),
+      );
+    const lciAverageScore = attemptAverageByRole(RoleNames.LCI);
+    const baAverageScore = attemptAverageByRole(RoleNames.BA);
+    const pmSelfAssessmentScore = attemptAverageByRole(RoleNames.PM);
+    const phiAllocation = parsePhiAllocation(bundle.phiAllocation);
+    const availableCoverageWeight =
+      (hasScore(lciAverageScore) ? phiAllocation.LCI : 0) +
+      (hasScore(baAverageScore) ? phiAllocation.BA : 0) +
+      (hasScore(pmSelfAssessmentScore) ? phiAllocation.PM : 0);
+    if (bundle.attempts.length === 0 || (!selfAttempt && availableCoverageWeight < 40)) {
+      throw UnprocessableError(
+        'At least 40% assessment evidence coverage is required to generate a report.',
+        {
+          availableCoverageWeight,
+          minimumCoverageWeight: 40,
+          selfAssessmentStatus: selfAttempt ? 'SUBMITTED' : 'MISSING',
+        },
+      );
+    }
     const commentary = bundle.supervisorCommentaries[0];
 
     let pending;
@@ -558,21 +588,7 @@ export const ReportService = {
       const resources = await ReportRepository.activeResources();
       const evidence = evidenceById(competencies);
       const thresholds = parseClassificationThresholds(bundle.classificationThresholds);
-      const phiAllocation = parsePhiAllocation(bundle.phiAllocation);
       const gradeBands = parseGradeBands(bundle.gradeBands);
-      const attemptAverageByRole = (role: RoleName) =>
-        average(
-          bundle.attempts
-            .filter((attempt) => attempt.respondentRole === role)
-            .map((attempt) => attempt.averageScore ?? null),
-        );
-      const lciAverageScore = attemptAverageByRole(RoleNames.LCI);
-      const baAverageScore = attemptAverageByRole(RoleNames.BA);
-      const pmSelfAssessmentScore = attemptAverageByRole(RoleNames.PM);
-      const availableCoverageWeight =
-        (hasScore(lciAverageScore) ? phiAllocation.LCI : 0) +
-        (hasScore(baAverageScore) ? phiAllocation.BA : 0) +
-        (hasScore(pmSelfAssessmentScore) ? phiAllocation.PM : 0);
       const weightedContributionTotal =
         (lciAverageScore ?? 0) * (phiAllocation.LCI / 100) +
         (baAverageScore ?? 0) * (phiAllocation.BA / 100) +
@@ -599,6 +615,7 @@ export const ReportService = {
           lciAverageScore,
           baAverageScore,
           pmSelfAssessmentScore,
+          selfAssessmentStatus: selfAttempt ? 'SUBMITTED' : 'MISSING',
         },
         supervisorCommentaryId: commentary?.id ?? null,
       };

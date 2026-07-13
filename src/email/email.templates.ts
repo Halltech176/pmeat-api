@@ -477,7 +477,8 @@ const templateBodies: Record<EmailTemplateName, string> = {
       </tr>
     </table>
     <p class="email-copy">Participation is voluntary, but your input is highly valued. If you choose to participate, please submit your feedback before the closing date.</p>
-    <a href="{{assessmentUrl}}" class="cta-btn">Provide Feedback</a>
+    {{#hasInviteAction}}<p class="email-copy">Activate your PMEAT account before the deadline to access this feedback request.</p><a href="{{inviteUrl}}" class="cta-btn">Accept Invitation</a>{{/hasInviteAction}}
+    {{#hasAssessmentAction}}<a href="{{assessmentUrl}}" class="cta-btn">Provide Feedback</a>{{/hasAssessmentAction}}
     {{/isFeedback}}
     {{#isAssessment}}
     <p class="email-copy">You have been assigned a new assessment on PMEAT.</p>
@@ -497,7 +498,8 @@ const templateBodies: Record<EmailTemplateName, string> = {
       </tr>
     </table>
     <p class="email-copy">Please complete and submit your assessment before the submission date.</p>
-    <a href="{{assessmentUrl}}" class="cta-btn">Start Assessment</a>
+    {{#hasInviteAction}}<p class="email-copy">Accept your PMEAT invitation before the deadline to access and complete this assessment.</p><a href="{{inviteUrl}}" class="cta-btn">Accept Invitation</a>{{/hasInviteAction}}
+    {{#hasAssessmentAction}}<a href="{{assessmentUrl}}" class="cta-btn">Start Assessment</a>{{/hasAssessmentAction}}
     {{/isAssessment}}
   `,
   assessment_reminder: `
@@ -513,13 +515,15 @@ const templateBodies: Record<EmailTemplateName, string> = {
     {{#daysRemainingIs3}}<p class="email-copy">This is a reminder that you have an outstanding feedback request for {{pmName}}. If you would like to participate, please submit your feedback before the feedback window closes in 3 days.</p>{{/daysRemainingIs3}}
     {{#daysRemainingIs1}}<p class="email-copy">The feedback window for {{pmName}} closes tomorrow. If you wish to contribute feedback, please submit your response before the deadline.</p>{{/daysRemainingIs1}}
     {{/hasSingleFeedbackPm}}
-    <a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">Provide Feedback</a>
+    {{#hasInviteAction}}<p class="email-copy">Your PMEAT invitation is still pending. Accept it now to access and complete your feedback requests.</p><a href="{{inviteUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">Accept Invitation</a>{{/hasInviteAction}}
+    {{#hasAssessmentAction}}<a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">Provide Feedback</a>{{/hasAssessmentAction}}
     {{/isFeedback}}
     {{#isAssessment}}
     {{#daysRemainingIs7}}<p class="email-copy">This is a reminder that your assessment is still awaiting submission.</p><p class="email-copy">There are 7 days remaining before the assessment window closes. Please complete any outstanding questions and submit your responses before the deadline.</p>{{/daysRemainingIs7}}
     {{#daysRemainingIs3}}<p class="email-copy">Your assessment has not yet been submitted.</p><p class="email-copy">With 3 days remaining before the assessment window closes, we encourage you to complete your responses and submit your assessment as soon as possible.</p>{{/daysRemainingIs3}}
     {{#daysRemainingIs1}}<p class="email-copy">This is a final reminder that your assessment is still pending, and the assessment window closes tomorrow. Please complete any remaining questions and submit your assessment before the deadline.</p>{{/daysRemainingIs1}}
-    <a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">{{#daysRemainingIs1}}Complete Assessment{{/daysRemainingIs1}}{{#daysRemainingIs3}}Continue Assessment{{/daysRemainingIs3}}{{#daysRemainingIs7}}Continue Assessment{{/daysRemainingIs7}}</a>
+    {{#hasInviteAction}}<p class="email-copy">Your PMEAT invitation is still pending. Accept it now so you can complete the assessment before it closes.</p><a href="{{inviteUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">Accept Invitation</a>{{/hasInviteAction}}
+    {{#hasAssessmentAction}}<a href="{{assessmentUrl}}" class="cta-btn {{#daysRemainingIs1}}cta-btn-urgent{{/daysRemainingIs1}}">{{#daysRemainingIs1}}Complete Assessment{{/daysRemainingIs1}}{{#daysRemainingIs3}}Continue Assessment{{/daysRemainingIs3}}{{#daysRemainingIs7}}Continue Assessment{{/daysRemainingIs7}}</a>{{/hasAssessmentAction}}
     {{/isAssessment}}
   `,
   assessment_started: `
@@ -700,6 +704,8 @@ function contextFrom(data: EmailJobData): TemplateContext {
     hasAttachments: data.attachments?.length ? 'true' : undefined,
     isFeedback: data.pmName || feedbackPmCount > 0 ? 'true' : undefined,
     isAssessment: data.pmName || feedbackPmCount > 0 ? undefined : 'true',
+    hasInviteAction: data.inviteUrl ? 'true' : undefined,
+    hasAssessmentAction: data.inviteUrl ? undefined : 'true',
     hasMultipleFeedbackPms: feedbackPmCount > 1 ? 'true' : undefined,
     hasSingleFeedbackPm:
       data.pmName || (feedbackPmCount > 0 && feedbackPmCount <= 1) ? 'true' : undefined,

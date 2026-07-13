@@ -6,7 +6,6 @@ import {
   NotFoundError,
   UnprocessableError,
 } from '../../common/errors/http.errors';
-import { UrlUtil } from '../../common/utils/app.utils';
 import { aiConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
@@ -568,41 +567,8 @@ type CycleRosterEntry = {
   commentaryId: string | null;
 };
 
-function assessmentUrl(
-  cycle: Pick<CycleWithStructure, 'id' | 'frontendUrl'>,
-  attemptId?: string,
-): string {
-  return UrlUtil.mergeQuery(cycle.frontendUrl ?? UrlUtil.frontend('/assessments'), {
-    cycleId: cycle.id,
-    attemptId,
-  });
-}
-
 function userFullName(user?: { firstName?: string; lastName?: string } | null): string {
   return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'there';
-}
-
-async function supervisorEmailForAttempt(
-  attempt: IAssessmentAttempt,
-  type: 'assessment_started' | 'feedback_submitted',
-) {
-  const supervisedUser = attempt.targetPm ?? attempt.user;
-  const supervisorId = supervisedUser?.supervisorId;
-  if (!supervisorId) return undefined;
-  const supervisor = await UserRepository.findById(supervisorId);
-  if (!supervisor?.email) return undefined;
-  return {
-    userId: supervisor.id,
-    type,
-    to: supervisor.email,
-    firstName: supervisor.firstName,
-    pmName: userFullName(supervisedUser),
-    submitterName: userFullName(attempt.user),
-  };
-}
-
-function cycleDateText(date?: Date | null): string | undefined {
-  return date?.toISOString().slice(0, 10);
 }
 
 function canReadReports(scope: ActorScope): boolean {
@@ -925,36 +891,6 @@ function summarizeCycleRosterEntries(entries: Array<Record<string, unknown>>) {
   };
 }
 
-type AttemptNotificationEmail = {
-  type: 'assessment_started' | 'feedback_submitted';
-  userId?: string;
-  to: string;
-  firstName: string;
-  pmName?: string;
-  submitterName?: string;
-};
-
-function attemptNotificationTitle(email: AttemptNotificationEmail): string {
-  if (email.type === 'assessment_started') return 'Assessment attempt started';
-  return 'Assessment submitted';
-}
-
-function attemptNotificationMessage(
-  email: AttemptNotificationEmail,
-  attempt: IAssessmentAttempt,
-): string {
-  const cycleName = attempt.assessmentCycle?.name ?? 'this assessment cycle';
-  const pmName = email.pmName ?? userFullName(attempt.targetPm ?? attempt.user);
-  const submitterName = email.submitterName ?? userFullName(attempt.user);
-  if (email.type === 'assessment_started') {
-    return `${submitterName} started ${cycleName} for ${pmName}. Review action is not needed until the attempt is submitted and the cycle moves to review.`;
-  }
-  if (email.type === 'feedback_submitted') {
-    return `${submitterName} submitted ${cycleName} for ${pmName}. Supervisor commentary can now be added without waiting for the review stage.`;
-  }
-  return `${submitterName} updated ${cycleName} for ${pmName}.`;
-}
-
 async function emitAttemptEvent(
   event:
     | 'ASSESSMENT_ATTEMPT_STARTED'
@@ -963,15 +899,7 @@ async function emitAttemptEvent(
   attempt: IAssessmentAttempt,
   scope: ActorScope,
   newValue?: unknown,
-  email?: AttemptNotificationEmail,
 ): Promise<void> {
-  const url = assessmentUrl(
-    {
-      id: attempt.assessmentCycleId,
-      frontendUrl: attempt.assessmentCycle?.frontendUrl,
-    },
-    attempt.id,
-  );
   await BackgroundJobService.emit(JobEvents[event], {
     actorId: scope.actorId,
     actorRole: scope.actorRoles?.[0],
@@ -983,36 +911,8 @@ async function emitAttemptEvent(
       targetPmId: attempt.targetPmId,
       status: attempt.status,
       audience: attempt.audience,
-      email: email
-        ? {
-            ...email,
-            assessmentUrl: url,
-            cycleName: attempt.assessmentCycle?.name,
-            startDate: cycleDateText(attempt.assessmentCycle?.startDate),
-            endDate: cycleDateText(attempt.assessmentCycle?.endDate),
-          }
-        : undefined,
     },
   });
-  if (email) {
-    await BackgroundJobService.emit(JobEvents.SEND_NOTIFICATION, {
-      metadata: {
-        userId: email.userId ?? attempt.userId,
-        actorId: scope.actorId,
-        type: email.type,
-        title: attemptNotificationTitle(email),
-        message: attemptNotificationMessage(email, attempt),
-        entityType: 'assessmentAttempt',
-        entityId: attempt.id,
-        actionUrl: url,
-        metadata: {
-          assessmentCycleId: attempt.assessmentCycleId,
-          targetPmId: attempt.targetPmId,
-          pmName: email.pmName,
-        },
-      },
-    });
-  }
 }
 
 export const AssessmentAttemptService = {
@@ -1068,17 +968,10 @@ export const AssessmentAttemptService = {
         scope.actorId,
         attemptOwnership,
       );
-      const supervisorEmail = await supervisorEmailForAttempt(created, 'assessment_started');
-      await emitAttemptEvent(
-        'ASSESSMENT_ATTEMPT_STARTED',
-        created,
-        scope,
-        {
-          assessmentCycleId: dto.assessmentCycleId,
-          targetPmId: dto.targetPmId,
-        },
-        supervisorEmail,
-      );
+      await emitAttemptEvent('ASSESSMENT_ATTEMPT_STARTED', created, scope, {
+        assessmentCycleId: dto.assessmentCycleId,
+        targetPmId: dto.targetPmId,
+      });
       return created;
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -1351,14 +1244,7 @@ export const AssessmentAttemptService = {
         },
       },
     });
-    const supervisorEmail = await supervisorEmailForAttempt(submitted, 'feedback_submitted');
-    await emitAttemptEvent(
-      'ASSESSMENT_ATTEMPT_SUBMITTED',
-      submitted,
-      scope,
-      score,
-      supervisorEmail,
-    );
+    await emitAttemptEvent('ASSESSMENT_ATTEMPT_SUBMITTED', submitted, scope, score);
     return submitted;
   },
 

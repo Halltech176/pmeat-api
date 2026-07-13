@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  competencyTagValues,
+  learningResourceTypeValues,
+} from '../../common/constants/learning-resource.constants';
 import { uuidSchema } from '../../common/middlewares/validate.middleware';
 
 export const resultClassifications = [
@@ -76,25 +80,46 @@ export const exportQuerySchema = z
   })
   .strict();
 
-export const createLearningResourceSchema = z
+const learningResourceFields = z
   .object({
     title: z.string().trim().min(2).max(200),
     description: z.string().trim().min(3).max(1000).optional(),
     provider: z.string().trim().min(2).max(120),
-    url: z.string().trim().url().max(2048),
-    resourceType: z.string().trim().min(2).max(80),
-    competencyTags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
-    isActive: z.boolean().optional().default(true),
+    url: z.string().trim().url().max(2048).optional(),
+    storedFileId: uuidSchema.optional(),
+    resourceType: z.enum(learningResourceTypeValues),
+    competencyTags: z.array(z.enum(competencyTagValues)).min(1).max(5),
+    isActive: z.boolean().optional(),
   })
   .strict();
 
-export const updateLearningResourceSchema = createLearningResourceSchema.partial().strict();
+export const createLearningResourceSchema = learningResourceFields.superRefine((value, ctx) => {
+  if (Boolean(value.url) === Boolean(value.storedFileId)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Provide exactly one of url or storedFileId',
+      path: ['url'],
+    });
+  }
+});
+
+export const updateLearningResourceSchema = learningResourceFields
+  .partial()
+  .superRefine((value, ctx) => {
+    if (value.url && value.storedFileId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide only one of url or storedFileId',
+        path: ['url'],
+      });
+    }
+  });
 
 export const learningResourceQuerySchema = z
   .object({
     isActive: z.enum(['true', 'false']).optional(),
     provider: z.string().trim().optional(),
-    competency: z.string().trim().optional(),
+    competency: z.enum(competencyTagValues).optional(),
     search: z.string().trim().optional(),
     page: z.string().regex(/^\d+$/).optional(),
     limit: z.string().regex(/^\d+$/).optional(),

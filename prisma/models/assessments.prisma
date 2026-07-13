@@ -498,14 +498,17 @@ model LearningResource {
   competencyTags String[] @default([]) @map("competency_tags")
   isActive       Boolean  @default(true) @map("is_active")
   createdById    String?  @map("created_by_id") @db.Uuid
+  storedFileId   String?  @map("stored_file_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   createdBy       User?                         @relation("LearningResourceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  storedFile      StoredFile?                   @relation("LearningResourceStoredFile", fields: [storedFileId], references: [id], onDelete: SetNull)
   recommendations RecommendedLearningResource[]
 
   @@index([isActive, provider])
   @@index([createdById])
+  @@index([storedFileId])
   @@map("learning_resources")
 }
 

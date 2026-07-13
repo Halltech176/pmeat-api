@@ -9,6 +9,7 @@ import {
 import { RECOMMENDATION_SCORE_THRESHOLD } from '../../common/constants/assessment.constants';
 import { RoleNames } from '../../common/constants/app.constants';
 import { AuditActions } from '../../common/constants/audit.actions';
+import { canonicalCompetencyTag } from '../../common/constants/learning-resource.constants';
 import {
   ConflictError,
   ForbiddenError,
@@ -19,6 +20,7 @@ import { logger } from '../../common/logging/logger';
 import { AuditLogService } from '../audit-logs/audit-log.service';
 import { aiConfig } from '../../config';
 import { ReportAiAnalysis, ReportAiService } from './report.ai';
+import { FileService } from '../files/file.service';
 import {
   averageScores,
   classifyScore,
@@ -71,7 +73,7 @@ type Competency = {
 };
 
 function slug(value: string): string {
-  return competencyKey(value);
+  return canonicalCompetencyTag(value) ?? competencyKey(value);
 }
 
 function round(value: number): number {
@@ -538,6 +540,7 @@ export const ReportService = {
               wordingRule:
                 'Address the PM directly as "you" and "your". Avoid phrases like "the PM".',
               competencies,
+              allowedCompetencyKeys: [...new Set(competencies.map((item) => item.competencyKey))],
               evidence: competencies.flatMap((item) => item.evidence),
               supervisorCommentary: supervisorCommentaryPayload(commentary),
             }),
@@ -837,7 +840,19 @@ export const ReportService = {
   },
 
   async createResource(dto: CreateLearningResourceDto, scope: ReportScope) {
-    const resource = await ReportRepository.createResource(dto, scope.actorId);
+    const { url, storedFileId, ...metadata } = dto;
+    const file = storedFileId ? await FileService.getFileById(storedFileId) : null;
+    if (file?.category === 'avatar') {
+      throw UnprocessableError('Avatar uploads cannot be used as learning resources.');
+    }
+    const resource = await ReportRepository.createResource(
+      {
+        ...metadata,
+        url: file?.url ?? (url as string),
+        storedFileId: file?.id ?? null,
+      },
+      scope.actorId,
+    );
     await AuditLogService.saveAsync({
       actorId: scope.actorId,
       actorRole: scope.actorRoles?.[0],
@@ -849,7 +864,17 @@ export const ReportService = {
   },
 
   async updateResource(id: string, dto: UpdateLearningResourceDto, scope?: ReportScope) {
-    const resource = await ReportRepository.updateResource(id, dto);
+    const { url, storedFileId, ...metadata } = dto;
+    const file = storedFileId ? await FileService.getFileById(storedFileId) : null;
+    if (file?.category === 'avatar') {
+      throw UnprocessableError('Avatar uploads cannot be used as learning resources.');
+    }
+    const location = file
+      ? { url: file.url, storedFileId: file.id }
+      : url
+        ? { url, storedFileId: null }
+        : {};
+    const resource = await ReportRepository.updateResource(id, { ...metadata, ...location });
     if (scope) {
       await AuditLogService.saveAsync({
         actorId: scope.actorId,

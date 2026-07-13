@@ -1284,10 +1284,19 @@ export const AssessmentCycleService = {
   },
 
   async sendOverdueDraftCycleReminders(now = new Date()) {
-    const [cycles, admins] = await Promise.all([
+    const [cycles, admins, activeCycle] = await Promise.all([
       AssessmentCycleRepository.findOverdueDraftCycles(now),
       AssessmentCycleRepository.findActiveAdmins(),
+      AssessmentCycleRepository.hasActiveCycle(now),
     ]);
+    if (activeCycle) {
+      return {
+        cycles: cycles.length,
+        admins: admins.length,
+        sent: 0,
+        suppressedBecauseActiveCycle: true,
+      };
+    }
     const startOfDay = new Date(now);
     startOfDay.setHours(0, 0, 0, 0);
     const groupedByAdmin = new Map<
@@ -1352,7 +1361,12 @@ export const AssessmentCycleService = {
       sent += 1;
     }
 
-    return { cycles: cycles.length, admins: admins.length, sent };
+    return {
+      cycles: cycles.length,
+      admins: admins.length,
+      sent,
+      suppressedBecauseActiveCycle: false,
+    };
   },
 
   async synchronizeAssessmentCycleStatuses(now = new Date()) {
@@ -1360,6 +1374,13 @@ export const AssessmentCycleService = {
     let notifiedCount = 0;
     for (const cycle of transitions.activated) {
       await AssessmentCycleRepository.ensureParticipationSnapshot(cycle.id);
+      await emitCycleEvent(
+        JobEvents.ASSESSMENT_CYCLE_ACTIVATED,
+        cycle.createdById,
+        cycle.id,
+        { ...cycle, status: 'SCHEDULED' },
+        { ...cycle, status: 'ACTIVE' },
+      );
       notifiedCount += await notifyTargetUsers({ ...cycle, status: 'ACTIVE' });
     }
     for (const cycle of transitions.underReview) {

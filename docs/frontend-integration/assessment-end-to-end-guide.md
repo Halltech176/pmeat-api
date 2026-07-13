@@ -4263,6 +4263,10 @@ Response:
 
 ### `POST /learning-resources`
 
+Only an `ADMIN` can create a learning resource. Provide exactly one of `url` for an external
+resource or `storedFileId` returned by `POST /files/upload` for an uploaded image, video, audio,
+or document. `competencyTags` must use values returned by `GET /learning-resources/metadata`.
+
 Request:
 
 ```json

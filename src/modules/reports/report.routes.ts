@@ -86,6 +86,11 @@ reportRoutes.get(
 export const learningResourceRoutes = Router();
 learningResourceRoutes.use(authenticate);
 learningResourceRoutes.get(
+  '/metadata',
+  authorize('learningResources.read'),
+  ReportController.resourceMetadata,
+);
+learningResourceRoutes.get(
   '/',
   authorize('learningResources.read'),
   validateRequest({ query: learningResourceQuerySchema }),

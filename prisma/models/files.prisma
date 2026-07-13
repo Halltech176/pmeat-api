@@ -13,6 +13,7 @@ model StoredFile {
 
   uploadedBy   User?          @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
   reportExports ReportExport[] @relation("ReportExportStoredFile")
+  learningResources LearningResource[] @relation("LearningResourceStoredFile")
 
   @@index([category, createdAt])
   @@index([uploadedById, createdAt])

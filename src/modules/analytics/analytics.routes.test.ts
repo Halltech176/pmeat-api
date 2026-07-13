@@ -527,7 +527,7 @@ describe('Analytics routes', () => {
         provider: 'PMEAT Academy',
         url: 'https://example.com/communication',
         resourceType: 'COURSE',
-        competencyTags: ['communication'],
+        competencyTags: ['communication-and-collaboration'],
         isActive: true,
       },
     });
@@ -552,7 +552,7 @@ describe('Analytics routes', () => {
         expect(res.body.data.competencies).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              competencyKey: 'communication',
+              competencyKey: 'communication-and-collaboration',
               selfScore: 60,
             }),
           ]),
@@ -560,7 +560,7 @@ describe('Analytics routes', () => {
         expect(res.body.data.recommendations).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              competencyKey: 'communication',
+              competencyKey: 'communication-and-collaboration',
               priority: 'MEDIUM',
               resources: expect.arrayContaining([
                 expect.objectContaining({ title: 'Communication Fundamentals' }),

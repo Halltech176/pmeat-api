@@ -2133,6 +2133,26 @@
           }
         },
         {
+          "name": "GET /assessment-cycles/:id/my-pms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/my-pms",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "my-pms"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-cycles/:id/my-pms. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "POST /assessment-cycles",
           "request": {
             "method": "POST",
@@ -2226,6 +2246,68 @@
               "query": []
             },
             "description": "Update a cycle draft or mutable published fields.\n\nThis route is the main draft-authoring step after lightweight creation.\n\n| Property | Use | Notes |\n| --- | --- | --- |\n| `creationMode` | Choose `CUSTOM` or `TEMPLATE_BASED` later | Only editable while the cycle is `DRAFT`. |\n| `targetRoles` | Add or revise audience later | Drafts may keep this empty until publish validation. |\n| `roleTemplateIds` | Attach templates later | Used for `TEMPLATE_BASED` drafts. |\n| `name`, `description`, `startDate`, `endDate`, `reviewEndDate` | Basic draft edits | Date validation still applies immediately. |\n| `classificationThresholds`, `phiAllocation`, `gradeBands` | Configure scoring | Editable directly only when the effective mode is `CUSTOM`. |\n| `regionIds`, `frontendUrl` | Scope and deep-link edits | Safe to defer until later in drafting. |"
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/import-from-cycle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/import-from-cycle",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "import-from-cycle"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/import-from-cycle. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/withdraw",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/withdraw",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "withdraw"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/withdraw. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -2855,6 +2937,27 @@
           }
         },
         {
+          "name": "GET /assessment-attempts/cycle/:id/summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/cycle/:id/summary",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "cycle",
+                "{{id}}",
+                "summary"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/cycle/:id/summary. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "GET /assessment-attempts/cycle/:id",
           "request": {
             "method": "GET",
@@ -2951,6 +3054,26 @@
               "query": []
             },
             "description": "Retrieve /assessment-attempts/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "GET /assessment-attempts/:id/result-breakdown",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-attempts/:id/result-breakdown",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-attempts",
+                "{{id}}",
+                "result-breakdown"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-attempts/:id/result-breakdown. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         }
       ]
@@ -3434,6 +3557,25 @@
     {
       "name": "Learning Resources",
       "item": [
+        {
+          "name": "GET /learning-resources/metadata",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/learning-resources/metadata",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "learning-resources",
+                "metadata"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /learning-resources/metadata. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
         {
           "name": "GET /learning-resources",
           "request": {

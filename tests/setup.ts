@@ -144,6 +144,29 @@ async function ensureAssessmentSchema() {
     ON "stored_files"("uploaded_by_id", "created_at");
   `);
   await prisma.$executeRawUnsafe(`
+    ALTER TABLE "learning_resources"
+    ADD COLUMN IF NOT EXISTS "stored_file_id" UUID;
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "learning_resources_stored_file_id_idx"
+    ON "learning_resources"("stored_file_id");
+  `);
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'learning_resources_stored_file_id_fkey'
+      ) THEN
+        ALTER TABLE "learning_resources"
+        ADD CONSTRAINT "learning_resources_stored_file_id_fkey"
+        FOREIGN KEY ("stored_file_id") REFERENCES "stored_files"("id")
+        ON DELETE SET NULL ON UPDATE CASCADE;
+      END IF;
+    END $$;
+  `);
+  await prisma.$executeRawUnsafe(`
     DO $$
     BEGIN
       IF NOT EXISTS (

@@ -323,6 +323,40 @@ describe('AssessmentCycleService', () => {
     );
   });
 
+  it('suppresses overdue draft reminders while an assessment cycle is active', async () => {
+    const { actor, template } = await seedContext();
+    const adminRole = await seedRole(RoleNames.ADMIN);
+    await prisma.userRole.create({ data: { userId: actor.id, roleId: adminRole.id } });
+    await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Overdue Draft While Active',
+        startDate: daysFromNow(-2),
+        endDate: daysFromNow(5),
+      }),
+      actor.id,
+    );
+    await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Currently Active Cycle',
+        status: 'ACTIVE',
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(4),
+      }),
+      actor.id,
+    );
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(
+      AssessmentCycleService.sendOverdueDraftCycleReminders(new Date()),
+    ).resolves.toMatchObject({
+      cycles: 1,
+      admins: 1,
+      sent: 0,
+      suppressedBecauseActiveCycle: true,
+    });
+    expect(BackgroundJobService.recordedEvents()).toEqual([]);
+  });
+
   it('creates an empty custom draft without an assessment template', async () => {
     const { actor } = await seedContext();
 

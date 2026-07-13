@@ -169,7 +169,11 @@ const cloudinaryProvider: StorageProvider = {
               public_id: key.replace(/\.[^.]+$/, ''),
               folder: undefined,
               resource_type:
-                category === 'document' || category === 'attachment' ? 'auto' : 'image',
+                category === 'video' || category === 'audio'
+                  ? 'video'
+                  : category === 'document' || category === 'attachment'
+                    ? 'auto'
+                    : 'image',
               overwrite: false,
               use_filename: false,
               unique_filename: false,

@@ -78,6 +78,16 @@ function cycleNotificationCopy(event: JobEvent, data: DomainEventData) {
             ? `${cycleName} is active. Eligible PMs, LCIs, and BAs are being notified to start their assessments.`
             : `${cycleName} was published and is ${status ?? 'scheduled'}. Eligible participants will be notified when it becomes active.`,
       };
+    case JobEvents.ASSESSMENT_CYCLE_ACTIVATED:
+      return {
+        title: 'Assessment cycle activated',
+        message: `${cycleName} is now active. Eligible participants are being notified to begin their assessments.`,
+      };
+    case JobEvents.ASSESSMENT_CYCLE_WITHDRAWN:
+      return {
+        title: 'Assessment cycle moved to draft',
+        message: `${cycleName} was withdrawn and moved back to draft. Participant assessment data for this publication has been cleared.`,
+      };
     case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
       return {
         title: 'Assessment cycle completed',
@@ -132,8 +142,8 @@ function attemptNotificationCopy(event: JobEvent, data: DomainEventData) {
 
 function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEffects {
   const entityId = userEntity(data);
-  const assessmentCycleAudit = (action: string): DomainSideEffects => {
-    const copy = cycleNotificationCopy(event, data);
+  const assessmentCycleAudit = (action: string, notify = false): DomainSideEffects => {
+    const copy = notify ? cycleNotificationCopy(event, data) : null;
     return {
       audit: {
         actorId: data.actorId,
@@ -145,14 +155,16 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
         newValue: data.newValue,
         metadata: data.metadata,
       },
-      notification: notificationFor(data, {
-        type: event,
-        title: copy.title,
-        message: copy.message,
-        entityType: 'assessmentCycle',
-        entityId,
-        metadata: data.metadata,
-      }),
+      notification: copy
+        ? notificationFor(data, {
+            type: event,
+            title: copy.title,
+            message: copy.message,
+            entityType: 'assessmentCycle',
+            entityId,
+            metadata: data.metadata,
+          })
+        : undefined,
     };
   };
   const assessmentAttemptAudit = (action: string): DomainSideEffects => {
@@ -411,13 +423,19 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_UPDATED);
 
     case JobEvents.ASSESSMENT_CYCLE_PUBLISHED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_PUBLISHED);
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_PUBLISHED, true);
+
+    case JobEvents.ASSESSMENT_CYCLE_ACTIVATED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_ACTIVATED, true);
+
+    case JobEvents.ASSESSMENT_CYCLE_WITHDRAWN:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_WITHDRAWN, true);
 
     case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_COMPLETED);
 
     case JobEvents.ASSESSMENT_CYCLE_CANCELLED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CANCELLED);
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CANCELLED, true);
 
     case JobEvents.ASSESSMENT_CYCLE_DELETED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_DELETED);

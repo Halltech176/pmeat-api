@@ -18,7 +18,7 @@ const competency = {
   growth: 'learning-adaptation-and-professional-growth',
 } as const;
 
-const resources: ResourceSeed[] = [
+const baseResources: ResourceSeed[] = [
   {
     title: 'Proverbs 15:1',
     description:
@@ -540,6 +540,329 @@ const resources: ResourceSeed[] = [
     resourceType: 'VIDEO',
     competencyTags: [competency.growth],
   },
+];
+
+const supplementalScriptures: Array<{
+  reference: string;
+  description: string;
+  competencyTags: string[];
+}> = [
+  {
+    reference: 'Genesis 41:33-40',
+    description: 'Planning, stewardship, and preparing wisely for future constraints.',
+    competencyTags: [competency.strategy],
+  },
+  {
+    reference: 'Exodus 18:13-26',
+    description: 'Delegation, sustainable leadership structures, and shared responsibility.',
+    competencyTags: [competency.strategy, competency.delivery],
+  },
+  {
+    reference: 'Joshua 1:1-9',
+    description: 'Courage, clarity of purpose, and disciplined execution.',
+    competencyTags: [competency.strategy, competency.delivery],
+  },
+  {
+    reference: '1 Chronicles 12:32',
+    description: 'Understanding the times and choosing an informed course of action.',
+    competencyTags: [competency.strategy],
+  },
+  {
+    reference: 'Nehemiah 4:6-23',
+    description: 'Adapting a plan while protecting people and sustaining delivery.',
+    competencyTags: [competency.strategy, competency.delivery],
+  },
+  {
+    reference: 'Proverbs 15:22',
+    description: 'Strengthening plans through counsel and multiple perspectives.',
+    competencyTags: [competency.strategy, competency.stakeholder],
+  },
+  {
+    reference: 'Proverbs 16:9',
+    description: 'Planning responsibly while remaining open to redirection.',
+    competencyTags: [competency.strategy, competency.growth],
+  },
+  {
+    reference: 'Proverbs 20:18',
+    description: 'Establishing plans through consultation and sound advice.',
+    competencyTags: [competency.strategy, competency.stakeholder],
+  },
+  {
+    reference: 'Proverbs 21:5',
+    description: 'Diligent planning, patience, and avoiding hurried decisions.',
+    competencyTags: [competency.strategy, competency.delivery],
+  },
+  {
+    reference: 'Habakkuk 2:2-3',
+    description: 'Writing a vision clearly enough for others to act on it.',
+    competencyTags: [competency.strategy, competency.communication],
+  },
+  {
+    reference: 'Matthew 7:24-27',
+    description: 'Building plans and practice on durable foundations.',
+    competencyTags: [competency.strategy, competency.delivery],
+  },
+  {
+    reference: 'Acts 15:22-35',
+    description: 'Making collaborative decisions and communicating them clearly.',
+    competencyTags: [competency.strategy, competency.communication],
+  },
+
+  {
+    reference: 'Proverbs 12:18',
+    description: 'Choosing words that heal rather than wound.',
+    competencyTags: [competency.communication],
+  },
+  {
+    reference: 'Proverbs 18:13',
+    description: 'Listening fully before responding or reaching a conclusion.',
+    competencyTags: [competency.communication, competency.stakeholder],
+  },
+  {
+    reference: 'Proverbs 18:21',
+    description: 'Recognizing the constructive and destructive power of speech.',
+    competencyTags: [competency.communication],
+  },
+  {
+    reference: 'Proverbs 25:11-12',
+    description: 'Timely communication and receiving wise correction.',
+    competencyTags: [competency.communication, competency.growth],
+  },
+  {
+    reference: 'Ecclesiastes 3:7',
+    description: 'Discernment about when to speak and when to listen.',
+    competencyTags: [competency.communication],
+  },
+  {
+    reference: 'Matthew 5:23-24',
+    description: 'Taking initiative to repair communication and restore relationships.',
+    competencyTags: [competency.communication, competency.stakeholder],
+  },
+  {
+    reference: 'Matthew 18:15-17',
+    description: 'A structured approach to difficult and restorative conversations.',
+    competencyTags: [competency.communication, competency.stakeholder],
+  },
+  {
+    reference: 'Luke 6:31',
+    description: 'Using empathy and reciprocity in everyday interaction.',
+    competencyTags: [competency.communication, competency.stakeholder],
+  },
+  {
+    reference: 'John 1:14',
+    description: 'Holding truth and grace together in communication.',
+    competencyTags: [competency.communication],
+  },
+  {
+    reference: 'Ephesians 4:25-32',
+    description: 'Truthful, constructive communication and healthy conflict resolution.',
+    competencyTags: [competency.communication, competency.stakeholder],
+  },
+  {
+    reference: 'Colossians 4:6',
+    description: 'Communicating graciously and responding appropriately.',
+    competencyTags: [competency.communication],
+  },
+  {
+    reference: 'James 1:19-20',
+    description: 'Listening quickly, speaking carefully, and managing anger.',
+    competencyTags: [competency.communication, competency.growth],
+  },
+
+  {
+    reference: 'Ruth 1:16-18',
+    description: 'Commitment, loyalty, and presence in a trusted relationship.',
+    competencyTags: [competency.stakeholder],
+  },
+  {
+    reference: '1 Samuel 18:1-4',
+    description: 'Trust, mutual commitment, and covenant friendship.',
+    competencyTags: [competency.stakeholder],
+  },
+  {
+    reference: '2 Samuel 9:1-13',
+    description: 'Honoring commitments and treating stakeholders with dignity.',
+    competencyTags: [competency.stakeholder, competency.delivery],
+  },
+  {
+    reference: 'Proverbs 17:17',
+    description: 'Consistency and reliability in relationships during difficulty.',
+    competencyTags: [competency.stakeholder],
+  },
+  {
+    reference: 'Proverbs 27:9',
+    description: 'The value of sincere counsel within trusted relationships.',
+    competencyTags: [competency.stakeholder, competency.communication],
+  },
+  {
+    reference: 'Matthew 20:25-28',
+    description: 'Serving others rather than using authority for control.',
+    competencyTags: [competency.stakeholder, competency.growth],
+  },
+  {
+    reference: 'Mark 2:1-12',
+    description: 'Collaboration, persistence, and removing barriers for others.',
+    competencyTags: [competency.stakeholder, competency.delivery],
+  },
+  {
+    reference: 'Luke 10:25-37',
+    description: 'Compassionate action across social and organizational boundaries.',
+    competencyTags: [competency.stakeholder],
+  },
+  {
+    reference: 'John 13:1-17',
+    description: 'Servant leadership expressed through practical care.',
+    competencyTags: [competency.stakeholder, competency.growth],
+  },
+  {
+    reference: 'Romans 12:9-18',
+    description: 'Respect, empathy, hospitality, and peaceable relationships.',
+    competencyTags: [competency.stakeholder, competency.communication],
+  },
+  {
+    reference: 'Galatians 6:1-2',
+    description: 'Restoration, shared burdens, and responsible support.',
+    competencyTags: [competency.stakeholder, competency.growth],
+  },
+  {
+    reference: '1 Peter 4:8-10',
+    description: 'Hospitality, service, and stewarding strengths for others.',
+    competencyTags: [competency.stakeholder, competency.delivery],
+  },
+
+  {
+    reference: 'Genesis 39:2-6',
+    description: 'Trustworthy stewardship and consistent execution.',
+    competencyTags: [competency.delivery],
+  },
+  {
+    reference: 'Exodus 35:30-35',
+    description: 'Applying skill, craftsmanship, and teaching to excellent work.',
+    competencyTags: [competency.delivery, competency.growth],
+  },
+  {
+    reference: 'Nehemiah 6:1-16',
+    description: 'Maintaining focus and finishing important work despite distraction.',
+    competencyTags: [competency.delivery],
+  },
+  {
+    reference: 'Proverbs 6:6-11',
+    description: 'Initiative, preparation, and disciplined effort.',
+    competencyTags: [competency.delivery],
+  },
+  {
+    reference: 'Proverbs 10:4-5',
+    description: 'Diligence, timing, and responsibility for results.',
+    competencyTags: [competency.delivery],
+  },
+  {
+    reference: 'Proverbs 22:29',
+    description: 'Developing skill and excellence through sustained practice.',
+    competencyTags: [competency.delivery, competency.growth],
+  },
+  {
+    reference: 'Daniel 6:1-5',
+    description: 'Reliability, integrity, and accountability in public responsibility.',
+    competencyTags: [competency.delivery, competency.growth],
+  },
+  {
+    reference: 'Matthew 5:14-16',
+    description: 'Making good work visible through its benefit to others.',
+    competencyTags: [competency.delivery, competency.stakeholder],
+  },
+  {
+    reference: 'Matthew 25:14-30',
+    description: 'Stewardship, initiative, and accountability for entrusted resources.',
+    competencyTags: [competency.delivery],
+  },
+  {
+    reference: 'Luke 16:10-12',
+    description: 'Faithfulness and accountability in responsibilities of every size.',
+    competencyTags: [competency.delivery],
+  },
+  {
+    reference: '1 Corinthians 3:6-9',
+    description: 'Understanding contribution, collaboration, and outcomes.',
+    competencyTags: [competency.delivery, competency.stakeholder],
+  },
+  {
+    reference: '2 Timothy 2:15',
+    description: 'Careful preparation and competent execution.',
+    competencyTags: [competency.delivery, competency.growth],
+  },
+
+  {
+    reference: 'Psalm 139:23-24',
+    description: 'Reflective self-examination and openness to correction.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: 'Proverbs 1:5',
+    description: 'Continual learning and increasing wise guidance.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: 'Proverbs 9:9',
+    description: 'How teachability compounds wisdom and capability.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: 'Proverbs 19:20',
+    description: 'Receiving advice and correction for long-term growth.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: 'Daniel 1:17-20',
+    description: 'Learning, disciplined development, and applying knowledge well.',
+    competencyTags: [competency.growth, competency.delivery],
+  },
+  {
+    reference: 'Matthew 11:28-30',
+    description: 'Learning a sustainable way of working and leading.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: 'Romans 5:3-5',
+    description: 'Developing perseverance and character through difficulty.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: 'Romans 12:1-2',
+    description: 'Renewing thought patterns and discerning better choices.',
+    competencyTags: [competency.growth, competency.strategy],
+  },
+  {
+    reference: '1 Corinthians 9:24-27',
+    description: 'Purposeful practice, focus, and personal discipline.',
+    competencyTags: [competency.growth, competency.delivery],
+  },
+  {
+    reference: 'Philippians 3:12-14',
+    description: 'Learning from the past while pressing toward future growth.',
+    competencyTags: [competency.growth],
+  },
+  {
+    reference: '1 Thessalonians 5:21',
+    description: 'Testing ideas carefully and retaining what is good.',
+    competencyTags: [competency.growth, competency.strategy],
+  },
+  {
+    reference: '2 Peter 1:5-8',
+    description: 'A practical progression of character and professional maturity.',
+    competencyTags: [competency.growth],
+  },
+];
+
+const resources: ResourceSeed[] = [
+  ...baseResources,
+  ...supplementalScriptures.map(({ reference, description, competencyTags }) => ({
+    title: reference,
+    description,
+    provider: 'BibleGateway',
+    url: `https://www.biblegateway.com/passage/?search=${encodeURIComponent(reference)}&version=NIV`,
+    resourceType: 'SCRIPTURE',
+    competencyTags,
+  })),
 ];
 
 export async function seedLearningResources(): Promise<void> {

@@ -18,6 +18,8 @@ export const AuditActions = {
   ASSESSMENT_CYCLE_CREATED: 'assessment_cycle.created',
   ASSESSMENT_CYCLE_UPDATED: 'assessment_cycle.updated',
   ASSESSMENT_CYCLE_PUBLISHED: 'assessment_cycle.published',
+  ASSESSMENT_CYCLE_ACTIVATED: 'assessment_cycle.activated',
+  ASSESSMENT_CYCLE_WITHDRAWN: 'assessment_cycle.withdrawn',
   ASSESSMENT_CYCLE_COMPLETED: 'assessment_cycle.completed',
   ASSESSMENT_CYCLE_CANCELLED: 'assessment_cycle.cancelled',
   ASSESSMENT_CYCLE_DELETED: 'assessment_cycle.deleted',

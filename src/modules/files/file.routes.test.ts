@@ -48,6 +48,32 @@ describe('File routes', () => {
       });
   });
 
+  it('uploads video and audio learning-resource media', async () => {
+    const user = await createTestUser(RoleNames.ADMIN);
+
+    await request(app)
+      .post('/api/v1/files/upload')
+      .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.ADMIN)}`)
+      .field('category', 'video')
+      .attach('files', Buffer.from('fake mp4 contents'), {
+        filename: 'training.mp4',
+        contentType: 'video/mp4',
+      })
+      .expect(201)
+      .expect((res) => expect(res.body.data.files[0].contentType).toBe('video/mp4'));
+
+    await request(app)
+      .post('/api/v1/files/upload')
+      .set('Authorization', `Bearer ${getAuthToken(user.id, RoleNames.ADMIN)}`)
+      .field('category', 'audio')
+      .attach('files', Buffer.from('fake mp3 contents'), {
+        filename: 'coaching.mp3',
+        contentType: 'audio/mpeg',
+      })
+      .expect(201)
+      .expect((res) => expect(res.body.data.files[0].contentType).toBe('audio/mpeg'));
+  });
+
   it('updates the authenticated user avatar from avatarFileId and persists the URL', async () => {
     const user = await createTestUser(RoleNames.PM);
     const uploadResponse = await request(app)

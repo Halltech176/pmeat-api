@@ -490,11 +490,23 @@ export const ReportRepository = {
     return { data, meta: PaginationUtil.buildMeta(total, page, limit) };
   },
 
-  createResource(data: CreateLearningResourceDto, createdById: string) {
+  createResource(
+    data: Omit<CreateLearningResourceDto, 'url' | 'storedFileId'> & {
+      url: string;
+      storedFileId?: string | null;
+    },
+    createdById: string,
+  ) {
     return prisma.learningResource.create({ data: { ...data, createdById } });
   },
 
-  updateResource(id: string, data: UpdateLearningResourceDto) {
+  updateResource(
+    id: string,
+    data: Omit<UpdateLearningResourceDto, 'url' | 'storedFileId'> & {
+      url?: string;
+      storedFileId?: string | null;
+    },
+  ) {
     return prisma.learningResource.update({ where: { id }, data });
   },
 

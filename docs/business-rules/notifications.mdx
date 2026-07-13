@@ -21,6 +21,15 @@ The platform has both:
 - Review start
 - Report generation and delivery
 
+## Assessment-cycle noise controls
+
+- Ordinary cycle edits still produce audit records but no longer create in-app notifications.
+- In-app lifecycle notifications are reserved for publication, activation, cancellation/withdrawal,
+  and withdrawal back to draft.
+- Overdue-draft reminders are suppressed whenever another assessment cycle is currently active.
+- Overdue-draft reminders remain limited to one notification per draft cycle, per admin, per day
+  when no cycle is active.
+
 ## Notification API
 
 - `GET /notifications`

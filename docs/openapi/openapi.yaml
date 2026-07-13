@@ -421,7 +421,7 @@ components:
           format: uuid
     UploadCategory:
       type: string
-      enum: [avatar, image, document, attachment]
+      enum: [avatar, image, video, audio, document, attachment]
     UploadFileItem:
       type: object
       properties:
@@ -866,7 +866,10 @@ components:
             format: uuid
     CreateLearningResourceRequest:
       type: object
-      required: [title, provider, url, resourceType]
+      required: [title, provider, resourceType, competencyTags]
+      oneOf:
+        - required: [url]
+        - required: [storedFileId]
       properties:
         title:
           type: string
@@ -878,12 +881,17 @@ components:
         url:
           type: string
           format: uri
+        storedFileId:
+          type: string
+          format: uuid
         resourceType:
           type: string
+          enum: [ARTICLE, AUDIO, COURSE, DOCUMENT, GUIDE, IMAGE, LINK, PODCAST, SCRIPTURE, TOOL, VIDEO, VIDEO_SERIES]
         competencyTags:
           type: array
           items:
             type: string
+            enum: [partnership-strategy-and-planning, communication-and-collaboration, stakeholder-engagement-and-relationship-management, delivery-accountability-and-impact, learning-adaptation-and-professional-growth]
         isActive:
           type: boolean
     CreateExportRequest:
@@ -2421,6 +2429,17 @@ paths:
         '201':
           {
             description: Resource created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /learning-resources/metadata:
+    get:
+      tags: [Learning Resources]
+      operationId: getLearningResourceMetadata
+      summary: List canonical resource types and competency tags
+      responses:
+        '200':
+          {
+            description: Learning resource metadata,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
   /learning-resources/{id}:

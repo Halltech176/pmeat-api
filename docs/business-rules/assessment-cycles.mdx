@@ -45,6 +45,8 @@ An assessment cycle is the executable snapshot of a questionnaire, audience, dat
 4. Admin publishes the draft with `POST /assessment-cycles/:id/publish`.
 5. If `startDate` is in the future, the cycle becomes `SCHEDULED`; otherwise it becomes `ACTIVE`.
 6. When active, participant snapshots and feedback requests are created and launch notifications are emitted.
+7. Routine edits are audit-only; lifecycle notifications are emitted for publication, activation,
+   cancellation/withdrawal, and withdrawal back to draft.
 7. Admin can move the cycle to review early with `POST /assessment-cycles/:id/review`, or it auto-transitions to `UNDER_REVIEW` after `endDate`.
 8. After `reviewEndDate`, the cycle auto-transitions to `COMPLETED`.
 

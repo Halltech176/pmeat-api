@@ -1,5 +1,6 @@
 import { Prisma, RoleName } from '@prisma/client';
 import { RECOMMENDATION_SCORE_THRESHOLD } from '../../common/constants/assessment.constants';
+import { canonicalCompetencyTag } from '../../common/constants/learning-resource.constants';
 import { RoleNames, UserStatus, UserStatusType } from '../../common/constants/app.constants';
 import { NotFoundError } from '../../common/errors/http.errors';
 import { prisma } from '../../database/prisma';
@@ -194,7 +195,7 @@ function flowFilters(query: AnalyticsOverviewQuery) {
 }
 
 function slug(value: string): string {
-  return competencyKey(value);
+  return canonicalCompetencyTag(value) ?? competencyKey(value);
 }
 
 function selfResponseScore(response: SelfAssessmentAttempt['responses'][number]): number | null {

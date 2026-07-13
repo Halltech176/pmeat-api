@@ -1277,6 +1277,18 @@ export const AssessmentCycleRepository = {
     });
   },
 
+  hasActiveCycle(now = new Date()) {
+    return prisma.assessmentCycle.findFirst({
+      where: {
+        deletedAt: null,
+        status: 'ACTIVE',
+        startDate: { lte: now },
+        endDate: { gte: now },
+      },
+      select: { id: true },
+    });
+  },
+
   findActiveAdmins() {
     return prisma.user.findMany({
       where: {

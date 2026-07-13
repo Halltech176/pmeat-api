@@ -15,7 +15,7 @@ PMEAT now exposes a shared multipart upload flow for avatars and other files.
 
 Send `multipart/form-data` with:
 
-- `category`: one of `avatar`, `image`, `document`, `attachment`
+- `category`: one of `avatar`, `image`, `video`, `audio`, `document`, `attachment`
 - `files`: one or more file parts
 
 Example:
@@ -47,6 +47,8 @@ curl -X PATCH http://localhost:3000/api/v1/users/<user-id> \
 
 - `avatar`: 1 file, max 5 MB, `image/jpeg`, `image/png`, `image/webp`
 - `image`: up to 10 files, max 10 MB each
+- `video`: up to 5 files, max 100 MB each; `mp4`, `webm`, `mov`, `m4v`
+- `audio`: up to 10 files, max 30 MB each; `mp3`, `m4a`, `wav`, `ogg`
 - `document`: up to 10 files, max 20 MB each
 - `attachment`: up to 10 files, max 20 MB each
 - Each file is validated by MIME type, extension, count, and category rules before upload

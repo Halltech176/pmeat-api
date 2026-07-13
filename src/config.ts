@@ -46,7 +46,7 @@ const envSchema = z.object({
 
   STORAGE_PROVIDER: z.enum(['cloudinary', 's3', 'r2']).default('cloudinary'),
   STORAGE_BASE_FOLDER: z.string().default('pmeat'),
-  STORAGE_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(20),
+  STORAGE_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(100),
   STORAGE_MAX_FILES_PER_REQUEST: z.coerce.number().int().positive().max(20).default(10),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),

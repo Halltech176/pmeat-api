@@ -2,7 +2,14 @@ import path from 'path';
 import { z } from 'zod';
 import { BadRequestError } from '../../common/errors/http.errors';
 
-export const uploadCategoryValues = ['avatar', 'image', 'document', 'attachment'] as const;
+export const uploadCategoryValues = [
+  'avatar',
+  'image',
+  'video',
+  'audio',
+  'document',
+  'attachment',
+] as const;
 export type UploadCategory = (typeof uploadCategoryValues)[number];
 
 export type UploadCategoryRule = {
@@ -26,6 +33,25 @@ export const uploadCategoryRules: Record<UploadCategory, UploadCategoryRule> = {
     maxFiles: 10,
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
     allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp', '.gif'],
+  },
+  video: {
+    maxFileSizeBytes: 100 * MB,
+    maxFiles: 5,
+    allowedMimeTypes: ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'],
+    allowedExtensions: ['.mp4', '.webm', '.mov', '.m4v'],
+  },
+  audio: {
+    maxFileSizeBytes: 30 * MB,
+    maxFiles: 10,
+    allowedMimeTypes: [
+      'audio/mpeg',
+      'audio/mp4',
+      'audio/x-m4a',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/ogg',
+    ],
+    allowedExtensions: ['.mp3', '.m4a', '.wav', '.ogg'],
   },
   document: {
     maxFileSizeBytes: 20 * MB,

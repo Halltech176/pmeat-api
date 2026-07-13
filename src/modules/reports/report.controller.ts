@@ -3,6 +3,10 @@ import { ApiResponse } from '../../common/responses/api.response';
 import { asyncWrapper } from '../../common/utils/app.utils';
 import { serializeReport, serializeReports } from './report.serializer';
 import { ReportService } from './report.service';
+import {
+  competencyTagValues,
+  learningResourceTypeValues,
+} from '../../common/constants/learning-resource.constants';
 
 function scope(req: Request) {
   return {
@@ -12,6 +16,15 @@ function scope(req: Request) {
 }
 
 export const ReportController = {
+  resourceMetadata: asyncWrapper(async (_req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Learning resource metadata retrieved successfully.',
+      data: {
+        competencyTags: competencyTagValues,
+        resourceTypes: learningResourceTypeValues,
+      },
+    }),
+  ),
   generate: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.created(res, {
       message: 'Assessment report generated successfully.',

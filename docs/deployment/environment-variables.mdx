@@ -58,6 +58,12 @@ description: Environment variables required or supported by PMEAT according to s
 | `AI_MODEL`                                   | No            | `openai/gpt-4.1-mini` |
 | `AI_MAX_FOLLOW_UPS`                          | No            | `1`                   |
 
+## Assessment-cycle testing
+
+| Variable                                | Required | Default | Notes |
+| --------------------------------------- | -------- | ------- | ----- |
+| `ALLOW_OVERLAPPING_ASSESSMENT_CYCLES`   | No       | `false` | Allows overlapping published/active cycles for the same roles and regions in development or test environments. The API refuses to start if this is enabled in production. |
+
 ## File storage
 
 | Variable                                                                                                                             | Required                               | Default      |

@@ -3,6 +3,7 @@ import { prisma } from '../../../database/prisma';
 import { BackgroundJobService } from '../../../jobs/background-job.service';
 import { JobEvents } from '../../../jobs/job.types';
 import { AssessmentCycleService } from '../assessment-cycles.service';
+import { assessmentCycleConfig } from '../../../config';
 import { CreateAssessmentCycleDto } from '../assessment-cycles.dto';
 
 let sequence = 0;
@@ -1419,6 +1420,29 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow(
       'Another assessment cycle is already scheduled or running during this period for one or more selected participant roles.',
     );
+  });
+
+  it('allows overlapping published cycles when the non-production testing flag is enabled', async () => {
+    const { actor, template } = await seedContext();
+    const first = await AssessmentCycleService.createAssessmentCycle(cycle(template.id), actor.id);
+    await AssessmentCycleService.publishAssessmentCycle(first.id, actor.id);
+    const overlap = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Allowed Test Overlap',
+        startDate: daysFromNow(15),
+        endDate: daysFromNow(25),
+      }),
+      actor.id,
+    );
+
+    assessmentCycleConfig.allowOverlappingCycles = true;
+    try {
+      await expect(
+        AssessmentCycleService.publishAssessmentCycle(overlap.id, actor.id),
+      ).resolves.toHaveProperty('status', 'SCHEDULED');
+    } finally {
+      assessmentCycleConfig.allowOverlappingCycles = false;
+    }
   });
 
   it('allows overlapping published cycles for different region scopes', async () => {

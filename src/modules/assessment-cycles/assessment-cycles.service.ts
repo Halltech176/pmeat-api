@@ -7,7 +7,7 @@ import {
 } from '../../common/errors/http.errors';
 import { logger } from '../../common/logging/logger';
 import { TokenHashUtil, UrlUtil } from '../../common/utils/app.utils';
-import { appConfig } from '../../config';
+import { appConfig, assessmentCycleConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvent, JobEvents } from '../../jobs/job.types';
 import { DEFAULT_CLASSIFICATION_THRESHOLDS } from '../assessment-scoring/assessment-scoring';
@@ -348,6 +348,7 @@ async function assertNoOverlap(cycle: {
   endDate: Date;
   regionIds?: string[];
 }): Promise<void> {
+  if (assessmentCycleConfig.allowOverlappingCycles) return;
   const overlap = await AssessmentCycleRepository.findOverlapping(cycle);
   if (overlap) {
     throw ConflictError(

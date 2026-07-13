@@ -11,6 +11,10 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  ALLOW_OVERLAPPING_ASSESSMENT_CYCLES: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   APP_BASE_URL: z.string().url(),
   FRONTEND_URL: z.string().url(),
   ALLOWED_ORIGINS: z.string().min(1),
@@ -110,6 +114,22 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 export type Env = typeof env;
+
+if (env.NODE_ENV === 'production' && env.ALLOW_OVERLAPPING_ASSESSMENT_CYCLES) {
+  console.error('Invalid environment variables:');
+  console.error(
+    JSON.stringify(
+      {
+        ALLOW_OVERLAPPING_ASSESSMENT_CYCLES: [
+          'Overlapping assessment cycles cannot be enabled in production.',
+        ],
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(1);
+}
 
 const providerRequiredEnv: Partial<Record<Env['EMAIL_PROVIDER'], (keyof Env)[]>> = {
   mailtrap: ['MAILTRAP_HOST', 'MAILTRAP_PORT', 'MAILTRAP_USER', 'MAILTRAP_PASS'],
@@ -230,6 +250,10 @@ export const appConfig = {
 
 export const databaseConfig = {
   url: env.DATABASE_URL,
+};
+
+export const assessmentCycleConfig = {
+  allowOverlappingCycles: env.ALLOW_OVERLAPPING_ASSESSMENT_CYCLES,
 };
 
 export const redisConfig = {

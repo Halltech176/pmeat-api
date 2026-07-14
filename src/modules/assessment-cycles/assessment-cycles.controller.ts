@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { RoleNames } from '../../common/constants/app.constants';
 import { ApiResponse } from '../../common/responses/api.response';
 import { asyncWrapper } from '../../common/utils/app.utils';
 import {
@@ -19,12 +20,19 @@ function scope(req: Request) {
   };
 }
 
+function isAdmin(req: Request): boolean {
+  return req.currentUserRoleNames?.includes(RoleNames.ADMIN) ?? false;
+}
+
 export const AssessmentCycleController = {
   list: asyncWrapper(async (req: Request, res: Response) => {
     const result = await AssessmentCycleService.getAssessmentCycles(req.query, scope(req));
     return ApiResponse.success(res, {
       message: 'Assessment cycles retrieved successfully.',
-      data: serializeAssessmentCycles(result.data),
+      data: serializeAssessmentCycles(result.data, {
+        includeStructure: isAdmin(req),
+        includeOptionScores: isAdmin(req),
+      }),
       meta: result.meta,
     });
   }),
@@ -34,6 +42,7 @@ export const AssessmentCycleController = {
       message: 'Assessment cycle details retrieved successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.getAssessmentCycleById(req.params.id, scope(req)),
+        { includeOptionScores: isAdmin(req) },
       ),
     }),
   ),
@@ -58,6 +67,7 @@ export const AssessmentCycleController = {
           : 'Assessment cycle draft created successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.createAssessmentCycle(req.body, actorId(req)),
+        { includeOptionScores: true },
       ),
     }),
   ),
@@ -67,6 +77,7 @@ export const AssessmentCycleController = {
       message: 'Assessment cycle updated successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.updateAssessmentCycle(req.params.id, req.body, actorId(req)),
+        { includeOptionScores: true },
       ),
     }),
   ),
@@ -80,6 +91,7 @@ export const AssessmentCycleController = {
           req.body,
           actorId(req),
         ),
+        { includeOptionScores: true },
       ),
     }),
   ),

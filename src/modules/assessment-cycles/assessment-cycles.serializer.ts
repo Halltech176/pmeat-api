@@ -3,6 +3,7 @@ import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.cons
 
 type AssessmentCycleSerializeOptions = {
   includeStructure?: boolean;
+  includeOptionScores?: boolean;
 };
 
 function serializeTargetRoleSummaries(cycle: IAssessmentCycle) {
@@ -63,7 +64,7 @@ export function serializeAssessmentCycle(
     createdAt: cycle.createdAt,
     updatedAt: cycle.updatedAt,
   };
-  if (!options.includeStructure || !cycle.sections) return summary;
+  if (options.includeStructure === false || !cycle.sections) return summary;
   return {
     ...summary,
     sections: cycle.sections.map((section) => ({
@@ -96,14 +97,18 @@ export function serializeAssessmentCycle(
           label: option.label,
           value: option.value,
           order: option.order,
+          ...(options.includeOptionScores ? { score: option.score } : {}),
         })),
       })),
     })),
   };
 }
 
-export function serializeAssessmentCycles(cycles: IAssessmentCycle[]) {
-  return cycles.map((cycle) => serializeAssessmentCycle(cycle, { includeStructure: false }));
+export function serializeAssessmentCycles(
+  cycles: IAssessmentCycle[],
+  options: AssessmentCycleSerializeOptions = { includeStructure: false },
+) {
+  return cycles.map((cycle) => serializeAssessmentCycle(cycle, options));
 }
 
 export function serializePublicAssessmentCycle(cycle: IAssessmentCycle): Record<string, unknown> {

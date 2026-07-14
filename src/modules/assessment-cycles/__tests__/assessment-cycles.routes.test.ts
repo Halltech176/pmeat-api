@@ -155,7 +155,22 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .query({ status: 'DRAFT', frequency: 'QUARTERLY' })
       .expect(200)
-      .expect((res) => expect(res.body.meta.total).toBeGreaterThanOrEqual(1));
+      .expect((res) => {
+        expect(res.body.meta.total).toBeGreaterThanOrEqual(1);
+        const cycles = res.body.data as unknown as Array<{
+          id: string;
+          sections: Array<{
+            questions: Array<{ options: Array<{ value: string; score: number }> }>;
+          }>;
+        }>;
+        const listedCycle = cycles.find((cycle) => cycle.id === id);
+        expect(listedCycle?.sections[0].questions[0].options).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ value: 'false', score: 0 }),
+            expect.objectContaining({ value: 'true', score: 1 }),
+          ]),
+        );
+      });
 
     await request(app)
       .get(`/api/v1/assessment-cycles/${id}`)
@@ -170,7 +185,7 @@ describe('AssessmentCycle routes', () => {
             totalQuestions: 1,
           }),
         ]);
-        expect(res.body.data.sections[0].questions[0].options[0].score).toBeUndefined();
+        expect(res.body.data.sections[0].questions[0].options[0].score).toBe(0);
       });
 
     await request(app)

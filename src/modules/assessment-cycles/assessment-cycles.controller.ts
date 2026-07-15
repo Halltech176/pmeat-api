@@ -49,6 +49,16 @@ export const AssessmentCycleController = {
     });
   }),
 
+  trashDetails: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Trashed assessment cycle details retrieved successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.getTrashedAssessmentCycleById(req.params.id),
+        { includeStructure: true, includeOptionScores: true },
+      ),
+    }),
+  ),
+
   restoreAll: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'All trashed assessment cycles restored successfully.',

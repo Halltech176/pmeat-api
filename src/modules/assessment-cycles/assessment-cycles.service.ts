@@ -1004,6 +1004,12 @@ export const AssessmentCycleService = {
     return AssessmentCycleRepository.findTrash(query);
   },
 
+  async getTrashedAssessmentCycleById(id: string) {
+    const cycle = await AssessmentCycleRepository.findDeletedById(id);
+    if (!cycle) throw NotFoundError('Assessment cycle not found in trash.');
+    return cycle;
+  },
+
   async getAssessmentCycleById(id: string, scope?: ActorScope) {
     const cycle = await getExisting(id);
     if (!scope?.actorRoles?.includes(RoleNames.ADMIN)) {

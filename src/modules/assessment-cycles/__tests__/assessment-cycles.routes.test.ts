@@ -93,6 +93,20 @@ describe('AssessmentCycle routes', () => {
     expect(trashBody.data.map(({ id }) => id)).toEqual([first.body.data.id]);
 
     await request(app)
+      .get(`/api/v1/assessment-cycles/trash/${first.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data.sections).toHaveLength(1);
+        expect(body.data.sections[0].questions).toHaveLength(1);
+        expect(body.data.sections[0].questions[0].options[0]).toHaveProperty('score');
+      });
+    await request(app)
+      .get(`/api/v1/assessment-cycles/trash/${second.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
+
+    await request(app)
       .post(`/api/v1/assessment-cycles/${first.body.data.id}/restore`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);

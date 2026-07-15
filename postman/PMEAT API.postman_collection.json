@@ -2152,6 +2152,26 @@
           }
         },
         {
+          "name": "GET /assessment-cycles/trash/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/trash/:id",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "trash",
+                "{{id}}"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-cycles/trash/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "POST /assessment-cycles/trash/restore-all",
           "request": {
             "method": "POST",

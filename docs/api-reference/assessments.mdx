@@ -110,6 +110,7 @@ Supported cycle routes:
 - `GET /assessment-cycles`
 - `GET /assessment-cycles/active/me`
 - `GET /assessment-cycles/trash`
+- `GET /assessment-cycles/trash/:id`
 - `POST /assessment-cycles/trash/restore-all`
 - `DELETE /assessment-cycles/trash`
 - `POST /assessment-cycles`
@@ -134,6 +135,8 @@ Supported cycle routes:
 
 Deleting a draft cycle moves it to trash. Trashed cycles are excluded from normal cycle queries and
 can be restored for 30 days. After 30 days, a daily maintenance job permanently deletes them.
+`GET /assessment-cycles/trash/:id` returns the complete stored snapshot, including sections,
+questions, options, scores, and retention metadata.
 `DELETE /assessment-cycles/:id/permanent` only accepts a cycle that is already in trash;
 `DELETE /assessment-cycles/trash` permanently clears every trashed cycle immediately.
 

@@ -47,6 +47,13 @@ assessmentCycleRoutes.get(
   validateRequest({ query: listAssessmentCyclesQuerySchema }),
   AssessmentCycleController.trash,
 );
+assessmentCycleRoutes.get(
+  '/trash/:id',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.trashDetails,
+);
 assessmentCycleRoutes.post(
   '/trash/restore-all',
   authorize('assessmentCycle.delete'),

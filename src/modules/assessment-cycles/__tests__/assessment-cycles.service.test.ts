@@ -138,10 +138,15 @@ describe('AssessmentCycleService', () => {
     expect(normalList.data).toHaveLength(0);
     const trash = await AssessmentCycleService.getTrashedAssessmentCycles({});
     expect(trash.data.map(({ id }) => id)).toEqual([created.id]);
+    const trashDetails = await AssessmentCycleService.getTrashedAssessmentCycleById(created.id);
+    expect(trashDetails.sections?.[0]?.questions).toHaveLength(1);
 
     const restored = await AssessmentCycleService.restoreAssessmentCycle(created.id, actor.id);
 
     expect(restored.deletedAt).toBeNull();
+    await expect(AssessmentCycleService.getTrashedAssessmentCycleById(created.id)).rejects.toThrow(
+      'Assessment cycle not found in trash.',
+    );
     expect(
       BackgroundJobService.recordedEvents().some(
         ({ event }) => event === JobEvents.ASSESSMENT_CYCLE_RESTORED,

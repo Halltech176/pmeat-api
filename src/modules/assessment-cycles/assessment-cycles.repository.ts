@@ -550,6 +550,13 @@ export const AssessmentCycleRepository = {
     }) as Promise<IAssessmentCycle | null>;
   },
 
+  async findDeletedById(id: string): Promise<IAssessmentCycle | null> {
+    return prisma.assessmentCycle.findFirst({
+      where: { id, deletedAt: { not: null } },
+      include: cycleStructureInclude,
+    }) as Promise<IAssessmentCycle | null>;
+  },
+
   async findAll(params: Record<string, unknown>) {
     const { templateId, regionId, excludedStatuses, participantUserId, ...queryParams } = params;
     const query = QueryBuilder.build(normalizeQuery(queryParams), {
@@ -561,6 +568,7 @@ export const AssessmentCycleRepository = {
     });
     const where = {
       ...toPrismaWhere(query.filter),
+      deletedAt: null,
       ...(Array.isArray(excludedStatuses) && excludedStatuses.length > 0
         ? {
             status: {
@@ -591,6 +599,38 @@ export const AssessmentCycleRepository = {
           }
         : {}),
     };
+
+    const [data, total] = await Promise.all([
+      prisma.assessmentCycle.findMany({
+        where,
+        include: cycleStructureInclude,
+        orderBy: toPrismaOrderBy(query.sort),
+        skip: query.skip,
+        take: query.limit,
+      }),
+      prisma.assessmentCycle.count({ where }),
+    ]);
+
+    return { data, meta: QueryBuilder.withTotals(query.meta, total) };
+  },
+
+  async findTrash(params: Record<string, unknown>) {
+    const { templateId, regionId, ...queryParams } = params;
+    const query = QueryBuilder.build(normalizeQuery(queryParams), {
+      allowedFilterFields: [...AssessmentCycleAllowedFilters],
+      allowedSortFields: [...AssessmentCycleAllowedSortFields],
+      searchableFields: [...AssessmentCycleSearchableFields],
+      allowedSelectFields: [...AssessmentCycleSelectableFields],
+      defaultSort: { field: 'deletedAt', order: 'desc' },
+    });
+    const where = {
+      ...toPrismaWhere(query.filter),
+      deletedAt: { not: null },
+      ...(typeof templateId === 'string'
+        ? { sections: { some: { sourceSection: { templateId } } } }
+        : {}),
+      ...(typeof regionId === 'string' ? { regions: { some: { regionId } } } : {}),
+    } satisfies Prisma.AssessmentCycleWhereInput;
 
     const [data, total] = await Promise.all([
       prisma.assessmentCycle.findMany({
@@ -767,8 +807,81 @@ export const AssessmentCycleRepository = {
     return (await this.findById(cycleId)) as IAssessmentCycle;
   },
 
-  softDelete(id: string) {
-    return this.update(id, { deletedAt: new Date() });
+  async softDelete(id: string): Promise<IAssessmentCycle | null> {
+    const updated = await prisma.assessmentCycle.updateMany({
+      where: { id, deletedAt: null },
+      data: {
+        deletedAt: new Date(),
+        publicShareEnabled: false,
+        publicShareTokenHash: null,
+        publicSharedAt: null,
+      },
+    });
+    return updated.count ? this.findDeletedById(id) : null;
+  },
+
+  async restore(id: string): Promise<IAssessmentCycle | null> {
+    const updated = await prisma.assessmentCycle.updateMany({
+      where: { id, deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+    return updated.count ? this.findById(id) : null;
+  },
+
+  async permanentlyDelete(id: string): Promise<boolean> {
+    const deleted = await prisma.assessmentCycle.deleteMany({
+      where: { id, deletedAt: { not: null } },
+    });
+    return deleted.count > 0;
+  },
+
+  async restoreAll() {
+    return prisma.$transaction(async (tx) => {
+      const cycles = await tx.assessmentCycle.findMany({
+        where: { deletedAt: { not: null } },
+        select: { id: true, name: true, status: true, deletedAt: true },
+      });
+      if (cycles.length) {
+        await tx.assessmentCycle.updateMany({
+          where: { id: { in: cycles.map(({ id }) => id) }, deletedAt: { not: null } },
+          data: { deletedAt: null },
+        });
+      }
+      return cycles;
+    });
+  },
+
+  async clearTrash() {
+    return prisma.$transaction(async (tx) => {
+      const cycles = await tx.assessmentCycle.findMany({
+        where: { deletedAt: { not: null } },
+        select: { id: true, name: true, status: true, deletedAt: true },
+      });
+      if (cycles.length) {
+        await tx.assessmentCycle.deleteMany({
+          where: { id: { in: cycles.map(({ id }) => id) }, deletedAt: { not: null } },
+        });
+      }
+      return cycles;
+    });
+  },
+
+  async purgeExpiredTrash(cutoff: Date) {
+    return prisma.$transaction(async (tx) => {
+      const cycles = await tx.assessmentCycle.findMany({
+        where: { deletedAt: { lte: cutoff } },
+        select: { id: true, name: true, status: true, deletedAt: true },
+      });
+      if (cycles.length) {
+        await tx.assessmentCycle.deleteMany({
+          where: {
+            id: { in: cycles.map(({ id }) => id) },
+            deletedAt: { lte: cutoff },
+          },
+        });
+      }
+      return cycles;
+    });
   },
 
   updateStatus(id: string, status: IAssessmentCycle['status']): Promise<IAssessmentCycle> {

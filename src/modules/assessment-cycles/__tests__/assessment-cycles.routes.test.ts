@@ -58,6 +58,73 @@ function payload(templateId: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('AssessmentCycle routes', () => {
+  it('supports trash listing, restore, permanent delete, restore-all, and clear-all', async () => {
+    const { token, template } = await authContext();
+    const createCycle = (name: string, dayOffset: number) =>
+      request(app)
+        .post('/api/v1/assessment-cycles')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          ...payload(template.id),
+          name,
+          startDate: new Date(Date.now() + dayOffset * 86_400_000).toISOString(),
+          endDate: new Date(Date.now() + (dayOffset + 5) * 86_400_000).toISOString(),
+        });
+    const first = await createCycle('Trash route cycle one', 10).expect(201);
+    const second = await createCycle('Trash route cycle two', 40).expect(201);
+
+    const trashedFirst = await request(app)
+      .delete(`/api/v1/assessment-cycles/${first.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(trashedFirst.body.data).toEqual(
+      expect.objectContaining({
+        deletedAt: expect.any(String),
+        expiresAt: expect.any(String),
+        daysRemaining: 30,
+      }),
+    );
+
+    const trash = await request(app)
+      .get('/api/v1/assessment-cycles/trash')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const trashBody = trash.body as { data: Array<{ id: string }> };
+    expect(trashBody.data.map(({ id }) => id)).toEqual([first.body.data.id]);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${first.body.data.id}/restore`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    await request(app)
+      .delete(`/api/v1/assessment-cycles/${first.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    await request(app)
+      .delete(`/api/v1/assessment-cycles/${first.body.data.id}/permanent`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    await request(app)
+      .delete(`/api/v1/assessment-cycles/${second.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    await request(app)
+      .post('/api/v1/assessment-cycles/trash/restore-all')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.data.restoredCount).toBe(1));
+    await request(app)
+      .delete(`/api/v1/assessment-cycles/${second.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    await request(app)
+      .delete('/api/v1/assessment-cycles/trash')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.data.deletedCount).toBe(1));
+  });
+
   it('creates, lists, reads, updates, publishes, cancels, and rejects old fields', async () => {
     const { token, template, region } = await authContext();
 

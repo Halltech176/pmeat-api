@@ -440,6 +440,15 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
     case JobEvents.ASSESSMENT_CYCLE_DELETED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_DELETED);
 
+    case JobEvents.ASSESSMENT_CYCLE_RESTORED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_RESTORED);
+
+    case JobEvents.ASSESSMENT_CYCLE_PERMANENTLY_DELETED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_PERMANENTLY_DELETED);
+
+    case JobEvents.ASSESSMENT_CYCLE_EXPIRED_FROM_TRASH:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_EXPIRED_FROM_TRASH);
+
     case JobEvents.ASSESSMENT_ATTEMPT_STARTED:
       return assessmentAttemptAudit(AuditActions.ASSESSMENT_ATTEMPT_STARTED);
 

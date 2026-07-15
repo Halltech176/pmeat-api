@@ -530,6 +530,7 @@ export const AssessmentCycleAllowedSortFields = [
   'startDate',
   'endDate',
   'createdAt',
+  'deletedAt',
 ] as const;
 export const AssessmentCycleSearchableFields = ['name', 'description'] as const;
 export const AssessmentCycleSelectableFields = [

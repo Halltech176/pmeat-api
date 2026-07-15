@@ -41,6 +41,25 @@ assessmentCycleRoutes.get(
   AssessmentCycleController.activeForMe,
 );
 assessmentCycleRoutes.get(
+  '/trash',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ query: listAssessmentCyclesQuerySchema }),
+  AssessmentCycleController.trash,
+);
+assessmentCycleRoutes.post(
+  '/trash/restore-all',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  AssessmentCycleController.restoreAll,
+);
+assessmentCycleRoutes.delete(
+  '/trash',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  AssessmentCycleController.clearTrash,
+);
+assessmentCycleRoutes.get(
   '/:id/my-pms',
   authorize('assessmentCycle.read'),
   validateRequest({ params: idParamSchema }),
@@ -129,6 +148,20 @@ assessmentCycleRoutes.delete(
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),
   AssessmentCycleController.remove,
+);
+assessmentCycleRoutes.post(
+  '/:id/restore',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.restore,
+);
+assessmentCycleRoutes.delete(
+  '/:id/permanent',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ params: idParamSchema }),
+  AssessmentCycleController.permanentlyDelete,
 );
 assessmentCycleRoutes.post(
   '/:id/sections',

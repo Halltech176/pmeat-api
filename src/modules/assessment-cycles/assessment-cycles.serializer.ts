@@ -1,5 +1,6 @@
 import { IAssessmentCycle } from './assessment-cycles.dto';
 import { DEFAULT_NARRATIVE_PROMPT } from '../../common/constants/assessment.constants';
+import { assessmentCycleConfig } from '../../config';
 
 type AssessmentCycleSerializeOptions = {
   includeStructure?: boolean;
@@ -64,6 +65,14 @@ export function serializeAssessmentCycle(
     createdAt: cycle.createdAt,
     updatedAt: cycle.updatedAt,
   };
+  if (cycle.deletedAt) {
+    const expiresAt = new Date(cycle.deletedAt);
+    expiresAt.setUTCDate(expiresAt.getUTCDate() + assessmentCycleConfig.trashRetentionDays);
+    const millisecondsRemaining = Math.max(0, expiresAt.getTime() - Date.now());
+    summary.deletedAt = cycle.deletedAt;
+    summary.expiresAt = expiresAt;
+    summary.daysRemaining = Math.ceil(millisecondsRemaining / 86_400_000);
+  }
   if (options.includeStructure === false || !cycle.sections) return summary;
   return {
     ...summary,

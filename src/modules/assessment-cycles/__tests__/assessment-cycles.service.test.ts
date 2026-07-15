@@ -115,6 +115,115 @@ describe('AssessmentCycleService', () => {
     BackgroundJobService.clearRecordedEvents();
   });
 
+  it('moves draft cycles to trash, excludes them from normal lists, and restores them', async () => {
+    const { actor, template } = await seedContext();
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id),
+      actor.id,
+    );
+
+    const trashed = await AssessmentCycleService.deleteAssessmentCycle(created.id, actor.id);
+
+    expect(trashed.deletedAt).toBeInstanceOf(Date);
+    await expect(AssessmentCycleService.getAssessmentCycleById(created.id)).rejects.toThrow(
+      'Assessment cycle not found.',
+    );
+    const normalList = await AssessmentCycleService.getAssessmentCycles(
+      {},
+      {
+        actorId: actor.id,
+        actorRoles: [RoleNames.ADMIN],
+      },
+    );
+    expect(normalList.data).toHaveLength(0);
+    const trash = await AssessmentCycleService.getTrashedAssessmentCycles({});
+    expect(trash.data.map(({ id }) => id)).toEqual([created.id]);
+
+    const restored = await AssessmentCycleService.restoreAssessmentCycle(created.id, actor.id);
+
+    expect(restored.deletedAt).toBeNull();
+    expect(
+      BackgroundJobService.recordedEvents().some(
+        ({ event }) => event === JobEvents.ASSESSMENT_CYCLE_RESTORED,
+      ),
+    ).toBe(true);
+  });
+
+  it('permanently deletes only cycles that are already in trash', async () => {
+    const { actor, template } = await seedContext();
+    const created = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id),
+      actor.id,
+    );
+
+    await expect(
+      AssessmentCycleService.permanentlyDeleteAssessmentCycle(created.id, actor.id),
+    ).rejects.toThrow('Assessment cycle not found in trash.');
+
+    await AssessmentCycleService.deleteAssessmentCycle(created.id, actor.id);
+    await AssessmentCycleService.permanentlyDeleteAssessmentCycle(created.id, actor.id);
+
+    expect(await prisma.assessmentCycle.findUnique({ where: { id: created.id } })).toBeNull();
+  });
+
+  it('restores all trashed cycles and clears all trash', async () => {
+    const { actor, template } = await seedContext();
+    const first = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, { name: 'First trash cycle' }),
+      actor.id,
+    );
+    const second = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Second trash cycle',
+        startDate: daysFromNow(40),
+        endDate: daysFromNow(50),
+      }),
+      actor.id,
+    );
+    await AssessmentCycleService.deleteAssessmentCycle(first.id, actor.id);
+    await AssessmentCycleService.deleteAssessmentCycle(second.id, actor.id);
+
+    await expect(
+      AssessmentCycleService.restoreAllTrashedAssessmentCycles(actor.id),
+    ).resolves.toEqual({ restoredCount: 2 });
+
+    await AssessmentCycleService.deleteAssessmentCycle(first.id, actor.id);
+    await AssessmentCycleService.deleteAssessmentCycle(second.id, actor.id);
+    await expect(AssessmentCycleService.clearAssessmentCycleTrash(actor.id)).resolves.toEqual({
+      deletedCount: 2,
+    });
+    expect(await prisma.assessmentCycle.count()).toBe(0);
+  });
+
+  it('purges only assessment cycles that have spent 30 days in trash', async () => {
+    const { actor, template } = await seedContext();
+    const expired = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, { name: 'Expired trash cycle' }),
+      actor.id,
+    );
+    const retained = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Retained trash cycle',
+        startDate: daysFromNow(40),
+        endDate: daysFromNow(50),
+      }),
+      actor.id,
+    );
+    await AssessmentCycleService.deleteAssessmentCycle(expired.id, actor.id);
+    await AssessmentCycleService.deleteAssessmentCycle(retained.id, actor.id);
+    const now = new Date();
+    await prisma.assessmentCycle.update({
+      where: { id: expired.id },
+      data: { deletedAt: new Date(now.getTime() - 31 * 86_400_000) },
+    });
+
+    const result = await AssessmentCycleService.purgeExpiredAssessmentCycleTrash(now);
+
+    expect(result.deletedCount).toBe(1);
+    expect(await prisma.assessmentCycle.findUnique({ where: { id: expired.id } })).toBeNull();
+    expect(await prisma.assessmentCycle.findUnique({ where: { id: retained.id } })).not.toBeNull();
+  });
+
   it('creates a global draft cycle and emits a domain event', async () => {
     const { actor, template } = await seedContext();
 

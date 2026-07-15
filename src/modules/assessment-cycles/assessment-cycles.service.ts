@@ -390,7 +390,7 @@ function assertEndDateNotPast(endDate: Date): void {
 
 async function emitCycleEvent(
   event: JobEvent,
-  actorId: string,
+  actorId: string | undefined,
   entityId: string,
   oldValue?: unknown,
   newValue?: unknown,
@@ -1000,6 +1000,10 @@ export const AssessmentCycleService = {
     });
   },
 
+  async getTrashedAssessmentCycles(query: Record<string, unknown>) {
+    return AssessmentCycleRepository.findTrash(query);
+  },
+
   async getAssessmentCycleById(id: string, scope?: ActorScope) {
     const cycle = await getExisting(id);
     if (!scope?.actorRoles?.includes(RoleNames.ADMIN)) {
@@ -1248,6 +1252,59 @@ export const AssessmentCycleService = {
     if (!deleted) throw NotFoundError('Assessment cycle not found.');
     await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_DELETED, actorId, id, existing, deleted);
     return deleted;
+  },
+
+  async restoreAssessmentCycle(id: string, actorId: string) {
+    const existing = await AssessmentCycleRepository.findDeletedById(id);
+    if (!existing) throw NotFoundError('Assessment cycle not found in trash.');
+    const restored = await AssessmentCycleRepository.restore(id);
+    if (!restored) throw NotFoundError('Assessment cycle not found in trash.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_RESTORED, actorId, id, existing, restored);
+    return restored;
+  },
+
+  async permanentlyDeleteAssessmentCycle(id: string, actorId: string) {
+    const existing = await AssessmentCycleRepository.findDeletedById(id);
+    if (!existing) throw NotFoundError('Assessment cycle not found in trash.');
+    const deleted = await AssessmentCycleRepository.permanentlyDelete(id);
+    if (!deleted) throw NotFoundError('Assessment cycle not found in trash.');
+    await emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PERMANENTLY_DELETED, actorId, id, existing);
+    return existing;
+  },
+
+  async restoreAllTrashedAssessmentCycles(actorId: string) {
+    const restored = await AssessmentCycleRepository.restoreAll();
+    await Promise.all(
+      restored.map((cycle) =>
+        emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_RESTORED, actorId, cycle.id, cycle, {
+          ...cycle,
+          deletedAt: null,
+        }),
+      ),
+    );
+    return { restoredCount: restored.length };
+  },
+
+  async clearAssessmentCycleTrash(actorId: string) {
+    const deleted = await AssessmentCycleRepository.clearTrash();
+    await Promise.all(
+      deleted.map((cycle) =>
+        emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PERMANENTLY_DELETED, actorId, cycle.id, cycle),
+      ),
+    );
+    return { deletedCount: deleted.length };
+  },
+
+  async purgeExpiredAssessmentCycleTrash(now = new Date()) {
+    const cutoff = new Date(now);
+    cutoff.setUTCDate(cutoff.getUTCDate() - assessmentCycleConfig.trashRetentionDays);
+    const deleted = await AssessmentCycleRepository.purgeExpiredTrash(cutoff);
+    await Promise.all(
+      deleted.map((cycle) =>
+        emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_EXPIRED_FROM_TRASH, undefined, cycle.id, cycle),
+      ),
+    );
+    return { deletedCount: deleted.length, cutoff };
   },
 
   async getActiveAssessmentCyclesForUser(scope: ActorScope) {

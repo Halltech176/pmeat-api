@@ -37,6 +37,32 @@ export const AssessmentCycleController = {
     });
   }),
 
+  trash: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentCycleService.getTrashedAssessmentCycles(req.query);
+    return ApiResponse.success(res, {
+      message: 'Trashed assessment cycles retrieved successfully.',
+      data: serializeAssessmentCycles(result.data, {
+        includeStructure: false,
+        includeOptionScores: true,
+      }),
+      meta: result.meta,
+    });
+  }),
+
+  restoreAll: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'All trashed assessment cycles restored successfully.',
+      data: await AssessmentCycleService.restoreAllTrashedAssessmentCycles(actorId(req)),
+    }),
+  ),
+
+  clearTrash: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle trash cleared successfully.',
+      data: await AssessmentCycleService.clearAssessmentCycleTrash(actorId(req)),
+    }),
+  ),
+
   getById: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle details retrieved successfully.',
@@ -184,6 +210,24 @@ export const AssessmentCycleController = {
       message: 'Assessment cycle draft deleted successfully.',
       data: serializeAssessmentCycle(
         await AssessmentCycleService.deleteAssessmentCycle(req.params.id, actorId(req)),
+      ),
+    }),
+  ),
+
+  restore: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle restored successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.restoreAssessmentCycle(req.params.id, actorId(req)),
+      ),
+    }),
+  ),
+
+  permanentlyDelete: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle permanently deleted successfully.',
+      data: serializeAssessmentCycle(
+        await AssessmentCycleService.permanentlyDeleteAssessmentCycle(req.params.id, actorId(req)),
       ),
     }),
   ),

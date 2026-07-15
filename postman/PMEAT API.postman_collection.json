@@ -2133,6 +2133,86 @@
           }
         },
         {
+          "name": "GET /assessment-cycles/trash",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/trash",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "trash"
+              ],
+              "query": []
+            },
+            "description": "Retrieve /assessment-cycles/trash. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/trash/restore-all",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/trash/restore-all",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "trash",
+                "restore-all"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/trash/restore-all. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/trash",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/trash",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "trash"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/trash. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "GET /assessment-cycles/:id/my-pms",
           "request": {
             "method": "GET",
@@ -2524,6 +2604,68 @@
               "query": []
             },
             "description": "Delete /assessment-cycles/:id. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "POST /assessment-cycles/:id/restore",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/restore",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "restore"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/:id/restore. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/:id/permanent",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/permanent",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "{{id}}",
+                "permanent"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/:id/permanent. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {

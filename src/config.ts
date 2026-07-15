@@ -254,6 +254,7 @@ export const databaseConfig = {
 
 export const assessmentCycleConfig = {
   allowOverlappingCycles: env.ALLOW_OVERLAPPING_ASSESSMENT_CYCLES,
+  trashRetentionDays: 30,
 };
 
 export const redisConfig = {

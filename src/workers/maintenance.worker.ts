@@ -10,6 +10,7 @@ export const MaintenanceJobNames = {
   ASSESSMENT_REMINDERS: 'assessment-cycle-reminders',
   ASSESSMENT_STATUS_SYNC: 'assessment-cycle-status-sync',
   DRAFT_CYCLE_REMINDERS: 'draft-cycle-overdue-reminders',
+  ASSESSMENT_CYCLE_TRASH_PURGE: 'assessment-cycle-trash-purge',
   OUTBOX_PROCESS: 'transactional-outbox-process',
 } as const;
 
@@ -33,6 +34,11 @@ export function createMaintenanceWorker(): Worker {
         if (job.name === MaintenanceJobNames.DRAFT_CYCLE_REMINDERS) {
           const result = await AssessmentCycleService.sendOverdueDraftCycleReminders();
           logger.info({ jobId: job.id, ...result }, 'Draft cycle reminder job completed');
+          return;
+        }
+        if (job.name === MaintenanceJobNames.ASSESSMENT_CYCLE_TRASH_PURGE) {
+          const result = await AssessmentCycleService.purgeExpiredAssessmentCycleTrash();
+          logger.info({ jobId: job.id, ...result }, 'Assessment cycle trash purge completed');
           return;
         }
         if (job.name === MaintenanceJobNames.OUTBOX_PROCESS) {

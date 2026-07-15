@@ -109,6 +109,9 @@ Supported cycle routes:
 
 - `GET /assessment-cycles`
 - `GET /assessment-cycles/active/me`
+- `GET /assessment-cycles/trash`
+- `POST /assessment-cycles/trash/restore-all`
+- `DELETE /assessment-cycles/trash`
 - `POST /assessment-cycles`
 - `GET /assessment-cycles/:id`
 - `PATCH /assessment-cycles/:id`
@@ -120,12 +123,19 @@ Supported cycle routes:
 - `POST /assessment-cycles/:id/share`
 - `DELETE /assessment-cycles/:id/share`
 - `DELETE /assessment-cycles/:id`
+- `POST /assessment-cycles/:id/restore`
+- `DELETE /assessment-cycles/:id/permanent`
 - `POST /assessment-cycles/:id/sections`
 - `PATCH /assessment-cycles/sections/:id`
 - `DELETE /assessment-cycles/sections/:id`
 - `POST /assessment-cycles/sections/:id/questions`
 - `PATCH /assessment-cycles/questions/:id`
 - `DELETE /assessment-cycles/questions/:id`
+
+Deleting a draft cycle moves it to trash. Trashed cycles are excluded from normal cycle queries and
+can be restored for 30 days. After 30 days, a daily maintenance job permanently deletes them.
+`DELETE /assessment-cycles/:id/permanent` only accepts a cycle that is already in trash;
+`DELETE /assessment-cycles/trash` permanently clears every trashed cycle immediately.
 
 ### `POST /assessment-cycles`
 

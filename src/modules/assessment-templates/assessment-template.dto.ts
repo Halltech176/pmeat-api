@@ -416,6 +416,13 @@ export function normalizeOptionValue(label: string, order: number): string {
   return slug || `option_${order}`;
 }
 
+export function normalizeBooleanOptionLabel(label: string): string {
+  const trimmed = label.trim();
+  const withoutTrailingCharacters = trimmed.replace(/[\p{P}\p{S}]+$/gu, '').trimEnd();
+  const normalized = withoutTrailingCharacters || trimmed;
+  return normalized.replace(/\p{L}/u, (letter) => letter.toLocaleUpperCase('en-US'));
+}
+
 export function normalizeQuestionForPersistence<
   T extends {
     questionType: QuestionType;
@@ -439,10 +446,15 @@ export function normalizeQuestionForPersistence<
 } {
   const questionType = question.questionType;
   const scoringMode = question.scoringMode ?? 'MANUAL';
-  const options = (question.options ?? []).map((option) => ({
-    ...option,
-    value: option.value ?? normalizeOptionValue(option.label, option.order),
-  }));
+  const options = (question.options ?? []).map((option) => {
+    const label =
+      questionType === 'BOOLEAN' ? normalizeBooleanOptionLabel(option.label) : option.label;
+    return {
+      ...option,
+      label,
+      value: option.value ?? normalizeOptionValue(label, option.order),
+    };
+  });
   const resolvedTrueOptionValue = questionType === 'BOOLEAN' ? question.trueOptionValue : undefined;
   return {
     ...question,

@@ -608,7 +608,10 @@ describe('AssessmentCycleService', () => {
                 order: 1,
                 requiresNarrative: false,
                 isRequired: true,
-                options: booleanOptions(),
+                options: [
+                  { label: 'no.-', value: 'false', score: 0, order: 1 },
+                  { label: 'yes!!!', value: 'true', score: 1, order: 2 },
+                ],
               },
             ],
           },
@@ -638,6 +641,10 @@ describe('AssessmentCycleService', () => {
           questions: [
             expect.objectContaining({
               questionText: 'Updated stakeholder question',
+              options: [
+                expect.objectContaining({ label: 'No', value: 'false' }),
+                expect.objectContaining({ label: 'Yes', value: 'true' }),
+              ],
             }),
           ],
         }),
@@ -1925,6 +1932,65 @@ describe('AssessmentCycleService', () => {
     expect(
       emails.some((email) => email?.type === 'all_feedback_received' && email.to === pm.email),
     ).toBe(false);
+  });
+
+  it('sends assessment-window-closed messages only to incomplete PMs, not BA or LCI users', async () => {
+    const { region, actor, template } = await seedContext();
+    const pmRole = await seedRole(RoleNames.PM);
+    const baRole = await seedRole(RoleNames.BA);
+    const lciRole = await seedRole(RoleNames.LCI);
+    const pm = await seedTargetUser({
+      roleId: pmRole.id,
+      regionId: region.id,
+      suffix: 'closed-window-pm',
+      firstName: 'Pat',
+    });
+    const ba = await seedTargetUser({
+      roleId: baRole.id,
+      regionId: region.id,
+      suffix: 'closed-window-ba',
+      firstName: 'Bea',
+    });
+    const lci = await seedTargetUser({
+      roleId: lciRole.id,
+      regionId: region.id,
+      suffix: 'closed-window-lci',
+      firstName: 'Lee',
+    });
+    await prisma.pmAssignment.createMany({
+      data: [
+        { pmId: pm.id, assigneeId: ba.id },
+        { pmId: pm.id, assigneeId: lci.id },
+      ],
+    });
+    const draft = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'PM-only Closed Window Cycle',
+        targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
+        roleTemplateIds: { PM: template.id, BA: template.id, LCI: template.id },
+        startDate: daysFromNow(-1),
+        endDate: daysFromNow(2),
+        reviewEndDate: daysFromNow(7),
+      }),
+      actor.id,
+    );
+    await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
+    BackgroundJobService.clearRecordedEvents();
+
+    await expect(
+      AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(3)),
+    ).resolves.toMatchObject({ assessmentClosedCount: 1, notifiedCount: 1 });
+
+    const closedEmails = BackgroundJobService.recordedEvents()
+      .filter((event) => event.event === JobEvents.SEND_EMAIL)
+      .map((event) => event.sideEffects.email)
+      .filter((email) => email?.type === 'assessment_closed');
+    expect(closedEmails).toEqual([
+      expect.objectContaining({ to: pm.email, firstName: pm.firstName }),
+    ]);
+    expect(closedEmails.some((email) => email?.to === ba.email || email?.to === lci.email)).toBe(
+      false,
+    );
   });
 
   it('imports one role structure from an existing cycle into a custom draft without affecting other roles', async () => {

@@ -109,6 +109,50 @@ describe('AssessmentTemplateService', () => {
     expect(created.isActive).toBe(false);
   });
 
+  it('normalizes boolean option labels when questions are created and updated', async () => {
+    const admin = await actor();
+    const created = await AssessmentTemplateService.createAssessmentTemplate(
+      payload({
+        sections: [
+          {
+            title: 'Boolean labels',
+            order: 1,
+            questions: [
+              {
+                questionText: 'Was the expected outcome achieved?',
+                questionType: 'BOOLEAN',
+                trueOptionValue: 'yes',
+                order: 1,
+                options: [
+                  { label: 'no...---', value: 'no', score: 0, order: 1 },
+                  { label: 'yes.-!', value: 'yes', score: 1, order: 2 },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      admin.id,
+    );
+    const question = created.sections[0].questions[0];
+    expect(question.options.map(({ label }) => label)).toEqual(['No', 'Yes']);
+
+    const updated = await AssessmentTemplateService.updateQuestion(
+      question.id,
+      {
+        options: [
+          { label: 'not applicable --', value: 'no', score: 0, order: 1 },
+          { label: 'absolutely yes!!!', value: 'yes', score: 1, order: 2 },
+        ],
+      },
+      admin.id,
+    );
+    expect(updated.sections[0].questions[0].options.map(({ label }) => label)).toEqual([
+      'Not applicable',
+      'Absolutely yes',
+    ]);
+  });
+
   it('creates empty templates as inactive until structure is added and activated', async () => {
     const admin = await actor();
     const created = await AssessmentTemplateService.createAssessmentTemplate(

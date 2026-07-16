@@ -839,16 +839,11 @@ async function emitLifecycleMessage(
 
 async function notifyReviewStarted(cycle: IAssessmentCycle): Promise<number> {
   const recipients = await AssessmentCycleRepository.findReviewTransitionRecipients(cycle.id);
-  const submittedPmIds = new Set(
-    recipients.participants
-      .filter(
-        (participant) => participant.role === RoleNames.PM && participant.status === 'SUBMITTED',
-      )
-      .map((participant) => participant.user.id),
-  );
   let sent = 0;
 
-  for (const participant of recipients.participants.filter((item) => item.status !== 'SUBMITTED')) {
+  for (const participant of recipients.participants.filter(
+    (item) => item.role === RoleNames.PM && item.status !== 'SUBMITTED',
+  )) {
     await emitLifecycleMessage(
       {
         type: 'assessment_closed',
@@ -867,28 +862,6 @@ async function notifyReviewStarted(cycle: IAssessmentCycle): Promise<number> {
     );
     sent += 1;
   }
-
-  for (const request of recipients.feedbackRequests.filter((item) => item.status !== 'SUBMITTED')) {
-    await emitLifecycleMessage(
-      {
-        type: 'assessment_closed',
-        to: request.stakeholder.email,
-        firstName: request.stakeholder.firstName,
-        cycleName: cycle.name,
-        endDate: dateText(cycle.endDate),
-      },
-      {
-        userId: request.stakeholder.id,
-        type: 'assessment_closed',
-        title: 'Feedback window closed',
-        message: `${cycle.name} closed on ${dateText(cycle.endDate)} before your feedback for ${userFullName(request.targetPm)} was submitted.`,
-        cycleId: cycle.id,
-      },
-    );
-    sent += 1;
-  }
-
-  void submittedPmIds;
 
   return sent;
 }

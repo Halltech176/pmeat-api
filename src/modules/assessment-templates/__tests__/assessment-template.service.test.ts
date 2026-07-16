@@ -75,7 +75,7 @@ async function actor() {
 
 async function cycleContext(
   templateId: string,
-  status: 'DRAFT' | 'SCHEDULED' | 'ACTIVE' = 'DRAFT',
+  status: 'DRAFT' | 'ACTIVE' = 'DRAFT',
 ) {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}`;
@@ -385,11 +385,11 @@ describe('AssessmentTemplateService', () => {
     ).resolves.toHaveProperty('description', 'Still editable');
   });
 
-  it('blocks deactivation for active or scheduled cycles', async () => {
+  it('blocks deactivation for active cycles', async () => {
     const admin = await actor();
     const created = await AssessmentTemplateService.createAssessmentTemplate(payload(), admin.id);
     await AssessmentTemplateService.activateAssessmentTemplate(created.id, admin.id);
-    await cycleContext(created.id, 'SCHEDULED');
+    await cycleContext(created.id, 'ACTIVE');
 
     await expect(
       AssessmentTemplateService.moveAssessmentTemplateToDraft(created.id, admin.id),

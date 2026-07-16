@@ -369,6 +369,19 @@ describe('AssessmentAttempt routes', () => {
       .expect(200)
       .expect((res) => expect(res.body.data.status).toBe('SUBMITTED'));
 
+    await request(app)
+      .post(`/api/v1/assessment-attempts/${attemptId}/submit`)
+      .set('Authorization', `Bearer ${pmToken}`)
+      .expect(409)
+      .expect((res) => expect(res.body.error.message).toBe('Assessment attempt already submitted.'));
+
+    await request(app)
+      .post('/api/v1/assessment-attempts/start')
+      .set('Authorization', `Bearer ${pmToken}`)
+      .send({ assessmentCycleId: cycle.id })
+      .expect(409)
+      .expect((res) => expect(res.body.error.message).toBe('Assessment attempt already submitted.'));
+
     const attemptEvents = BackgroundJobService.recordedEvents();
     expect(attemptEvents.some((event) => event.sideEffects.email?.to === supervisor.email)).toBe(
       false,
@@ -900,7 +913,7 @@ describe('AssessmentAttempt routes', () => {
         classificationThresholds: [],
         phiAllocation: { PM: 100, BA: 0, LCI: 0 },
         gradeBands: [{ minScore: 0, maxScore: 100, grade: 'P', label: 'Pass' }],
-        status: 'COMPLETED',
+        status: 'CLOSED',
         createdById: admin.id,
         sections: {
           create:

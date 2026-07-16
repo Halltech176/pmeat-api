@@ -9,7 +9,7 @@ import {
 
 type MutableCycle = Pick<IAssessmentCycle, 'startDate' | 'endDate'> | CreateAssessmentCycleDto;
 
-const activeStatuses = new Set<IAssessmentCycle['status']>(['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW']);
+const activeStatuses = new Set<IAssessmentCycle['status']>(['ACTIVE']);
 
 function validateDateRange(data: MutableCycle): void {
   if (data.startDate >= data.endDate) {
@@ -36,11 +36,8 @@ export const AssessmentCyclePolicy = {
   },
 
   assertEditable(existing: IAssessmentCycle, dto: UpdateAssessmentCycleDto): void {
-    if (existing.status === 'COMPLETED') {
-      throw ForbiddenError('Completed cycles cannot be updated.');
-    }
-    if (existing.status === 'CANCELLED') {
-      throw ForbiddenError('Cancelled cycles cannot be updated.');
+    if (existing.status === 'CLOSED') {
+      throw ForbiddenError('Closed cycles cannot be updated.');
     }
     if (existing.status !== 'DRAFT' && attempted(dto, ['creationMode'])) {
       throw UnprocessableError('Only draft cycles can update creationMode');
@@ -60,61 +57,32 @@ export const AssessmentCyclePolicy = {
       if (blocked) throw UnprocessableError(`ACTIVE cycles cannot update ${blocked}`);
     }
 
-    if (existing.status === 'UNDER_REVIEW') {
-      const blocked = attempted(dto, [
-        'startDate',
-        'endDate',
-        'period',
-        'year',
-        'classificationThresholds',
-        'creationMode',
-        'sections',
-        'targetRoles',
-        'reviewEndDate',
-        'regionIds',
-      ]);
-      if (blocked) throw UnprocessableError(`UNDER_REVIEW cycles cannot update ${blocked}`);
-    }
   },
 
   assertPublishable(existing: IAssessmentCycle): void {
     if (existing.status !== 'DRAFT') throw ForbiddenError('Only draft cycles can be published.');
-    if (existing.endDate <= new Date()) {
+    const now = new Date();
+    if (now < existing.startDate) {
+      throw UnprocessableError('Cycle cannot be published before its start date.');
+    }
+    if (existing.endDate < now) {
       throw UnprocessableError('Cycle cannot be published because its end date has passed.');
     }
     validateDateRange(existing);
   },
 
-  publishedStatus(
-    cycle: Pick<IAssessmentCycle, 'startDate' | 'endDate'>,
-  ): IAssessmentCycle['status'] {
-    const now = new Date();
-    if (now < cycle.startDate) return 'SCHEDULED';
-    if (now <= cycle.endDate) return 'ACTIVE';
-    return 'UNDER_REVIEW';
-  },
-
   assertWithdrawable(existing: IAssessmentCycle): void {
-    if (!['SCHEDULED', 'ACTIVE'].includes(existing.status)) {
-      throw ForbiddenError('Only scheduled or active cycles can be withdrawn.');
-    }
-  },
-
-  assertCancellable(existing: IAssessmentCycle): void {
-    if (!['DRAFT', 'SCHEDULED', 'ACTIVE'].includes(existing.status)) {
-      throw ForbiddenError('Only draft, scheduled, or active cycles can be cancelled.');
+    if (existing.status !== 'ACTIVE') {
+      throw ForbiddenError('Only active cycles can be withdrawn.');
     }
   },
 
   assertCompletable(existing: IAssessmentCycle): void {
-    if (existing.status !== 'UNDER_REVIEW') {
-      throw ForbiddenError('Only under-review cycles can be completed.');
-    }
-  },
-
-  assertReviewable(existing: IAssessmentCycle): void {
     if (existing.status !== 'ACTIVE') {
-      throw ForbiddenError('Only active cycles can be moved under review.');
+      throw ForbiddenError('Only active cycles can be closed.');
+    }
+    if (existing.endDate >= new Date()) {
+      throw UnprocessableError('An assessment cycle can only be closed after its end date.');
     }
   },
 

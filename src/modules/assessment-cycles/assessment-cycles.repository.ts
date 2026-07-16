@@ -9,7 +9,6 @@ import {
   AssessmentCycleAllowedSortFields,
   AssessmentCycleSearchableFields,
   AssessmentCycleSelectableFields,
-  CancelAssessmentCycleDto,
   CreateAssessmentCycleDto,
   CreateAssessmentCycleQuestionDto,
   CreateAssessmentCycleQuestionsDto,
@@ -37,8 +36,8 @@ type UpdateCycleData = UpdateAssessmentCycleDto & {
   status?: IAssessmentCycle['status'];
   publishedAt?: Date;
   publishedById?: string;
-  completedAt?: Date;
-  completedById?: string;
+  closedAt?: Date;
+  closedById?: string;
   cancelledAt?: Date;
   cancelledById?: string;
   cancellationReason?: string | null;
@@ -463,28 +462,20 @@ async function createParticipationSnapshot(
 
 export const AssessmentCycleRepository = {
   async transitionPublishedStatuses(now = new Date()) {
-    const [activated, underReview, completed] = await Promise.all([
+    const [closedWindows, closed] = await Promise.all([
       prisma.assessmentCycle.findMany({
         where: {
           deletedAt: null,
-          status: 'SCHEDULED',
-          startDate: { lte: now },
-          endDate: { gte: now },
-        },
-        include: cycleStructureInclude,
-      }),
-      prisma.assessmentCycle.findMany({
-        where: {
-          deletedAt: null,
-          status: { in: ['SCHEDULED', 'ACTIVE'] },
+          status: 'ACTIVE',
           endDate: { lt: now },
+          assessmentClosedAt: null,
         },
         include: cycleStructureInclude,
       }),
       prisma.assessmentCycle.findMany({
         where: {
           deletedAt: null,
-          status: 'UNDER_REVIEW',
+          status: 'ACTIVE',
           reviewEndDate: { lt: now },
         },
         include: cycleStructureInclude,
@@ -495,31 +486,23 @@ export const AssessmentCycleRepository = {
       prisma.assessmentCycle.updateMany({
         where: {
           deletedAt: null,
-          status: 'UNDER_REVIEW',
+          status: 'ACTIVE',
           reviewEndDate: { lt: now },
         },
-        data: { status: 'COMPLETED', completedAt: now },
+        data: { status: 'CLOSED', closedAt: now },
       }),
       prisma.assessmentCycle.updateMany({
         where: {
           deletedAt: null,
-          status: 'SCHEDULED',
-          startDate: { lte: now },
-          endDate: { gte: now },
-        },
-        data: { status: 'ACTIVE' },
-      }),
-      prisma.assessmentCycle.updateMany({
-        where: {
-          deletedAt: null,
-          status: { in: ['SCHEDULED', 'ACTIVE'] },
+          status: 'ACTIVE',
           endDate: { lt: now },
+          assessmentClosedAt: null,
         },
-        data: { status: 'UNDER_REVIEW' },
+        data: { assessmentClosedAt: now },
       }),
     ]);
 
-    return { activated, underReview, completed };
+    return { closedWindows, closed };
   },
 
   async syncPublishedStatuses(now = new Date()): Promise<void> {
@@ -1118,27 +1101,11 @@ export const AssessmentCycleRepository = {
     return this.findById(id);
   },
 
-  cancel(id: string, cancelledById: string, dto: CancelAssessmentCycleDto) {
+  close(id: string, closedById: string) {
     return this.update(id, {
-      status: 'CANCELLED',
-      cancelledAt: new Date(),
-      cancelledById,
-      cancellationReason: dto.cancellationReason ?? null,
-    });
-  },
-
-  complete(id: string, completedById: string) {
-    return this.update(id, {
-      status: 'COMPLETED',
-      completedAt: new Date(),
-      completedById,
-    });
-  },
-
-  startReview(id: string, updatedById: string) {
-    return this.update(id, {
-      status: 'UNDER_REVIEW',
-      updatedById,
+      status: 'CLOSED',
+      closedAt: new Date(),
+      closedById,
     });
   },
 
@@ -1172,7 +1139,7 @@ export const AssessmentCycleRepository = {
         publicShareTokenHash: tokenHash,
         publicShareEnabled: true,
         deletedAt: null,
-        status: { notIn: ['DRAFT', 'CANCELLED'] },
+        status: { not: 'DRAFT' },
       },
       include: cycleStructureInclude,
     }) as Promise<IAssessmentCycle | null>;
@@ -1188,7 +1155,7 @@ export const AssessmentCycleRepository = {
     return prisma.assessmentCycle.findFirst({
       where: {
         deletedAt: null,
-        status: { in: ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'] },
+        status: 'ACTIVE',
         targetRoles: { hasSome: cycle.targetRoles },
         ...(cycle.id ? { id: { not: cycle.id } } : {}),
         startDate: { lte: cycle.endDate },
@@ -1229,6 +1196,27 @@ export const AssessmentCycleRepository = {
         select: { id: true },
       })
       .then(Boolean);
+  },
+
+  async findUserAssessmentStatuses(cycleIds: string[], userId: string) {
+    if (cycleIds.length === 0) return { participants: [], feedbackRequests: [] };
+    const [participants, feedbackRequests] = await Promise.all([
+      prisma.assessmentParticipant.findMany({
+        where: { assessmentCycleId: { in: cycleIds }, userId },
+        select: { assessmentCycleId: true, status: true },
+      }),
+      prisma.feedbackRequest.findMany({
+        where: { assessmentCycleId: { in: cycleIds }, stakeholderId: userId },
+        select: {
+          assessmentCycleId: true,
+          status: true,
+          targetPmId: true,
+          targetPm: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: [{ assessmentCycleId: 'asc' }, { targetPm: { firstName: 'asc' } }],
+      }),
+    ]);
+    return { participants, feedbackRequests };
   },
 
   findFeedbackRequestsForCycle(cycleId: string, stakeholderId: string) {

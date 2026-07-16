@@ -118,7 +118,7 @@ async function adminWorkspace(scope: Scope) {
       prisma.assessmentCycle.findMany({
         where: {
           deletedAt: null,
-          status: { in: ['SCHEDULED', 'ACTIVE', 'UNDER_REVIEW'] },
+          status: 'ACTIVE',
         },
         select: {
           id: true,

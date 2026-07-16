@@ -41,7 +41,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         reviewEndDate: new Date(Date.now() + 86_400_000),
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
-        status: 'COMPLETED',
+        status: 'CLOSED',
         createdById: admin.id,
       },
     });
@@ -340,7 +340,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         reviewEndDate: new Date(Date.now() + 86_400_000),
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
-        status: 'COMPLETED',
+        status: 'CLOSED',
         createdById: admin.id,
       },
     });
@@ -502,7 +502,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         reviewEndDate: new Date(Date.now() + 86_400_000),
         roleTemplateIds: {},
         targetRoles: [RoleNames.PM, RoleNames.LCI],
-        status: 'COMPLETED',
+        status: 'CLOSED',
         createdById: admin.id,
       },
     });

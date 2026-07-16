@@ -344,9 +344,13 @@ export const AssessmentAttemptRepository = {
     return prisma
       .$transaction(async (tx) => {
         const submittedAt = new Date();
-        const attempt = await tx.assessmentAttempt.update({
-          where: { id: attemptId },
+        const claimed = await tx.assessmentAttempt.updateMany({
+          where: { id: attemptId, status: 'IN_PROGRESS' },
           data: { status: 'SUBMITTED', submittedAt, ...score },
+        });
+        if (claimed.count === 0) return null;
+        const attempt = await tx.assessmentAttempt.findUniqueOrThrow({
+          where: { id: attemptId },
           select: { id: true, participantId: true, feedbackRequestId: true },
         });
         if (attempt.participantId) {
@@ -363,7 +367,7 @@ export const AssessmentAttemptRepository = {
         }
         return attempt.id;
       })
-      .then((id) => this.findById(id) as Promise<IAssessmentAttempt>);
+      .then((id) => (id ? this.findById(id) : null) as Promise<IAssessmentAttempt | null>);
   },
 
   findSubmittedFeedbackByCycle(assessmentCycleId: string) {

@@ -15,14 +15,7 @@ const statusValues = [
   UserStatus.INACTIVE,
   UserStatus.SUSPENDED,
 ] as const;
-const cycleStatusValues = [
-  'DRAFT',
-  'SCHEDULED',
-  'ACTIVE',
-  'UNDER_REVIEW',
-  'COMPLETED',
-  'CANCELLED',
-] as const;
+const cycleStatusValues = ['DRAFT', 'ACTIVE', 'CLOSED'] as const;
 const participantStatusValues = ['PENDING', 'IN_PROGRESS', 'SUBMITTED'] as const;
 const reportStatusValues = ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'] as const;
 

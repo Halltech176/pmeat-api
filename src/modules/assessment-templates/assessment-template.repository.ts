@@ -607,12 +607,12 @@ export const AssessmentTemplateRepository = {
     return Number(rows[0]?.count ?? 0);
   },
 
-  async countActiveOrScheduledCycles(templateId: string): Promise<number> {
+  async countActiveCycles(templateId: string): Promise<number> {
     const rows = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
       SELECT COUNT(*)::bigint AS count
       FROM "assessment_cycles"
       WHERE "deleted_at" IS NULL
-        AND "status" IN ('ACTIVE', 'SCHEDULED')
+        AND "status" = 'ACTIVE'
         AND EXISTS (
           SELECT 1
           FROM jsonb_each_text("role_template_ids") AS role_template

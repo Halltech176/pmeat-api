@@ -16,14 +16,7 @@ import {
 } from '../assessment-templates/assessment-template.dto';
 
 export const CycleFrequencies = ['QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'AD_HOC'] as const;
-export const CycleStatuses = [
-  'DRAFT',
-  'SCHEDULED',
-  'ACTIVE',
-  'UNDER_REVIEW',
-  'COMPLETED',
-  'CANCELLED',
-] as const;
+export const CycleStatuses = ['DRAFT', 'ACTIVE', 'CLOSED'] as const;
 export const AssessableRoles = [RoleNames.PM, RoleNames.BA, RoleNames.LCI] as const;
 export const CycleCreationModes = ['TEMPLATE_BASED', 'CUSTOM'] as const;
 
@@ -32,6 +25,20 @@ const isoDateSchema = z.preprocess((value) => {
   if (typeof value !== 'string') return value;
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? value : date;
+}, z.date());
+const inclusiveEndDateSchema = z.preprocess((value) => {
+  if (!(value instanceof Date) && typeof value !== 'string') return value;
+  const date = value instanceof Date ? new Date(value) : new Date(value);
+  if (Number.isNaN(date.valueOf())) return value;
+  if (
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0
+  ) {
+    date.setUTCHours(23, 59, 59, 999);
+  }
+  return date;
 }, z.date());
 const cycleYearMinimum = currentCycleYearMinimum();
 const cycleYearSchema = z.preprocess(
@@ -148,7 +155,7 @@ export const createAssessmentCycleSchema = z
     period: z.enum(CyclePeriods).optional(),
     year: cycleYearSchema.optional(),
     startDate: isoDateSchema,
-    endDate: isoDateSchema,
+    endDate: inclusiveEndDateSchema,
     creationMode: z.enum(CycleCreationModes).optional().default('TEMPLATE_BASED'),
     roleTemplateIds: roleTemplateIdsSchema.optional(),
     frontendUrl: urlSchema.optional(),
@@ -156,7 +163,7 @@ export const createAssessmentCycleSchema = z
     phiAllocation: phiAllocationSchema.optional(),
     gradeBands: gradeBandsSchema.optional(),
     sections: z.array(cycleSectionSchema).optional().default([]),
-    reviewEndDate: isoDateSchema.optional(),
+    reviewEndDate: inclusiveEndDateSchema.optional(),
     regionIds: regionIdsSchema.optional().default([]),
     targetRoles: draftTargetRolesSchema.optional().default([]),
     status: z.enum(['DRAFT', 'ACTIVE']).optional(),
@@ -269,13 +276,13 @@ export const updateAssessmentCycleSchema = z
     period: z.enum(CyclePeriods).optional(),
     year: cycleYearSchema.optional(),
     startDate: isoDateSchema.optional(),
-    endDate: isoDateSchema.optional(),
+    endDate: inclusiveEndDateSchema.optional(),
     frontendUrl: urlSchema.optional().nullable(),
     roleTemplateIds: roleTemplateIdsSchema.optional(),
     classificationThresholds: classificationThresholdsSchema.optional(),
     phiAllocation: phiAllocationSchema.optional(),
     gradeBands: gradeBandsSchema.optional(),
-    reviewEndDate: isoDateSchema.optional().nullable(),
+    reviewEndDate: inclusiveEndDateSchema.optional().nullable(),
     regionIds: regionIdsSchema.optional(),
     creationMode: z.enum(CycleCreationModes).optional(),
     targetRoles: draftTargetRolesSchema.optional(),
@@ -359,11 +366,6 @@ export const importAssessmentCycleStructureSchema = z
   })
   .strict();
 
-export const cancelAssessmentCycleSchema = z
-  .object({
-    cancellationReason: descriptionSchema.optional(),
-  })
-  .strict();
 export const createAssessmentCycleSectionSchema = z.union([
   createAssessmentCycleSectionItemSchema,
   z.array(createAssessmentCycleSectionItemSchema).min(1),
@@ -440,12 +442,13 @@ export interface IAssessmentCycle {
   status: CycleStatus;
   publishedAt?: Date | null;
   publishedById?: string | null;
-  completedAt?: Date | null;
-  completedById?: string | null;
+  closedAt?: Date | null;
+  closedById?: string | null;
   cancelledAt?: Date | null;
   cancelledById?: string | null;
   cancellationReason?: string | null;
   reviewEndDate?: Date | null;
+  assessmentClosedAt?: Date | null;
   createdById: string;
   updatedById?: string | null;
   lastPublishedSnapshot?: unknown;
@@ -455,6 +458,15 @@ export interface IAssessmentCycle {
   updatedAt: Date;
   deletedAt?: Date | null;
   sections?: IAssessmentCycleSection[];
+  myAssessmentStatus?: {
+    overall: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED';
+    selfAssessment: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | null;
+    stakeholderFeedback: Array<{
+      targetPmId: string;
+      targetPmName: string;
+      status: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED';
+    }>;
+  };
 }
 
 export interface IAssessmentCycleQuestionOption {
@@ -553,12 +565,13 @@ export const AssessmentCycleSelectableFields = [
   'status',
   'publishedAt',
   'publishedById',
-  'completedAt',
-  'completedById',
+  'closedAt',
+  'closedById',
   'cancelledAt',
   'cancelledById',
   'cancellationReason',
   'reviewEndDate',
+  'assessmentClosedAt',
   'createdById',
   'updatedById',
   'createdAt',
@@ -599,7 +612,6 @@ export interface CreateAssessmentCycleDto {
 export interface UpdateAssessmentCycleDto extends z.input<typeof updateAssessmentCycleSchema> {
   sections?: AssessmentCycleSectionOutput[];
 }
-export type CancelAssessmentCycleDto = z.input<typeof cancelAssessmentCycleSchema>;
 export type ListAssessmentCyclesQueryDto = z.input<typeof listAssessmentCyclesQuerySchema>;
 export type ImportAssessmentCycleStructureDto = z.input<
   typeof importAssessmentCycleStructureSchema

@@ -153,31 +153,11 @@ export const AssessmentCycleController = {
     }),
   ),
 
-  cancel: asyncWrapper(async (req: Request, res: Response) =>
+  close: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
-      message: 'Assessment cycle cancelled successfully.',
+      message: 'Assessment cycle closed successfully.',
       data: serializeAssessmentCycle(
-        await AssessmentCycleService.cancelAssessmentCycle(req.params.id, req.body, actorId(req)),
-        { includeStructure: false },
-      ),
-    }),
-  ),
-
-  complete: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.success(res, {
-      message: 'Assessment cycle marked as completed successfully.',
-      data: serializeAssessmentCycle(
-        await AssessmentCycleService.completeAssessmentCycle(req.params.id, actorId(req)),
-        { includeStructure: false },
-      ),
-    }),
-  ),
-
-  startReview: asyncWrapper(async (req: Request, res: Response) =>
-    ApiResponse.success(res, {
-      message: 'Assessment cycle moved under review successfully.',
-      data: serializeAssessmentCycle(
-        await AssessmentCycleService.startAssessmentCycleReview(req.params.id, actorId(req)),
+        await AssessmentCycleService.closeAssessmentCycle(req.params.id, actorId(req)),
         { includeStructure: false },
       ),
     }),

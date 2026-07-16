@@ -1228,6 +1228,7 @@ export const AssessmentAttemptService = {
     );
 
     const submitted = await AssessmentAttemptRepository.submitAttemptAndMarkOwnership(id, score);
+    if (!submitted) throw ConflictError('Assessment attempt already submitted.');
     await BackgroundJobService.emit(JobEvents.SEND_EMAIL, {
       userId: submitted.userId,
       email: submitted.user?.email,

@@ -8,7 +8,6 @@ import { idempotency } from '../../common/middlewares/idempotency.middleware';
 import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
 import { AssessmentCycleController } from './assessment-cycles.controller';
 import {
-  cancelAssessmentCycleSchema,
   createAssessmentCycleQuestionsSchema,
   createAssessmentCycleSectionSchema,
   createAssessmentCycleSchema,
@@ -115,25 +114,11 @@ assessmentCycleRoutes.post(
   AssessmentCycleController.publish,
 );
 assessmentCycleRoutes.post(
-  '/:id/cancel',
-  authorize('assessmentCycle.cancel'),
-  requireRoles(RoleNames.ADMIN),
-  validateRequest({ params: idParamSchema, body: cancelAssessmentCycleSchema }),
-  AssessmentCycleController.cancel,
-);
-assessmentCycleRoutes.post(
-  '/:id/complete',
+  '/:id/close',
   authorize('assessmentCycle.complete'),
   requireRoles(RoleNames.ADMIN),
   validateRequest({ params: idParamSchema }),
-  AssessmentCycleController.complete,
-);
-assessmentCycleRoutes.post(
-  '/:id/review',
-  authorize('assessmentCycle.complete'),
-  requireRoles(RoleNames.ADMIN),
-  validateRequest({ params: idParamSchema }),
-  AssessmentCycleController.startReview,
+  AssessmentCycleController.close,
 );
 assessmentCycleRoutes.post(
   '/:id/share',

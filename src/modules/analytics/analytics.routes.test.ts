@@ -364,7 +364,7 @@ describe('Analytics routes', () => {
         reviewEndDate: new Date('2026-07-05T23:59:59.999Z'),
         roleTemplateIds: { PM: template.id },
         targetRoles: [RoleNames.PM],
-        status: 'COMPLETED',
+        status: 'CLOSED',
         createdById: admin.id,
       },
     });

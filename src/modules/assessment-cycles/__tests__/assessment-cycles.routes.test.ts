@@ -49,7 +49,7 @@ function payload(templateId: string, overrides: Record<string, unknown> = {}) {
   return {
     name: 'Q1 2026 Cycle',
     frequency: 'QUARTERLY',
-    startDate: new Date(Date.now() + 86_400_000).toISOString(),
+    startDate: new Date(Date.now() - 86_400_000).toISOString(),
     endDate: new Date(Date.now() + 172_800_000).toISOString(),
     roleTemplateIds: { PM: templateId },
     targetRoles: [RoleNames.PM],
@@ -139,7 +139,7 @@ describe('AssessmentCycle routes', () => {
       .expect(({ body }) => expect(body.data.deletedCount).toBe(1));
   });
 
-  it('creates, lists, reads, updates, publishes, cancels, and rejects old fields', async () => {
+  it('creates, lists, reads, updates, publishes, rejects removed cancel, and rejects old fields', async () => {
     const { token, template, region } = await authContext();
 
     await request(app)
@@ -284,7 +284,7 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect((res) => {
-        expect(['SCHEDULED', 'ACTIVE']).toContain(res.body.data.status);
+        expect(res.body.data.status).toBe('ACTIVE');
         expect(res.body.data.sections).toBeUndefined();
         expect(res.body.data.classificationThresholds).toBeUndefined();
       });
@@ -293,8 +293,7 @@ describe('AssessmentCycle routes', () => {
       .post(`/api/v1/assessment-cycles/${id}/cancel`)
       .set('Authorization', `Bearer ${token}`)
       .send({ cancellationReason: 'Changed plan' })
-      .expect(200)
-      .expect((res) => expect(res.body.data.status).toBe('CANCELLED'));
+      .expect(404);
   });
 
   it('allows template-based drafts without roleTemplateIds, supports updating them later, and accepts multi-role custom sections', async () => {
@@ -307,7 +306,7 @@ describe('AssessmentCycle routes', () => {
         name: 'Draft Without Templates',
         frequency: 'QUARTERLY',
         creationMode: 'TEMPLATE_BASED',
-        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        startDate: new Date(Date.now() - 86_400_000).toISOString(),
         endDate: new Date(Date.now() + 172_800_000).toISOString(),
         targetRoles: [RoleNames.PM, RoleNames.BA],
       })
@@ -322,7 +321,7 @@ describe('AssessmentCycle routes', () => {
         name: 'Lightweight Draft',
         description: 'Created before roles or mode are selected.',
         frequency: 'AD_HOC',
-        startDate: new Date(Date.now() + 86_400_000).toISOString(),
+        startDate: new Date(Date.now() - 86_400_000).toISOString(),
         endDate: new Date(Date.now() + 172_800_000).toISOString(),
       })
       .expect(201);
@@ -372,7 +371,7 @@ describe('AssessmentCycle routes', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body.data.creationMode).toBe('CUSTOM');
-        expect(['SCHEDULED', 'ACTIVE']).toContain(res.body.data.status);
+        expect(res.body.data.status).toBe('ACTIVE');
       });
 
     await request(app)
@@ -668,8 +667,14 @@ describe('AssessmentCycle routes', () => {
       .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
       .expect(200)
       .expect((res) => {
-        const cycles = res.body.data as Array<{ id: string }>;
+        const cycles = res.body.data as Array<{
+          id: string;
+          myAssessmentStatus: { overall: string; selfAssessment: string };
+        }>;
         expect(cycles.map((item) => item.id)).toContain(created.body.data.id as string);
+        expect(cycles.find((item) => item.id === created.body.data.id)?.myAssessmentStatus).toEqual(
+          expect.objectContaining({ overall: 'PENDING', selfAssessment: 'PENDING' }),
+        );
       });
 
     const shared = await request(app)
@@ -704,8 +709,7 @@ describe('AssessmentCycle routes', () => {
     await request(app)
       .post(`/api/v1/assessment-cycles/${created.body.data.id}/review`)
       .set('Authorization', `Bearer ${token}`)
-      .expect(200)
-      .expect((res) => expect(res.body.data.status).toBe('UNDER_REVIEW'));
+      .expect(404);
   });
 
   it('hides region-scoped active cycles from users outside the selected region', async () => {
@@ -746,10 +750,31 @@ describe('AssessmentCycle routes', () => {
       });
   });
 
+  it('allows publishing when a date-only end date is today', async () => {
+    const { token, template } = await authContext();
+    const created = await request(app)
+      .post('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .send(
+        payload(template.id, {
+          name: 'Ends Today Cycle',
+          startDate: new Date(Date.now() - 86_400_000).toISOString(),
+          endDate: new Date().toISOString().slice(0, 10),
+        }),
+      )
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/assessment-cycles/${created.body.data.id}/publish`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => expect(res.body.data.status).toBe('ACTIVE'));
+  });
+
   it('supports template-free custom drafts with inline or incrementally added questions', async () => {
     const { token, template } = await authContext();
     const dates = {
-      startDate: new Date(Date.now() + 86_400_000).toISOString(),
+      startDate: new Date(Date.now() - 86_400_000).toISOString(),
       endDate: new Date(Date.now() + 172_800_000).toISOString(),
     };
 

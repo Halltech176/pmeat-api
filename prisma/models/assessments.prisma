@@ -112,12 +112,13 @@ model AssessmentCycle {
   status                   CycleStatus       @default(DRAFT)
   publishedAt              DateTime?         @map("published_at")
   publishedById            String?           @map("published_by_id") @db.Uuid
-  completedAt              DateTime?         @map("completed_at")
-  completedById            String?           @map("completed_by_id") @db.Uuid
+  closedAt                 DateTime?         @map("closed_at")
+  closedById               String?           @map("closed_by_id") @db.Uuid
   cancelledAt              DateTime?         @map("cancelled_at")
   cancelledById            String?           @map("cancelled_by_id") @db.Uuid
   cancellationReason       String?           @map("cancellation_reason")
   reviewEndDate            DateTime?         @map("review_end_date")
+  assessmentClosedAt       DateTime?         @map("assessment_closed_at")
   createdById              String            @map("created_by_id") @db.Uuid
   updatedById              String?           @map("updated_by_id") @db.Uuid
   lastPublishedSnapshot    Json?             @map("last_published_snapshot")
@@ -131,7 +132,7 @@ model AssessmentCycle {
   createdBy              User                     @relation("CycleCreatedBy", fields: [createdById], references: [id])
   updatedBy              User?                    @relation("CycleUpdatedBy", fields: [updatedById], references: [id])
   publishedBy            User?                    @relation("CyclePublishedBy", fields: [publishedById], references: [id])
-  completedBy            User?                    @relation("CycleCompletedBy", fields: [completedById], references: [id])
+  closedBy               User?                    @relation("CycleClosedBy", fields: [closedById], references: [id])
   cancelledBy            User?                    @relation("CycleCancelledBy", fields: [cancelledById], references: [id])
   sections               AssessmentCycleSection[]
   attempts               AssessmentAttempt[]

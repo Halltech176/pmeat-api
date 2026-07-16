@@ -78,25 +78,15 @@ function cycleNotificationCopy(event: JobEvent, data: DomainEventData) {
             ? `${cycleName} is active. Eligible PMs, LCIs, and BAs are being notified to start their assessments.`
             : `${cycleName} was published and is ${status ?? 'scheduled'}. Eligible participants will be notified when it becomes active.`,
       };
-    case JobEvents.ASSESSMENT_CYCLE_ACTIVATED:
-      return {
-        title: 'Assessment cycle activated',
-        message: `${cycleName} is now active. Eligible participants are being notified to begin their assessments.`,
-      };
     case JobEvents.ASSESSMENT_CYCLE_WITHDRAWN:
       return {
         title: 'Assessment cycle moved to draft',
         message: `${cycleName} was withdrawn and moved back to draft. Participant assessment data for this publication has been cleared.`,
       };
-    case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
+    case JobEvents.ASSESSMENT_CYCLE_CLOSED:
       return {
-        title: 'Assessment cycle completed',
-        message: `${cycleName} is completed. Results, aggregation, and reporting are ready for permitted users.`,
-      };
-    case JobEvents.ASSESSMENT_CYCLE_CANCELLED:
-      return {
-        title: 'Assessment cycle cancelled',
-        message: `${cycleName} was cancelled. Participants should no longer submit responses for this cycle.`,
+        title: 'Assessment cycle closed',
+        message: `${cycleName} is closed. Results, aggregation, and reporting are ready for permitted users.`,
       };
     case JobEvents.ASSESSMENT_CYCLE_DELETED:
       return {
@@ -425,17 +415,11 @@ function buildSideEffects(event: JobEvent, data: DomainEventData): DomainSideEff
     case JobEvents.ASSESSMENT_CYCLE_PUBLISHED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_PUBLISHED, true);
 
-    case JobEvents.ASSESSMENT_CYCLE_ACTIVATED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_ACTIVATED, true);
-
     case JobEvents.ASSESSMENT_CYCLE_WITHDRAWN:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_WITHDRAWN, true);
 
-    case JobEvents.ASSESSMENT_CYCLE_COMPLETED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_COMPLETED);
-
-    case JobEvents.ASSESSMENT_CYCLE_CANCELLED:
-      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CANCELLED, true);
+    case JobEvents.ASSESSMENT_CYCLE_CLOSED:
+      return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_CLOSED);
 
     case JobEvents.ASSESSMENT_CYCLE_DELETED:
       return assessmentCycleAudit(AuditActions.ASSESSMENT_CYCLE_DELETED);

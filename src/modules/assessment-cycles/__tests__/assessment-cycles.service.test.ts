@@ -102,7 +102,7 @@ function cycle(templateId: string, overrides: Partial<CreateAssessmentCycleDto> 
   return {
     name: 'Q1 2026 Cycle',
     frequency: 'QUARTERLY',
-    startDate: daysFromNow(10),
+    startDate: daysFromNow(-1),
     endDate: daysFromNow(20),
     roleTemplateIds: { PM: templateId },
     targetRoles: [RoleNames.PM],
@@ -258,7 +258,7 @@ describe('AssessmentCycleService', () => {
         name: 'Template Draft Without Role Templates',
         frequency: 'QUARTERLY',
         creationMode: 'TEMPLATE_BASED',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
         targetRoles: [RoleNames.PM, RoleNames.BA],
       },
@@ -283,7 +283,7 @@ describe('AssessmentCycleService', () => {
     expect(updated.roleTemplateIds).toEqual({ PM: template.id, BA: template.id });
     await expect(
       AssessmentCycleService.publishAssessmentCycle(created.id, actor.id),
-    ).resolves.toHaveProperty('status', 'SCHEDULED');
+    ).resolves.toHaveProperty('status', 'ACTIVE');
   });
 
   it('supports lightweight draft creation and selecting creation mode later', async () => {
@@ -293,7 +293,7 @@ describe('AssessmentCycleService', () => {
       {
         name: 'Lightweight Draft',
         frequency: 'AD_HOC',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
       },
       actor.id,
@@ -612,7 +612,7 @@ describe('AssessmentCycleService', () => {
         name: 'Incomplete Threshold Draft',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
         targetRoles: [RoleNames.PM],
         classificationThresholds: [
@@ -654,7 +654,7 @@ describe('AssessmentCycleService', () => {
         name: 'Custom Stakeholder Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
         targetRoles: [RoleNames.PM, RoleNames.BA],
         sections: [
@@ -712,7 +712,7 @@ describe('AssessmentCycleService', () => {
     );
     await expect(
       AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
-    ).resolves.toHaveProperty('status', 'SCHEDULED');
+    ).resolves.toHaveProperty('status', 'ACTIVE');
   });
 
   it('accepts targetRoles arrays for one custom section payload and expands them per role', async () => {
@@ -722,7 +722,7 @@ describe('AssessmentCycleService', () => {
         name: 'Custom Multi Role Section Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
         targetRoles: [RoleNames.PM, RoleNames.BA, RoleNames.LCI],
         sections: [
@@ -777,7 +777,7 @@ describe('AssessmentCycleService', () => {
     );
     await expect(
       AssessmentCycleService.publishAssessmentCycle(custom.id, actor.id),
-    ).resolves.toHaveProperty('status', 'SCHEDULED');
+    ).resolves.toHaveProperty('status', 'ACTIVE');
   });
 
   it('accepts multiple section payloads in one add-section request', async () => {
@@ -913,7 +913,7 @@ describe('AssessmentCycleService', () => {
         name: 'Custom Gap Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
         targetRoles: [RoleNames.PM, RoleNames.BA],
         sections: [
@@ -967,7 +967,7 @@ describe('AssessmentCycleService', () => {
         name: 'Custom Revalidation Cycle',
         frequency: 'AD_HOC',
         creationMode: 'CUSTOM',
-        startDate: daysFromNow(10),
+        startDate: daysFromNow(-1),
         endDate: daysFromNow(20),
         targetRoles: [RoleNames.PM],
         sections: [
@@ -1112,7 +1112,7 @@ describe('AssessmentCycleService', () => {
     ).toBe('LCI respondent question');
   });
 
-  it('emails targeted users when a scheduled cycle becomes active', async () => {
+  it('emails targeted users immediately when a cycle is published', async () => {
     const { region, actor, template } = await seedContext();
     const pmRole = await seedRole(RoleNames.PM);
     const baRole = await seedRole(RoleNames.BA);
@@ -1133,11 +1133,6 @@ describe('AssessmentCycleService', () => {
     BackgroundJobService.clearRecordedEvents();
     await AssessmentCycleService.publishAssessmentCycle(draft.id, actor.id);
 
-    expect(
-      BackgroundJobService.recordedEvents().filter((event) => event.event === JobEvents.SEND_EMAIL),
-    ).toHaveLength(0);
-
-    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
       .map((event) => event.sideEffects.email);
@@ -1210,8 +1205,6 @@ describe('AssessmentCycleService', () => {
       }),
     ).resolves.toBe(2);
 
-    BackgroundJobService.clearRecordedEvents();
-    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(11));
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
       .map((event) => event.sideEffects.email);
@@ -1581,7 +1574,7 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow('PM must be included in targetRoles for every assessment cycle.');
   });
 
-  it('publishes draft cycles to scheduled or active based on dates', async () => {
+  it('rejects early publishing and publishes current drafts as active', async () => {
     const { region, actor, template } = await seedContext();
     const otherRegion = await prisma.region.create({
       data: { name: `Status Region ${Date.now()}`, code: `SR${Date.now()}` },
@@ -1608,7 +1601,7 @@ describe('AssessmentCycleService', () => {
 
     await expect(
       AssessmentCycleService.publishAssessmentCycle(future.id, actor.id),
-    ).resolves.toHaveProperty('status', 'SCHEDULED');
+    ).rejects.toThrow('Cycle cannot be published before its start date.');
     await expect(
       AssessmentCycleService.publishAssessmentCycle(current.id, actor.id),
     ).resolves.toHaveProperty('status', 'ACTIVE');
@@ -1625,8 +1618,8 @@ describe('AssessmentCycleService', () => {
     const overlap = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
         name: 'Overlap',
-        startDate: daysFromNow(15),
-        endDate: daysFromNow(25),
+        startDate: daysFromNow(-0.5),
+        endDate: daysFromNow(10),
       }),
       actor.id,
     );
@@ -1645,8 +1638,8 @@ describe('AssessmentCycleService', () => {
     const overlap = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
         name: 'Allowed Test Overlap',
-        startDate: daysFromNow(15),
-        endDate: daysFromNow(25),
+        startDate: daysFromNow(-0.5),
+        endDate: daysFromNow(10),
       }),
       actor.id,
     );
@@ -1655,7 +1648,7 @@ describe('AssessmentCycleService', () => {
     try {
       await expect(
         AssessmentCycleService.publishAssessmentCycle(overlap.id, actor.id),
-      ).resolves.toHaveProperty('status', 'SCHEDULED');
+      ).resolves.toHaveProperty('status', 'ACTIVE');
     } finally {
       assessmentCycleConfig.allowOverlappingCycles = false;
     }
@@ -1676,8 +1669,8 @@ describe('AssessmentCycleService', () => {
       {
         ...cycle(template.id, {
           name: 'Different Region Overlap',
-          startDate: daysFromNow(15),
-          endDate: daysFromNow(25),
+          startDate: daysFromNow(-0.5),
+          endDate: daysFromNow(10),
         }),
         regionIds: [otherRegion.id],
       },
@@ -1686,10 +1679,10 @@ describe('AssessmentCycleService', () => {
 
     await expect(
       AssessmentCycleService.publishAssessmentCycle(second.id, actor.id),
-    ).resolves.toHaveProperty('status', 'SCHEDULED');
+    ).resolves.toHaveProperty('status', 'ACTIVE');
   });
 
-  it('restricts active updates and completes only under-review cycles', async () => {
+  it('restricts active updates and closes only cycles whose assessment window ended', async () => {
     const { actor, template } = await seedContext();
     const active = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
@@ -1709,19 +1702,19 @@ describe('AssessmentCycleService', () => {
     ).rejects.toThrow('ACTIVE cycles cannot update targetRoles');
 
     await expect(
-      AssessmentCycleService.completeAssessmentCycle(published.id, actor.id),
-    ).rejects.toThrow('Only under-review cycles can be completed.');
+      AssessmentCycleService.closeAssessmentCycle(published.id, actor.id),
+    ).rejects.toThrow('An assessment cycle can only be closed after its end date.');
 
     await prisma.assessmentCycle.update({
       where: { id: published.id },
-      data: { status: 'UNDER_REVIEW' },
+      data: { endDate: daysFromNow(-1) },
     });
     await expect(
-      AssessmentCycleService.completeAssessmentCycle(published.id, actor.id),
-    ).resolves.toHaveProperty('status', 'COMPLETED');
+      AssessmentCycleService.closeAssessmentCycle(published.id, actor.id),
+    ).resolves.toHaveProperty('status', 'CLOSED');
   });
 
-  it('automatically completes under-review cycles after the review period ends', async () => {
+  it('automatically closes active cycles after the review period ends', async () => {
     const { actor, template } = await seedContext();
     const created = await AssessmentCycleService.createAssessmentCycle(
       cycle(template.id, {
@@ -1734,7 +1727,7 @@ describe('AssessmentCycleService', () => {
     await prisma.assessmentCycle.update({
       where: { id: created.id },
       data: {
-        status: 'UNDER_REVIEW',
+        status: 'ACTIVE',
         startDate: daysFromNow(-5),
         endDate: daysFromNow(-1),
         reviewEndDate: daysFromNow(-0.5),
@@ -1746,7 +1739,7 @@ describe('AssessmentCycleService', () => {
     await expect(
       prisma.assessmentCycle.findUnique({ where: { id: created.id } }),
     ).resolves.toMatchObject({
-      status: 'COMPLETED',
+      status: 'CLOSED',
     });
   });
 
@@ -1879,7 +1872,7 @@ describe('AssessmentCycleService', () => {
     });
     BackgroundJobService.clearRecordedEvents();
 
-    await AssessmentCycleService.startAssessmentCycleReview(published.id, actor.id);
+    await AssessmentCycleService.synchronizeAssessmentCycleStatuses(daysFromNow(3));
 
     const emails = BackgroundJobService.recordedEvents()
       .filter((event) => event.event === JobEvents.SEND_EMAIL)
@@ -1888,23 +1881,6 @@ describe('AssessmentCycleService', () => {
     expect(
       emails.some((email) => email?.type === 'all_feedback_received' && email.to === pm.email),
     ).toBe(false);
-  });
-
-  it('cancels draft scheduled or active cycles and rejects normal updates after cancellation', async () => {
-    const { actor, template } = await seedContext();
-    const draft = await AssessmentCycleService.createAssessmentCycle(cycle(template.id), actor.id);
-
-    const cancelled = await AssessmentCycleService.cancelAssessmentCycle(
-      draft.id,
-      { cancellationReason: 'No longer needed' },
-      actor.id,
-    );
-
-    expect(cancelled.status).toBe('CANCELLED');
-    expect(cancelled.cancellationReason).toBe('No longer needed');
-    await expect(
-      AssessmentCycleService.updateAssessmentCycle(cancelled.id, { name: 'Nope' }, actor.id),
-    ).rejects.toThrow('Cancelled cycles cannot be updated.');
   });
 
   it('imports one role structure from an existing cycle into a custom draft without affecting other roles', async () => {

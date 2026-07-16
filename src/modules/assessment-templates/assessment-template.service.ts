@@ -448,7 +448,7 @@ export const AssessmentTemplateService = {
     if (existing.status === 'DRAFT')
       throw UnprocessableError('Assessment template is already in draft.');
 
-    const activeCycleCount = await AssessmentTemplateRepository.countActiveOrScheduledCycles(id);
+    const activeCycleCount = await AssessmentTemplateRepository.countActiveCycles(id);
     if (activeCycleCount > 0) {
       throw UnprocessableError(
         'Assessment template cannot be deactivated because it is used by an active or scheduled cycle.',

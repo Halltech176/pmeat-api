@@ -39,7 +39,7 @@ model User {
   createdCycles                  AssessmentCycle[]       @relation("CycleCreatedBy")
   updatedCycles                  AssessmentCycle[]       @relation("CycleUpdatedBy")
   publishedCycles                AssessmentCycle[]       @relation("CyclePublishedBy")
-  completedCycles                AssessmentCycle[]       @relation("CycleCompletedBy")
+  closedCycles                   AssessmentCycle[]       @relation("CycleClosedBy")
   cancelledCycles                AssessmentCycle[]       @relation("CycleCancelledBy")
   createdAssessmentTemplates     AssessmentTemplate[]    @relation("AssessmentTemplateCreatedBy")
   updatedAssessmentTemplates     AssessmentTemplate[]    @relation("AssessmentTemplateUpdatedBy")

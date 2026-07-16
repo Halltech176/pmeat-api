@@ -598,7 +598,7 @@ describe('AssessmentTemplate routes', () => {
     });
     await prisma.assessmentCycle.create({
       data: {
-        name: `Scheduled Template Cycle ${suffix}`,
+        name: `Active Template Cycle ${suffix}`,
         frequency: 'QUARTERLY',
         period: 'Q3',
         year: new Date(Date.now() + 86_400_000).getUTCFullYear(),
@@ -606,7 +606,7 @@ describe('AssessmentTemplate routes', () => {
         endDate: new Date(Date.now() + 172_800_000),
         roleTemplateIds: { PM: created.body.data.id },
         targetRoles: [RoleNames.PM],
-        status: 'SCHEDULED',
+        status: 'ACTIVE',
         createdById: user.id,
       },
     });

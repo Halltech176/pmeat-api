@@ -28,11 +28,8 @@ enum CycleFrequency {
 
 enum CycleStatus {
   DRAFT
-  SCHEDULED
   ACTIVE
-  UNDER_REVIEW
-  COMPLETED
-  CANCELLED
+  CLOSED
 }
 
 enum CycleCreationMode {

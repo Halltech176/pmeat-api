@@ -508,7 +508,7 @@ export const ReportService = {
     }
     const bundle = await ReportRepository.sourceBundle(dto.assessmentCycleId, dto.pmId);
     if (!bundle) throw NotFoundError('Assessment cycle not found.');
-    if (!['UNDER_REVIEW', 'COMPLETED'].includes(bundle.status)) {
+    if (bundle.endDate >= new Date()) {
       throw UnprocessableError('Reports can only be generated after the assessment closes.');
     }
     const selfAttempt = bundle.attempts.find((attempt) => attempt.audience === 'SELF');
@@ -805,7 +805,7 @@ export const ReportService = {
     if (!scope.actorRoles?.includes(RoleNames.ADMIN) && commentary.supervisorId !== scope.actorId) {
       throw NotFoundError('Supervisor commentary task not found.');
     }
-    if (['DRAFT', 'CANCELLED'].includes(commentary.assessmentCycle.status)) {
+    if (commentary.assessmentCycle.status === 'DRAFT') {
       throw UnprocessableError('Commentary is not available for this assessment cycle.');
     }
     if (

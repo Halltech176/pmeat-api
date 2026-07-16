@@ -541,7 +541,16 @@ export const AssessmentCycleRepository = {
   },
 
   async findAll(params: Record<string, unknown>) {
-    const { templateId, regionId, excludedStatuses, participantUserId, ...queryParams } = params;
+    const {
+      templateId,
+      regionId,
+      excludedStatuses,
+      participantUserId,
+      participantIds,
+      targetRoles,
+      roleMatch,
+      ...queryParams
+    } = params;
     const query = QueryBuilder.build(normalizeQuery(queryParams), {
       allowedFilterFields: [...AssessmentCycleAllowedFilters],
       allowedSortFields: [...AssessmentCycleAllowedSortFields],
@@ -549,6 +558,29 @@ export const AssessmentCycleRepository = {
       allowedSelectFields: [...AssessmentCycleSelectableFields],
       defaultSort: { field: 'createdAt', order: 'desc' },
     });
+    const participantClauses: Prisma.AssessmentCycleWhereInput[] = [];
+    if (Array.isArray(participantIds) && participantIds.length > 0) {
+      const userIds = participantIds.filter((id): id is string => typeof id === 'string');
+      participantClauses.push({
+        OR: [
+          { participants: { some: { userId: { in: userIds } } } },
+          { feedbackRequests: { some: { stakeholderId: { in: userIds } } } },
+          { feedbackRequests: { some: { targetPmId: { in: userIds } } } },
+        ],
+      });
+    }
+    if (typeof participantUserId === 'string') {
+      participantClauses.push({
+        OR: [
+          { participants: { some: { userId: participantUserId } } },
+          { feedbackRequests: { some: { stakeholderId: participantUserId } } },
+        ],
+      });
+    }
+
+    const requestedRoles = Array.isArray(targetRoles)
+      ? targetRoles.filter((role): role is RoleName => typeof role === 'string')
+      : [];
     const where = {
       ...toPrismaWhere(query.filter),
       deletedAt: null,
@@ -573,15 +605,14 @@ export const AssessmentCycleRepository = {
             },
           }
         : {}),
-      ...(typeof participantUserId === 'string'
+      ...(requestedRoles.length > 0
         ? {
-            OR: [
-              { participants: { some: { userId: participantUserId } } },
-              { feedbackRequests: { some: { stakeholderId: participantUserId } } },
-            ],
+            targetRoles:
+              roleMatch === 'all' ? { hasEvery: requestedRoles } : { hasSome: requestedRoles },
           }
         : {}),
-    };
+      ...(participantClauses.length > 0 ? { AND: participantClauses } : {}),
+    } satisfies Prisma.AssessmentCycleWhereInput;
 
     const [data, total] = await Promise.all([
       prisma.assessmentCycle.findMany({

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { RoleNames } from '../../../common/constants/app.constants';
+import { RoleName, RoleNames } from '../../../common/constants/app.constants';
 import { createApp } from '../../../app';
 import { prisma } from '../../../database/prisma';
 import { getAuthToken, createTestUser } from '../../../../tests/helpers/auth.helper';
@@ -58,6 +58,89 @@ function payload(templateId: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('AssessmentCycle routes', () => {
+  it('filters by multiple target roles and participant IDs', async () => {
+    const { token, user, region } = await authContext();
+    const pm = await createTestUser(RoleNames.PM);
+    const stakeholder = await createTestUser(RoleNames.BA);
+    const now = new Date();
+    const createCycle = (name: string, targetRoles: RoleName[]) =>
+      prisma.assessmentCycle.create({
+        data: {
+          name,
+          frequency: 'AD_HOC',
+          creationMode: 'CUSTOM',
+          period: 'Q3',
+          year: now.getUTCFullYear(),
+          startDate: new Date(now.getTime() - 86_400_000),
+          endDate: new Date(now.getTime() + 86_400_000),
+          targetRoles,
+          createdById: user.id,
+          regions: { create: { regionId: region.id } },
+        },
+      });
+    const pmOnly = await createCycle('PM only filter cycle', [RoleNames.PM]);
+    const pmAndBa = await createCycle('PM and BA filter cycle', [RoleNames.PM, RoleNames.BA]);
+    const baAndLci = await createCycle('BA and LCI filter cycle', [RoleNames.BA, RoleNames.LCI]);
+
+    await prisma.assessmentParticipant.createMany({
+      data: [
+        { assessmentCycleId: pmOnly.id, userId: pm.id, role: RoleNames.PM },
+        { assessmentCycleId: pmAndBa.id, userId: pm.id, role: RoleNames.PM },
+      ],
+    });
+    await prisma.feedbackRequest.create({
+      data: {
+        assessmentCycleId: pmAndBa.id,
+        stakeholderId: stakeholder.id,
+        targetPmId: pm.id,
+        dueAt: pmAndBa.endDate,
+      },
+    });
+
+    await request(app)
+      .get('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ targetRoles: 'PM,BA', roleMatch: 'all' })
+      .expect(200)
+      .expect((res) => {
+        const cycles = res.body.data as Array<{ id: string }>;
+        expect(cycles.map(({ id }) => id)).toEqual([pmAndBa.id]);
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ targetRoles: 'PM,BA' })
+      .expect(200)
+      .expect((res) => {
+        const cycles = res.body.data as Array<{ id: string }>;
+        expect(cycles.map(({ id }) => id).sort()).toEqual(
+          [pmOnly.id, pmAndBa.id, baAndLci.id].sort(),
+        );
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ participantIds: `${pm.id},${stakeholder.id}`, targetRoles: 'BA' })
+      .expect(200)
+      .expect((res) => {
+        const cycles = res.body.data as Array<{ id: string }>;
+        expect(cycles.map(({ id }) => id)).toEqual([pmAndBa.id]);
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ targetRoles: 'PM,INVALID' })
+      .expect(400);
+    await request(app)
+      .get('/api/v1/assessment-cycles')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ participantIds: 'not-a-uuid' })
+      .expect(400);
+  });
+
   it('bulk restores and permanently deletes selected trashed cycles', async () => {
     const { token, template } = await authContext();
     const createCycle = (name: string, dayOffset: number) =>

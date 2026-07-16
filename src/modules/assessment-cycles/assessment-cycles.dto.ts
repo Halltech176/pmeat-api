@@ -385,6 +385,41 @@ export const createAssessmentCycleQuestionSchema = createAssessmentTemplateQuest
 export const createAssessmentCycleQuestionsSchema = createAssessmentTemplateQuestionsSchema;
 export const updateAssessmentCycleQuestionSchema = updateAssessmentTemplateQuestionSchema;
 
+function commaSeparatedQueryValues(value: unknown): unknown[] {
+  const values: unknown[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) values.push(item as unknown);
+  } else {
+    values.push(value);
+  }
+  return values.flatMap((item): unknown[] =>
+    typeof item === 'string'
+      ? item
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+      : [item],
+  );
+}
+
+const targetRolesQuerySchema = z.preprocess(
+  commaSeparatedQueryValues,
+  z
+    .array(z.enum(AssessableRoles))
+    .min(1)
+    .max(AssessableRoles.length)
+    .transform((roles) => [...new Set(roles)]),
+);
+
+const participantIdsQuerySchema = z.preprocess(
+  commaSeparatedQueryValues,
+  z
+    .array(uuidSchema)
+    .min(1)
+    .max(100)
+    .transform((ids) => [...new Set(ids)]),
+);
+
 export const listAssessmentCyclesQuerySchema = z
   .object({
     page: z.string().regex(/^\d+$/).optional(),
@@ -402,6 +437,9 @@ export const listAssessmentCyclesQuerySchema = z
     templateId: uuidSchema.optional(),
     createdById: uuidSchema.optional(),
     regionId: uuidSchema.optional(),
+    targetRoles: targetRolesQuerySchema.optional(),
+    roleMatch: z.enum(['any', 'all']).optional(),
+    participantIds: participantIdsQuerySchema.optional(),
     startDateFrom: z.string().datetime().optional(),
     startDateTo: z.string().datetime().optional(),
     endDateFrom: z.string().datetime().optional(),

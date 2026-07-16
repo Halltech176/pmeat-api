@@ -2060,6 +2060,24 @@
                   "disabled": true
                 },
                 {
+                  "key": "targetRoles",
+                  "value": "",
+                  "description": "Comma-separated roles: PM, BA, or LCI. Matches any role by default.",
+                  "disabled": true
+                },
+                {
+                  "key": "roleMatch",
+                  "value": "",
+                  "description": "any (default) or all for targetRoles matching.",
+                  "disabled": true
+                },
+                {
+                  "key": "participantIds",
+                  "value": "",
+                  "description": "Comma-separated user UUIDs. Matches cycles involving any listed PM, stakeholder, or target PM.",
+                  "disabled": true
+                },
+                {
                   "key": "startDateFrom",
                   "value": "",
                   "description": "Start-date lower bound.",

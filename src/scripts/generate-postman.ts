@@ -181,6 +181,12 @@ const queries: Record<string, Array<[string, string]>> = {
     ['templateId', 'Find cycles copied from a template snapshot.'],
     ['createdById', 'Creator UUID.'],
     ['regionId', 'Find cycles scoped to one region.'],
+    ['targetRoles', 'Comma-separated roles: PM, BA, or LCI. Matches any role by default.'],
+    ['roleMatch', 'any (default) or all for targetRoles matching.'],
+    [
+      'participantIds',
+      'Comma-separated user UUIDs. Matches cycles involving any listed PM, stakeholder, or target PM.',
+    ],
     ['startDateFrom', 'Start-date lower bound.'],
     ['startDateTo', 'Start-date upper bound.'],
     ['endDateFrom', 'End-date lower bound.'],

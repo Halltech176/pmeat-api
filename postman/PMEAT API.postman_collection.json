@@ -2026,7 +2026,7 @@
                 {
                   "key": "status",
                   "value": "",
-                  "description": "DRAFT, SCHEDULED, ACTIVE, UNDER_REVIEW, COMPLETED, or CANCELLED.",
+                  "description": "DRAFT, ACTIVE, or CLOSED.",
                   "disabled": true
                 },
                 {
@@ -2172,6 +2172,46 @@
           }
         },
         {
+          "name": "POST /assessment-cycles/trash/restore",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{cycleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/trash/restore",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "trash",
+                "restore"
+              ],
+              "query": []
+            },
+            "description": "Create or execute /assessment-cycles/trash/restore. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
           "name": "POST /assessment-cycles/trash/restore-all",
           "request": {
             "method": "POST",
@@ -2200,6 +2240,46 @@
               "query": []
             },
             "description": "Create or execute /assessment-cycles/trash/restore-all. See the PMEAT Postman API documentation for fields, permissions, and business rules."
+          }
+        },
+        {
+          "name": "DELETE /assessment-cycles/trash/permanent",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Required only on routes documented as idempotent.",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"{{cycleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/assessment-cycles/trash/permanent",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "assessment-cycles",
+                "trash",
+                "permanent"
+              ],
+              "query": []
+            },
+            "description": "Delete /assessment-cycles/trash/permanent. See the PMEAT Postman API documentation for fields, permissions, and business rules."
           }
         },
         {
@@ -2287,7 +2367,7 @@
               ],
               "query": []
             },
-            "description": "Create a draft, scheduled, or active cycle.\n\nDrafts can start lightweight: the UI may send only `name`, `description`, `frequency`, `startDate`, and `endDate` first, then choose `creationMode`, `targetRoles`, and structure later.\n\n| Property | Required | Notes |\n| --- | --- | --- |\n| `name` | Yes | Human-readable cycle title. |\n| `description` | No | Optional summary for admins. |\n| `frequency` | Yes | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`. |\n| `startDate` | Yes | Assessment start timestamp. |\n| `endDate` | Yes | Assessment end timestamp. Must be after `startDate`. |\n| `creationMode` | No | Defaults to `TEMPLATE_BASED`. May be changed later while the cycle is still in `DRAFT`. |\n| `targetRoles` | No | Optional for drafts. Publish requires valid roles and `PM` must be included. |\n| `roleTemplateIds` | No | Needed only for `TEMPLATE_BASED` cycles before publish. |\n| `sections` | No | Inline custom structure for `CUSTOM` cycles. |\n| `classificationThresholds` / `phiAllocation` / `gradeBands` | No | Custom scoring inputs validated fully at publish time. |\n| `reviewEndDate` | No | Defaults to 7 days after `endDate`. |\n| `regionIds` | No | Optional regional scope. |\n| `frontendUrl` | No | Optional app deep link used in notifications. |"
+            "description": "Create a draft or active cycle.\n\nDrafts can start lightweight: the UI may send only `name`, `description`, `frequency`, `startDate`, and `endDate` first, then choose `creationMode`, `targetRoles`, and structure later.\n\n| Property | Required | Notes |\n| --- | --- | --- |\n| `name` | Yes | Human-readable cycle title. |\n| `description` | No | Optional summary for admins. |\n| `frequency` | Yes | `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, or `AD_HOC`. |\n| `startDate` | Yes | Assessment start timestamp. |\n| `endDate` | Yes | Assessment end timestamp. Must be after `startDate`. |\n| `creationMode` | No | Defaults to `TEMPLATE_BASED`. May be changed later while the cycle is still in `DRAFT`. |\n| `targetRoles` | No | Optional for drafts. Publish requires valid roles and `PM` must be included. |\n| `roleTemplateIds` | No | Needed only for `TEMPLATE_BASED` cycles before publish. |\n| `sections` | No | Inline custom structure for `CUSTOM` cycles. |\n| `classificationThresholds` / `phiAllocation` / `gradeBands` | No | Custom scoring inputs validated fully at publish time. |\n| `reviewEndDate` | No | Defaults to 7 days after `endDate`. |\n| `regionIds` | No | Optional regional scope. |\n| `frontendUrl` | No | Optional app deep link used in notifications. |"
           }
         },
         {
@@ -2442,7 +2522,7 @@
           }
         },
         {
-          "name": "POST /assessment-cycles/:id/cancel",
+          "name": "POST /assessment-cycles/:id/close",
           "request": {
             "method": "POST",
             "header": [
@@ -2458,80 +2538,18 @@
               }
             ],
             "url": {
-              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/cancel",
+              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/close",
               "host": [
                 "{{apiBaseUrl}}"
               ],
               "path": [
                 "assessment-cycles",
                 "{{id}}",
-                "cancel"
+                "close"
               ],
               "query": []
             },
-            "description": "Create or execute /assessment-cycles/:id/cancel. See the PMEAT Postman API documentation for fields, permissions, and business rules."
-          }
-        },
-        {
-          "name": "POST /assessment-cycles/:id/complete",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}",
-                "description": "Required only on routes documented as idempotent.",
-                "disabled": true
-              }
-            ],
-            "url": {
-              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/complete",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "complete"
-              ],
-              "query": []
-            },
-            "description": "Create or execute /assessment-cycles/:id/complete. See the PMEAT Postman API documentation for fields, permissions, and business rules."
-          }
-        },
-        {
-          "name": "POST /assessment-cycles/:id/review",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}",
-                "description": "Required only on routes documented as idempotent.",
-                "disabled": true
-              }
-            ],
-            "url": {
-              "raw": "{{apiBaseUrl}}/assessment-cycles/:id/review",
-              "host": [
-                "{{apiBaseUrl}}"
-              ],
-              "path": [
-                "assessment-cycles",
-                "{{id}}",
-                "review"
-              ],
-              "query": []
-            },
-            "description": "Move an active cycle into supervisor review before the scheduled end transition."
+            "description": "Close an active assessment cycle."
           }
         },
         {

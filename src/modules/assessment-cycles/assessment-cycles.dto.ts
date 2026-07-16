@@ -20,6 +20,16 @@ export const CycleStatuses = ['DRAFT', 'ACTIVE', 'CLOSED'] as const;
 export const AssessableRoles = [RoleNames.PM, RoleNames.BA, RoleNames.LCI] as const;
 export const CycleCreationModes = ['TEMPLATE_BASED', 'CUSTOM'] as const;
 
+export const assessmentCycleIdsSchema = z
+  .object({
+    ids: z.array(uuidSchema).min(1).max(100),
+  })
+  .strict()
+  .refine(({ ids }) => new Set(ids).size === ids.length, {
+    path: ['ids'],
+    message: 'Assessment cycle IDs must be unique.',
+  });
+
 const isoDateSchema = z.preprocess((value) => {
   if (value instanceof Date) return value;
   if (typeof value !== 'string') return value;

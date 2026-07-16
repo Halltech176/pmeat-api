@@ -77,7 +77,7 @@ const purpose: Record<string, string> = {
     'List reusable questionnaire templates, including role-targeted filtering.',
   'GET /assessment-cycles': 'List assessment-cycle snapshots and lifecycle status.',
   'POST /assessment-cycles': [
-    'Create a draft, scheduled, or active cycle.',
+    'Create a draft or active cycle.',
     '',
     'Drafts can start lightweight: the UI may send only `name`, `description`, `frequency`, `startDate`, and `endDate` first, then choose `creationMode`, `targetRoles`, and structure later.',
     '',
@@ -117,8 +117,7 @@ const purpose: Record<string, string> = {
     'List active cycles available to the signed-in user based on participation snapshots and pending feedback assignments.',
   'POST /assessment-cycles/:id/sections':
     'Add one draft section. For custom cycles, targetRoles may contain multiple respondent roles and will be expanded into role-specific stored sections.',
-  'POST /assessment-cycles/:id/review':
-    'Move an active cycle into supervisor review before the scheduled end transition.',
+  'POST /assessment-cycles/:id/close': 'Close an active assessment cycle.',
   'POST /assessment-attempts/start':
     'Start or resume the eligible PM self-assessment or BA/LCI feedback attempt.',
   'PATCH /assessment-attempts/:id/responses':
@@ -176,7 +175,7 @@ const queries: Record<string, Array<[string, string]>> = {
   ],
   'GET /assessment-cycles': [
     ['search', 'Search cycle name or description.'],
-    ['status', 'DRAFT, SCHEDULED, ACTIVE, UNDER_REVIEW, COMPLETED, or CANCELLED.'],
+    ['status', 'DRAFT, ACTIVE, or CLOSED.'],
     ['frequency', 'Cycle frequency.'],
     ['creationMode', 'TEMPLATE_BASED or CUSTOM.'],
     ['templateId', 'Find cycles copied from a template snapshot.'],
@@ -287,6 +286,12 @@ const bodies: Record<string, unknown> = {
       PM: '{{pmTemplateId}}',
       BA: '{{baTemplateId}}',
     },
+  },
+  'POST /assessment-cycles/trash/restore': {
+    ids: ['{{cycleId}}'],
+  },
+  'DELETE /assessment-cycles/trash/permanent': {
+    ids: ['{{cycleId}}'],
   },
   'POST /assessment-cycles/:id/sections': {
     title: 'Shared Stakeholder Feedback',

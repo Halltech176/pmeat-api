@@ -1296,6 +1296,35 @@ export const AssessmentCycleService = {
     return existing;
   },
 
+  async restoreTrashedAssessmentCycles(ids: string[], actorId: string) {
+    const restored = await AssessmentCycleRepository.restoreMany(ids);
+    if (!restored) {
+      throw NotFoundError('One or more assessment cycles were not found in trash.');
+    }
+    await Promise.all(
+      restored.map((cycle) =>
+        emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_RESTORED, actorId, cycle.id, cycle, {
+          ...cycle,
+          deletedAt: null,
+        }),
+      ),
+    );
+    return { restoredCount: restored.length };
+  },
+
+  async permanentlyDeleteTrashedAssessmentCycles(ids: string[], actorId: string) {
+    const deleted = await AssessmentCycleRepository.permanentlyDeleteMany(ids);
+    if (!deleted) {
+      throw NotFoundError('One or more assessment cycles were not found in trash.');
+    }
+    await Promise.all(
+      deleted.map((cycle) =>
+        emitCycleEvent(JobEvents.ASSESSMENT_CYCLE_PERMANENTLY_DELETED, actorId, cycle.id, cycle),
+      ),
+    );
+    return { deletedCount: deleted.length };
+  },
+
   async restoreAllTrashedAssessmentCycles(actorId: string) {
     const restored = await AssessmentCycleRepository.restoreAll();
     await Promise.all(

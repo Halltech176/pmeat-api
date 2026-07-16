@@ -3,6 +3,18 @@ ALTER TABLE "assessment_cycles" RENAME COLUMN "completed_at" TO "closed_at";
 ALTER TABLE "assessment_cycles" RENAME COLUMN "completed_by_id" TO "closed_by_id";
 ALTER TABLE "assessment_cycles" ADD COLUMN "assessment_closed_at" TIMESTAMP(3);
 
+-- Cancelled and scheduled cycles are drafts in the simplified lifecycle.
+-- Remove lifecycle metadata that would incorrectly make those drafts look published or terminal.
+UPDATE "assessment_cycles"
+SET "published_at" = NULL,
+    "published_by_id" = NULL,
+    "closed_at" = NULL,
+    "closed_by_id" = NULL,
+    "cancelled_at" = NULL,
+    "cancelled_by_id" = NULL,
+    "cancellation_reason" = NULL
+WHERE "status"::text IN ('CANCELLED', 'SCHEDULED');
+
 -- Date-only values arrive at midnight. Treat assessment and review end dates as inclusive days.
 UPDATE "assessment_cycles"
 SET "end_date" = DATE_TRUNC('day', "end_date") + INTERVAL '1 day' - INTERVAL '1 millisecond'
@@ -23,7 +35,7 @@ ALTER TABLE "assessment_cycles"
       WHEN 'SCHEDULED' THEN 'DRAFT'
       WHEN 'UNDER_REVIEW' THEN 'ACTIVE'
       WHEN 'COMPLETED' THEN 'CLOSED'
-      WHEN 'CANCELLED' THEN 'CLOSED'
+      WHEN 'CANCELLED' THEN 'DRAFT'
       ELSE "status"::text
     END
   )::"CycleStatus";

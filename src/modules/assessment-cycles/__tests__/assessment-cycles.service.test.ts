@@ -200,6 +200,50 @@ describe('AssessmentCycleService', () => {
     expect(await prisma.assessmentCycle.count()).toBe(0);
   });
 
+  it('restores and permanently deletes selected trashed cycles atomically', async () => {
+    const { actor, template } = await seedContext();
+    const first = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, { name: 'First selected trash cycle' }),
+      actor.id,
+    );
+    const second = await AssessmentCycleService.createAssessmentCycle(
+      cycle(template.id, {
+        name: 'Second selected trash cycle',
+        startDate: daysFromNow(40),
+        endDate: daysFromNow(50),
+      }),
+      actor.id,
+    );
+    await AssessmentCycleService.deleteAssessmentCycle(first.id, actor.id);
+    await AssessmentCycleService.deleteAssessmentCycle(second.id, actor.id);
+
+    await expect(
+      AssessmentCycleService.restoreTrashedAssessmentCycles([first.id, second.id], actor.id),
+    ).resolves.toEqual({ restoredCount: 2 });
+
+    await AssessmentCycleService.deleteAssessmentCycle(first.id, actor.id);
+    await expect(
+      AssessmentCycleService.permanentlyDeleteTrashedAssessmentCycles(
+        [first.id, second.id],
+        actor.id,
+      ),
+    ).rejects.toThrow('One or more assessment cycles were not found in trash.');
+    expect(
+      (await prisma.assessmentCycle.findUnique({ where: { id: first.id } }))?.deletedAt,
+    ).not.toBeNull();
+
+    await AssessmentCycleService.deleteAssessmentCycle(second.id, actor.id);
+    await expect(
+      AssessmentCycleService.permanentlyDeleteTrashedAssessmentCycles(
+        [first.id, second.id],
+        actor.id,
+      ),
+    ).resolves.toEqual({ deletedCount: 2 });
+    expect(
+      await prisma.assessmentCycle.count({ where: { id: { in: [first.id, second.id] } } }),
+    ).toBe(0);
+  });
+
   it('purges only assessment cycles that have spent 30 days in trash', async () => {
     const { actor, template } = await seedContext();
     const expired = await AssessmentCycleService.createAssessmentCycle(

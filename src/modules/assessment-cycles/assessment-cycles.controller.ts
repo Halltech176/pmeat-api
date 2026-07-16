@@ -66,10 +66,27 @@ export const AssessmentCycleController = {
     }),
   ),
 
+  restoreMany: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Selected assessment cycles restored successfully.',
+      data: await AssessmentCycleService.restoreTrashedAssessmentCycles(req.body.ids, actorId(req)),
+    }),
+  ),
+
   clearTrash: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle trash cleared successfully.',
       data: await AssessmentCycleService.clearAssessmentCycleTrash(actorId(req)),
+    }),
+  ),
+
+  permanentlyDeleteMany: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Selected assessment cycles permanently deleted successfully.',
+      data: await AssessmentCycleService.permanentlyDeleteTrashedAssessmentCycles(
+        req.body.ids,
+        actorId(req),
+      ),
     }),
   ),
 

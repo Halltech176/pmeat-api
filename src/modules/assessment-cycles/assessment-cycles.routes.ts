@@ -8,6 +8,7 @@ import { idempotency } from '../../common/middlewares/idempotency.middleware';
 import { idParamSchema, validateRequest } from '../../common/middlewares/validate.middleware';
 import { AssessmentCycleController } from './assessment-cycles.controller';
 import {
+  assessmentCycleIdsSchema,
   createAssessmentCycleQuestionsSchema,
   createAssessmentCycleSectionSchema,
   createAssessmentCycleSchema,
@@ -54,10 +55,24 @@ assessmentCycleRoutes.get(
   AssessmentCycleController.trashDetails,
 );
 assessmentCycleRoutes.post(
+  '/trash/restore',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ body: assessmentCycleIdsSchema }),
+  AssessmentCycleController.restoreMany,
+);
+assessmentCycleRoutes.post(
   '/trash/restore-all',
   authorize('assessmentCycle.delete'),
   requireRoles(RoleNames.ADMIN),
   AssessmentCycleController.restoreAll,
+);
+assessmentCycleRoutes.delete(
+  '/trash/permanent',
+  authorize('assessmentCycle.delete'),
+  requireRoles(RoleNames.ADMIN),
+  validateRequest({ body: assessmentCycleIdsSchema }),
+  AssessmentCycleController.permanentlyDeleteMany,
 );
 assessmentCycleRoutes.delete(
   '/trash',

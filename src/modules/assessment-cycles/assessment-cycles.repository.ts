@@ -818,6 +818,35 @@ export const AssessmentCycleRepository = {
     return deleted.count > 0;
   },
 
+  async restoreMany(ids: string[]) {
+    return prisma.$transaction(async (tx) => {
+      const cycles = await tx.assessmentCycle.findMany({
+        where: { id: { in: ids }, deletedAt: { not: null } },
+        select: { id: true, name: true, status: true, deletedAt: true },
+      });
+      if (cycles.length !== ids.length) return null;
+      await tx.assessmentCycle.updateMany({
+        where: { id: { in: ids }, deletedAt: { not: null } },
+        data: { deletedAt: null },
+      });
+      return cycles;
+    });
+  },
+
+  async permanentlyDeleteMany(ids: string[]) {
+    return prisma.$transaction(async (tx) => {
+      const cycles = await tx.assessmentCycle.findMany({
+        where: { id: { in: ids }, deletedAt: { not: null } },
+        select: { id: true, name: true, status: true, deletedAt: true },
+      });
+      if (cycles.length !== ids.length) return null;
+      await tx.assessmentCycle.deleteMany({
+        where: { id: { in: ids }, deletedAt: { not: null } },
+      });
+      return cycles;
+    });
+  },
+
   async restoreAll() {
     return prisma.$transaction(async (tx) => {
       const cycles = await tx.assessmentCycle.findMany({

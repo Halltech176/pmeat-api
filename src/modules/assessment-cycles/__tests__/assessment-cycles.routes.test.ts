@@ -58,6 +58,53 @@ function payload(templateId: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('AssessmentCycle routes', () => {
+  it('bulk restores and permanently deletes selected trashed cycles', async () => {
+    const { token, template } = await authContext();
+    const createCycle = (name: string, dayOffset: number) =>
+      request(app)
+        .post('/api/v1/assessment-cycles')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          ...payload(template.id),
+          name,
+          startDate: new Date(Date.now() + dayOffset * 86_400_000).toISOString(),
+          endDate: new Date(Date.now() + (dayOffset + 5) * 86_400_000).toISOString(),
+        });
+    const first = await createCycle('Bulk trash route cycle one', 10).expect(201);
+    const second = await createCycle('Bulk trash route cycle two', 40).expect(201);
+    const ids = [first.body.data.id, second.body.data.id];
+
+    await Promise.all(
+      ids.map((id) =>
+        request(app)
+          .delete(`/api/v1/assessment-cycles/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200),
+      ),
+    );
+    await request(app)
+      .post('/api/v1/assessment-cycles/trash/restore')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ids })
+      .expect(200)
+      .expect(({ body }) => expect(body.data).toEqual({ restoredCount: 2 }));
+
+    await Promise.all(
+      ids.map((id) =>
+        request(app)
+          .delete(`/api/v1/assessment-cycles/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200),
+      ),
+    );
+    await request(app)
+      .delete('/api/v1/assessment-cycles/trash/permanent')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ids })
+      .expect(200)
+      .expect(({ body }) => expect(body.data).toEqual({ deletedCount: 2 }));
+  });
+
   it('supports trash listing, restore, permanent delete, restore-all, and clear-all', async () => {
     const { token, template } = await authContext();
     const createCycle = (name: string, dayOffset: number) =>

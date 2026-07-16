@@ -21,7 +21,9 @@ if (requestCount < 70) {
 
 const source = fs.readFileSync(collectionPath, 'utf8');
 for (const expected of [
-  '/assessment-cycles/:id/review',
+  '/assessment-cycles/:id/close',
+  '/assessment-cycles/trash/restore',
+  '/assessment-cycles/trash/permanent',
   '/analytics/pm/self-assessment/:cycleId',
   'roleTemplateIds',
   'targetRoles',

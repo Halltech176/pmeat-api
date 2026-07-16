@@ -73,10 +73,7 @@ async function actor() {
   });
 }
 
-async function cycleContext(
-  templateId: string,
-  status: 'DRAFT' | 'ACTIVE' = 'DRAFT',
-) {
+async function cycleContext(templateId: string, status: 'DRAFT' | 'ACTIVE' = 'DRAFT') {
   sequence += 1;
   const suffix = `${Date.now()}-${sequence}`;
   await prisma.region.create({

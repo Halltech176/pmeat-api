@@ -56,7 +56,6 @@ export const AssessmentCyclePolicy = {
       ]);
       if (blocked) throw UnprocessableError(`ACTIVE cycles cannot update ${blocked}`);
     }
-
   },
 
   assertPublishable(existing: IAssessmentCycle): void {

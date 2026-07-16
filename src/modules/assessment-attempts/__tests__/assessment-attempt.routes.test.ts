@@ -373,14 +373,18 @@ describe('AssessmentAttempt routes', () => {
       .post(`/api/v1/assessment-attempts/${attemptId}/submit`)
       .set('Authorization', `Bearer ${pmToken}`)
       .expect(409)
-      .expect((res) => expect(res.body.error.message).toBe('Assessment attempt already submitted.'));
+      .expect((res) =>
+        expect(res.body.error.message).toBe('Assessment attempt already submitted.'),
+      );
 
     await request(app)
       .post('/api/v1/assessment-attempts/start')
       .set('Authorization', `Bearer ${pmToken}`)
       .send({ assessmentCycleId: cycle.id })
       .expect(409)
-      .expect((res) => expect(res.body.error.message).toBe('Assessment attempt already submitted.'));
+      .expect((res) =>
+        expect(res.body.error.message).toBe('Assessment attempt already submitted.'),
+      );
 
     const attemptEvents = BackgroundJobService.recordedEvents();
     expect(attemptEvents.some((event) => event.sideEffects.email?.to === supervisor.email)).toBe(

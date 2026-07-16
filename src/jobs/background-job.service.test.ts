@@ -22,16 +22,16 @@ describe('assessment cycle background notifications', () => {
     expect(BackgroundJobService.recordedEvents()[0]?.sideEffects.notification).toBeUndefined();
   });
 
-  it.each([
-    JobEvents.ASSESSMENT_CYCLE_PUBLISHED,
-    JobEvents.ASSESSMENT_CYCLE_WITHDRAWN,
-  ])('creates one lifecycle notification for %s', async (event) => {
-    await BackgroundJobService.emit(event as JobEvent, lifecycleData);
-    expect(BackgroundJobService.recordedEvents()[0]?.sideEffects.notification).toMatchObject({
-      userId: lifecycleData.actorId,
-      type: event,
-      entityType: 'assessmentCycle',
-      entityId: lifecycleData.entityId,
-    });
-  });
+  it.each([JobEvents.ASSESSMENT_CYCLE_PUBLISHED, JobEvents.ASSESSMENT_CYCLE_WITHDRAWN])(
+    'creates one lifecycle notification for %s',
+    async (event) => {
+      await BackgroundJobService.emit(event as JobEvent, lifecycleData);
+      expect(BackgroundJobService.recordedEvents()[0]?.sideEffects.notification).toMatchObject({
+        userId: lifecycleData.actorId,
+        type: event,
+        entityType: 'assessmentCycle',
+        entityId: lifecycleData.entityId,
+      });
+    },
+  );
 });

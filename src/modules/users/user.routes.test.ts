@@ -665,6 +665,169 @@ describe('User routes supervisor assignment', () => {
         });
       });
   });
+
+  it('returns filtered affiliations for every supported target role and scopes supervisors', async () => {
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const supervisor = await createTestUser(RoleNames.SUPERVISOR);
+    const supervisorRole = await RoleRepository.findByName(RoleNames.SUPERVISOR);
+    const pmRole = await RoleRepository.create({ name: RoleNames.PM, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const otherSupervisor = await UserRepository.create({
+      firstName: 'Other',
+      lastName: 'Supervisor',
+      email: 'affiliation-other-supervisor@test.com',
+      status: 'active',
+      roles: [supervisorRole!.id],
+    });
+    const pmOne = await UserRepository.create({
+      firstName: 'Alpha',
+      lastName: 'PM',
+      email: 'affiliation-pm-one@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const pmTwo = await UserRepository.create({
+      firstName: 'Beta',
+      lastName: 'PM',
+      email: 'affiliation-pm-two@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: supervisor.id,
+    });
+    const otherPm = await UserRepository.create({
+      firstName: 'Outside',
+      lastName: 'PM',
+      email: 'affiliation-other-pm@test.com',
+      status: 'active',
+      roles: [pmRole.id],
+      supervisorId: otherSupervisor.id,
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Shared',
+      lastName: 'BA',
+      email: 'affiliation-ba@test.com',
+      status: 'active',
+      roles: [baRole.id],
+    });
+    const lciOne = await UserRepository.create({
+      firstName: 'First',
+      lastName: 'LCI',
+      email: 'affiliation-lci-one@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+    const lciTwo = await UserRepository.create({
+      firstName: 'Second',
+      lastName: 'LCI',
+      email: 'affiliation-lci-two@test.com',
+      status: 'inactive',
+      roles: [lciRole.id],
+    });
+    const outsideLci = await UserRepository.create({
+      firstName: 'Outside',
+      lastName: 'LCI',
+      email: 'affiliation-outside-lci@test.com',
+      status: 'active',
+      roles: [lciRole.id],
+    });
+
+    await UserRepository.createPmAssignment(pmOne.id, ba.id, admin.id);
+    await UserRepository.createPmAssignment(pmTwo.id, ba.id, admin.id);
+    await UserRepository.createPmAssignment(otherPm.id, ba.id, admin.id);
+    await UserRepository.createPmAssignment(pmOne.id, lciOne.id, admin.id);
+    await UserRepository.createPmAssignment(pmTwo.id, lciTwo.id, admin.id);
+    await UserRepository.createPmAssignment(otherPm.id, outsideLci.id, admin.id);
+
+    await request(app)
+      .get(`/api/v1/users/${supervisor.id}/affiliations?role=ba`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.subject.id).toBe(supervisor.id);
+        expect(res.body.data.summary).toEqual({
+          total: 5,
+          supervisors: 0,
+          pms: 2,
+          bas: 1,
+          lcis: 2,
+        });
+        expect(res.body.data.affiliations).toEqual([
+          expect.objectContaining({
+            id: ba.id,
+            roles: [RoleNames.BA],
+            relationship: {
+              userId: ba.id,
+              type: 'PM_STAKEHOLDER',
+              viaPmIds: expect.arrayContaining([pmOne.id, pmTwo.id]),
+            },
+          }),
+        ]);
+        expect(res.body.meta).toMatchObject({ total: 1, page: 1, limit: 20 });
+      });
+
+    await request(app)
+      .get(`/api/v1/users/${pmOne.id}/affiliations?status=active&sortBy=firstName&sortOrder=asc`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        const affiliations = res.body.data.affiliations as Array<{ id: string }>;
+        expect(affiliations.map((user) => user.id)).toEqual([lciOne.id, ba.id]);
+      });
+
+    await request(app)
+      .get(`/api/v1/users/${lciOne.id}/affiliations`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.affiliations).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: pmOne.id, roles: [RoleNames.PM] }),
+            expect.objectContaining({
+              id: ba.id,
+              roles: [RoleNames.BA],
+              relationship: expect.objectContaining({ type: 'SHARED_PM' }),
+            }),
+          ]),
+        );
+      });
+
+    await request(app)
+      .get(`/api/v1/users/${ba.id}/affiliations`)
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200)
+      .expect((res) => {
+        const affiliations = res.body.data.affiliations as Array<{ id: string }>;
+        const ids = affiliations.map((user) => user.id);
+        expect(ids).toEqual(
+          expect.arrayContaining([
+            pmOne.id,
+            pmTwo.id,
+            otherPm.id,
+            lciOne.id,
+            lciTwo.id,
+            outsideLci.id,
+          ]),
+        );
+      });
+
+    await request(app)
+      .get(`/api/v1/users/${ba.id}/affiliations`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        const affiliations = res.body.data.affiliations as Array<{ id: string }>;
+        const ids = affiliations.map((user) => user.id);
+        expect(ids).toEqual(expect.arrayContaining([pmOne.id, pmTwo.id, lciOne.id, lciTwo.id]));
+        expect(ids).not.toEqual(expect.arrayContaining([otherPm.id, outsideLci.id]));
+      });
+
+    await request(app)
+      .get(`/api/v1/users/${supervisor.id}/affiliations`)
+      .set('Authorization', `Bearer ${getAuthToken(otherSupervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(403);
+  });
 });
 
 describe('User routes onboarding', () => {

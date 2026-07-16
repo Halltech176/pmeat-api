@@ -71,6 +71,8 @@ const purpose: Record<string, string> = {
     'List users with search, filtering, sorting, pagination, and optional region grouping.',
   'GET /users/stakeholders':
     'List BA and LCI stakeholders for admins or supervisors, including supervisor-onboarded users without a PM yet.',
+  'GET /users/:id/affiliations':
+    'List a supervisor, PM, BA, or LCI user’s affiliations with role counts, relationship metadata, filtering, sorting, and pagination. Admins can query any supported user; supervisors are limited to their portfolio.',
   'GET /users/me':
     'Return the authenticated user profile with region, supervisor, permissions, and assignment context.',
   'GET /assessment-templates':
@@ -157,6 +159,17 @@ const queries: Record<string, Array<[string, string]>> = {
     ['status', 'active, pending, inactive, suspended, or deleted.'],
     ['assigned', 'true or false within the caller visibility scope.'],
     ['pmId', 'Filter to one visible PM UUID. Supervisors can only use PMs they supervise.'],
+    ['sortBy', 'createdAt, firstName, lastName, email, status, regionName, or regionCode.'],
+    ['sortOrder', 'asc or desc.'],
+    ['page', 'Page number; default 1.'],
+    ['limit', 'Page size; maximum 100.'],
+  ],
+  'GET /users/:id/affiliations': [
+    ['search', 'Search affiliated user name, email, organization, location, role, or region.'],
+    ['role', 'Case-insensitive role filter: ADMIN, SUPERVISOR, PM, BA, or LCI.'],
+    ['roles.name', 'Canonical nested-role filter; equivalent to role.'],
+    ['status', 'active, pending, inactive, suspended, or deleted.'],
+    ['regionId', 'Filter by region UUID.'],
     ['sortBy', 'createdAt, firstName, lastName, email, status, regionName, or regionCode.'],
     ['sortOrder', 'asc or desc.'],
     ['page', 'Page number; default 1.'],

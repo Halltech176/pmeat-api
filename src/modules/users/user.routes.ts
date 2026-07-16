@@ -10,6 +10,7 @@ import {
   assignPmSchema,
   assignRolesSchema,
   assignSupervisorSchema,
+  affiliationListQuerySchema,
   createUserSchema,
   onboardUsersSchema,
   resendInviteSchema,
@@ -41,6 +42,14 @@ userRoutes.get(
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
   validateRequest({ query: stakeholderListQuerySchema }),
   UserController.listStakeholders,
+);
+userRoutes.get(
+  '/:id/affiliations',
+  authenticate,
+  authorize('users.read'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ params: idParamSchema, query: affiliationListQuerySchema }),
+  UserController.affiliations,
 );
 userRoutes.get(
   '/:id',

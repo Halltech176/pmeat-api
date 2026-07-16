@@ -886,12 +886,33 @@ components:
           format: uuid
         resourceType:
           type: string
-          enum: [ARTICLE, AUDIO, COURSE, DOCUMENT, GUIDE, IMAGE, LINK, PODCAST, SCRIPTURE, TOOL, VIDEO, VIDEO_SERIES]
+          enum:
+            [
+              ARTICLE,
+              AUDIO,
+              COURSE,
+              DOCUMENT,
+              GUIDE,
+              IMAGE,
+              LINK,
+              PODCAST,
+              SCRIPTURE,
+              TOOL,
+              VIDEO,
+              VIDEO_SERIES,
+            ]
         competencyTags:
           type: array
           items:
             type: string
-            enum: [partnership-strategy-and-planning, communication-and-collaboration, stakeholder-engagement-and-relationship-management, delivery-accountability-and-impact, learning-adaptation-and-professional-growth]
+            enum:
+              [
+                partnership-strategy-and-planning,
+                communication-and-collaboration,
+                stakeholder-engagement-and-relationship-management,
+                delivery-accountability-and-impact,
+                learning-adaptation-and-professional-growth,
+              ]
         isActive:
           type: boolean
     CreateExportRequest:
@@ -1288,6 +1309,52 @@ paths:
             description: Invite resent,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
+  /users/{id}/affiliations:
+    get:
+      tags: [Users]
+      operationId: getUserAffiliations
+      summary: List users affiliated with a supervisor, PM, BA, or LCI
+      description: >
+        Returns a flat, deduplicated, paginated list. Supervisor targets include their PMs and
+        those PMs' BA/LCI stakeholders; PM targets include assigned BA/LCI stakeholders; BA and
+        LCI targets include assigned PMs and opposite-role stakeholders connected through a shared
+        PM. Admins can query any supported user, while supervisors are restricted to their own
+        portfolio.
+      x-roles: [ADMIN, SUPERVISOR]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/SortByParam'
+        - $ref: '#/components/parameters/SortOrderParam'
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [ADMIN, SUPERVISOR, PM, BA, LCI]
+          description: Filter affiliated users by role; matching is case-insensitive.
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, pending, inactive, suspended, deleted]
+        - in: query
+          name: regionId
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          {
+            description: User affiliations with subject,
+            unfiltered role summary,
+            and pagination,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+        '400': { description: The target does not have a supported affiliation role }
+        '403': { description: The caller cannot access the target user's affiliations }
+        '404': { description: User not found }
   /users/{id}/suspend:
     patch:
       tags: [Users]

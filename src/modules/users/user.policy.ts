@@ -10,7 +10,10 @@ export type UserAccessScope = {
 type RoleLike = string | { name?: string } | { role?: { name?: string } };
 type RelatedAssignmentLike = {
   assignee?: { id?: string | null } | null;
-  pm?: { id?: string | null } | null;
+  pm?: {
+    id?: string | null;
+    supervisor?: { id?: string | null } | null;
+  } | null;
 };
 type UserWithRoles = {
   id: string;
@@ -167,6 +170,23 @@ export const UserPolicy = {
   assertCanReadStakeholders(scope?: UserAccessScope): void {
     if (!this.canReadStakeholders(scope)) {
       throw ForbiddenError('Cannot access stakeholder users');
+    }
+  },
+
+  canReadAffiliations(user: UserWithRoles, scope?: UserAccessScope): boolean {
+    if (this.isAdmin(scope)) return true;
+    if (!this.isSupervisor(scope) || !scope?.actorId) return false;
+    if (user.id === scope.actorId) return true;
+    if (user.supervisorId === scope.actorId || user.onboardedById === scope.actorId) return true;
+
+    return (user.assignedPmAssignments ?? []).some(
+      (assignment) => (assignment as RelatedAssignmentLike).pm?.supervisor?.id === scope.actorId,
+    );
+  },
+
+  assertCanReadAffiliations(user: UserWithRoles, scope?: UserAccessScope): void {
+    if (!this.canReadAffiliations(user, scope)) {
+      throw ForbiddenError('Cannot access these user affiliations');
     }
   },
 

@@ -149,6 +149,18 @@ type StakeholderScope = {
   actorRoles: string[];
 };
 
+export type UserAffiliationRelationship =
+  | 'SUPERVISED_PM'
+  | 'PM_STAKEHOLDER'
+  | 'ASSIGNED_PM'
+  | 'SHARED_PM';
+
+export type UserAffiliationLink = {
+  userId: string;
+  type: UserAffiliationRelationship;
+  viaPmIds: string[];
+};
+
 const stakeholderRoleNames = [RoleNames.BA, RoleNames.LCI] as const;
 
 const stakeholderAllowedFilters = [
@@ -672,5 +684,114 @@ export const UserRepository = {
       orderBy: { createdAt: 'desc' },
     });
     return assignments.map((assignment) => mapUser(assignment.pm));
+  },
+
+  async findAffiliationLinks(
+    subjectId: string,
+    subjectRole: 'SUPERVISOR' | 'PM' | 'BA' | 'LCI',
+    supervisorScopeId?: string,
+  ): Promise<UserAffiliationLink[]> {
+    const links = new Map<string, UserAffiliationLink>();
+    const addLink = (userId: string, type: UserAffiliationRelationship, viaPmId?: string) => {
+      if (userId === subjectId) return;
+      const existing = links.get(userId);
+      if (!existing) {
+        links.set(userId, {
+          userId,
+          type,
+          viaPmIds: viaPmId ? [viaPmId] : [],
+        });
+        return;
+      }
+      if (viaPmId && !existing.viaPmIds.includes(viaPmId)) existing.viaPmIds.push(viaPmId);
+    };
+
+    if (subjectRole === RoleNames.SUPERVISOR) {
+      const supervisedPms = await prisma.user.findMany({
+        where: {
+          supervisorId: subjectId,
+          deletedAt: null,
+          roles: { some: { role: { name: RoleNames.PM } } },
+        },
+        select: { id: true },
+      });
+      const pmIds = supervisedPms.map((pm) => pm.id);
+      pmIds.forEach((pmId) => addLink(pmId, 'SUPERVISED_PM'));
+
+      const assignments = await prisma.pmAssignment.findMany({
+        where: {
+          pmId: { in: pmIds },
+          assignee: {
+            deletedAt: null,
+            roles: { some: { role: { name: { in: [RoleNames.BA, RoleNames.LCI] } } } },
+          },
+        },
+        select: { pmId: true, assigneeId: true },
+      });
+      assignments.forEach(({ pmId, assigneeId }) => addLink(assigneeId, 'PM_STAKEHOLDER', pmId));
+      return [...links.values()];
+    }
+
+    if (subjectRole === RoleNames.PM) {
+      const assignments = await prisma.pmAssignment.findMany({
+        where: {
+          pmId: subjectId,
+          ...(supervisorScopeId ? { pm: { supervisorId: supervisorScopeId } } : {}),
+          assignee: {
+            deletedAt: null,
+            roles: { some: { role: { name: { in: [RoleNames.BA, RoleNames.LCI] } } } },
+          },
+        },
+        select: { pmId: true, assigneeId: true },
+      });
+      assignments.forEach(({ pmId, assigneeId }) => addLink(assigneeId, 'PM_STAKEHOLDER', pmId));
+      return [...links.values()];
+    }
+
+    const assignedPms = await prisma.pmAssignment.findMany({
+      where: {
+        assigneeId: subjectId,
+        pm: {
+          deletedAt: null,
+          ...(supervisorScopeId ? { supervisorId: supervisorScopeId } : {}),
+          roles: { some: { role: { name: RoleNames.PM } } },
+        },
+      },
+      select: { pmId: true },
+    });
+    const pmIds = assignedPms.map(({ pmId }) => pmId);
+    pmIds.forEach((pmId) => addLink(pmId, 'ASSIGNED_PM', pmId));
+
+    const peerRole = subjectRole === RoleNames.BA ? RoleNames.LCI : RoleNames.BA;
+    const peers = await prisma.pmAssignment.findMany({
+      where: {
+        pmId: { in: pmIds },
+        assigneeId: { not: subjectId },
+        assignee: {
+          deletedAt: null,
+          roles: { some: { role: { name: peerRole } } },
+        },
+      },
+      select: { pmId: true, assigneeId: true },
+    });
+    peers.forEach(({ pmId, assigneeId }) => addLink(assigneeId, 'SHARED_PM', pmId));
+    return [...links.values()];
+  },
+
+  async countAffiliationRoles(userIds: string[]) {
+    const users = await prisma.user.findMany({
+      where: { id: { in: userIds }, deletedAt: null },
+      select: { roles: { select: { role: { select: { name: true } } } } },
+    });
+    const hasRole = (user: (typeof users)[number], role: string) =>
+      user.roles.some(({ role: assignedRole }) => assignedRole.name === role);
+
+    return {
+      total: users.length,
+      supervisors: users.filter((user) => hasRole(user, RoleNames.SUPERVISOR)).length,
+      pms: users.filter((user) => hasRole(user, RoleNames.PM)).length,
+      bas: users.filter((user) => hasRole(user, RoleNames.BA)).length,
+      lcis: users.filter((user) => hasRole(user, RoleNames.LCI)).length,
+    };
   },
 };

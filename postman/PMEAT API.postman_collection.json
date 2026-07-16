@@ -672,6 +672,81 @@
           }
         },
         {
+          "name": "GET /users/:id/affiliations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{apiBaseUrl}}/users/:id/affiliations?",
+              "host": [
+                "{{apiBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{id}}",
+                "affiliations"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search affiliated user name, email, organization, location, role, or region.",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Case-insensitive role filter: ADMIN, SUPERVISOR, PM, BA, or LCI.",
+                  "disabled": true
+                },
+                {
+                  "key": "roles.name",
+                  "value": "",
+                  "description": "Canonical nested-role filter; equivalent to role.",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "active, pending, inactive, suspended, or deleted.",
+                  "disabled": true
+                },
+                {
+                  "key": "regionId",
+                  "value": "",
+                  "description": "Filter by region UUID.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "createdAt, firstName, lastName, email, status, regionName, or regionCode.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "asc or desc.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number; default 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Page size; maximum 100.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List a supervisor, PM, BA, or LCI user’s affiliations with role counts, relationship metadata, filtering, sorting, and pagination. Admins can query any supported user; supervisors are limited to their portfolio."
+          }
+        },
+        {
           "name": "GET /users/:id",
           "request": {
             "method": "GET",

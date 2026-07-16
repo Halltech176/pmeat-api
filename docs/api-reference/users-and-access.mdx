@@ -12,6 +12,7 @@ description: User, role, permission, region, and audit-log route summary.
 - `GET /users/scoped`
 - `GET /users/stakeholders`
 - `GET /users/:id`
+- `GET /users/:id/affiliations`
 - `POST /users`
 - `POST /users/onboard`
 - `POST /users/:id/resend-invite`
@@ -26,6 +27,23 @@ description: User, role, permission, region, and audit-log route summary.
 - `POST /users/:id/roles`
 - `PATCH /users/:id/supervisor`
 - `DELETE /users/:id/supervisor`
+
+### User affiliations
+
+`GET /users/:id/affiliations` returns one flat, deduplicated, filterable list of users affiliated
+with the target user. Admins can query any supported user. Supervisors can query themselves, PMs
+they supervise, and stakeholders in their PM portfolio.
+
+Supported targets and relationships:
+
+- Supervisor: supervised PMs and the BA/LCI stakeholders assigned to those PMs.
+- PM: directly assigned BA/LCI stakeholders.
+- BA: assigned PMs and LCIs connected through a shared PM.
+- LCI: assigned PMs and BAs connected through a shared PM.
+
+The endpoint accepts the standard user-list query parameters, including `role`, `status`,
+`regionId`, `search`, `page`, `limit`, `sortBy`, and `sortOrder`. `summary` counts all affiliations
+before filtering, while `meta.total` counts the filtered result.
 
 ## Roles and permissions
 

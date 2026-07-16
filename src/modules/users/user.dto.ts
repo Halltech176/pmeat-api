@@ -221,6 +221,10 @@ export const stakeholderListQuerySchema = z
     return { ...rest, 'roles.name': role };
   });
 
+export const affiliationListQuerySchema = userListQuerySchema.and(
+  z.object({ regionId: uuidSchema.optional() }),
+);
+
 export type StakeholderListQuery = z.infer<typeof stakeholderListQuerySchema>;
 
 export const UserAllowedFilters = [

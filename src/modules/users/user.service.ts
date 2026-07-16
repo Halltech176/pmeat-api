@@ -573,6 +573,45 @@ export const UserService = {
     };
   },
 
+  async getAffiliations(userId: string, params: Record<string, unknown>, scope?: UserAccessScope) {
+    const subject = await UserRepository.findById(userId);
+    if (!subject) throw NotFoundError('User not found');
+    UserPolicy.assertCanReadAffiliations(subject, scope);
+
+    const supportedRoles = [
+      RoleNames.SUPERVISOR,
+      RoleNames.PM,
+      RoleNames.BA,
+      RoleNames.LCI,
+    ] as const;
+    const subjectRole = supportedRoles.find((role) => UserPolicy.hasRole(subject, role));
+    if (!subjectRole) {
+      throw BadRequestError('Affiliations are only available for SUPERVISOR, PM, BA, or LCI users');
+    }
+
+    const supervisorScopeId =
+      !UserPolicy.isAdmin(scope) && UserPolicy.isSupervisor(scope) ? scope?.actorId : undefined;
+    const links = await UserRepository.findAffiliationLinks(userId, subjectRole, supervisorScopeId);
+    const relationshipByUserId = new Map(links.map((link) => [link.userId, link]));
+    const userIds = links.map((link) => link.userId);
+    const [result, summary] = await Promise.all([
+      UserRepository.findAllByWhere(params, { id: { in: userIds }, deletedAt: null }),
+      UserRepository.countAffiliationRoles(userIds),
+    ]);
+
+    return {
+      data: {
+        subject: serializeUser(subject, { affiliations: 'none' }),
+        summary,
+        affiliations: result.data.map((user) => ({
+          ...serializeUser(user, { affiliations: 'none' }),
+          relationship: relationshipByUserId.get(user.id),
+        })),
+      },
+      meta: result.meta,
+    };
+  },
+
   async getScopedUsers(params: Record<string, unknown>, scope?: UserAccessScope) {
     return this.getUsers(params, scope);
   },

@@ -80,6 +80,17 @@ export const UserController = {
       meta: result.meta,
     });
   }),
+  affiliations: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await UserService.getAffiliations(req.params.id, req.query, {
+      actorId: req.currentUser?.id.toString(),
+      actorRoles: req.currentUserRoleNames,
+    });
+    return ApiResponse.success(res, {
+      message: 'User affiliations retrieved successfully.',
+      data: result.data,
+      meta: result.meta,
+    });
+  }),
   getById: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'User details retrieved successfully.',

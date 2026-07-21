@@ -334,12 +334,47 @@ async function resolveInitialLciAssignments(
   return lcis.map((lci) => ({ id: lci!.id }));
 }
 
+async function resolveInitialBaAssignments(
+  dto: OnboardUserDto,
+  roles: RoleLike[],
+  regionId?: string,
+) {
+  const isLciOnboard = hasOnboardRole(roles, RoleNames.LCI);
+  const baIds = [...new Set(dto.baIds ?? [])];
+
+  if (!isLciOnboard) {
+    if (baIds.length > 0) {
+      throw BadRequestError('baIds can only be provided when onboarding an LCI');
+    }
+    return [];
+  }
+
+  if (baIds.length === 0) {
+    throw BadRequestError('At least one BA is required when onboarding an LCI');
+  }
+
+  const bas = await Promise.all(baIds.map((id) => UserRepository.findById(id)));
+  if (bas.some((ba) => !ba)) throw NotFoundError('BA not found');
+
+  for (const ba of bas) {
+    if (!UserPolicy.hasRole(ba!, RoleNames.BA)) {
+      throw BadRequestError('baIds must belong to BA users');
+    }
+    if (ba!.regionId && regionId && ba!.regionId !== regionId) {
+      throw BadRequestError('BA users must belong to the LCI region');
+    }
+  }
+
+  return bas.map((ba) => ({ id: ba!.id }));
+}
+
 type PreparedOnboarding = {
   dto: OnboardUserDto;
   roles: RoleLike[];
   regionId?: string;
   supervisorId?: string;
   initialLcis: Array<{ id: string }>;
+  initialBas: Array<{ id: string }>;
   pmId?: string;
 };
 
@@ -354,10 +389,12 @@ async function prepareOnboarding(
   const roles = [role] as RoleLike[];
   assertAdminInviteAllowed(roles);
   assertRoleSpecificOnboarding(dto, roles, scope);
+  resolveOnboardingNames(dto, roles);
 
   const regionId = await resolveOnboardRegionId(dto, roles, scope);
   const supervisorId = await resolveOnboardSupervisorId(dto, roles, scope);
   const initialLcis = await resolveInitialLciAssignments(dto, roles, regionId);
+  const initialBas = await resolveInitialBaAssignments(dto, roles, regionId);
   const pmId = scope.actorRole === RoleNames.PM ? scope.actorId : dto.pmId;
   if (pmId && roles.some((role) => stakeholderRoles.has(role.name))) {
     const pm = await UserRepository.findById(pmId);
@@ -369,11 +406,11 @@ async function prepareOnboarding(
     });
   }
 
-  return { dto, roles, regionId, supervisorId, initialLcis, pmId };
+  return { dto, roles, regionId, supervisorId, initialLcis, initialBas, pmId };
 }
 
 async function createOnboardedUser(prepared: PreparedOnboarding, scope: OnboardingScope) {
-  const { dto, roles, regionId, supervisorId, initialLcis, pmId } = prepared;
+  const { dto, roles, regionId, supervisorId, initialLcis, initialBas, pmId } = prepared;
   const token = TokenHashUtil.generate();
   const inviteTokenExpiresAt = DateUtil.addDuration(jwtConfig.inviteExpiresIn);
   const { frontendUrl, ...userDto } = dto;
@@ -398,6 +435,9 @@ async function createOnboardedUser(prepared: PreparedOnboarding, scope: Onboardi
   }
   for (const lci of initialLcis) {
     await UserRepository.createPmAssignment(user.id, lci.id, scope.actorId);
+  }
+  for (const ba of initialBas) {
+    await UserRepository.createLciBaAssignment(user.id, ba.id, scope.actorId);
   }
 
   await BackgroundJobService.emit(JobEvents.INVITE_SENT, {

@@ -34,6 +34,9 @@ model User {
   pmAssignments                  PmAssignment[]          @relation("PmAssignmentsAsPm")
   assignedPmAssignments          PmAssignment[]          @relation("PmAssignmentsAsAssignee")
   createdPmAssignments           PmAssignment[]          @relation("PmAssignmentsCreatedBy")
+  lciBaAssignments               LciBaAssignment[]       @relation("LciBaAssignmentsAsLci")
+  assignedLciBaAssignments       LciBaAssignment[]       @relation("LciBaAssignmentsAsBa")
+  createdLciBaAssignments        LciBaAssignment[]       @relation("LciBaAssignmentsCreatedBy")
   roles                          UserRole[]
   refreshTokens                  RefreshToken[]
   createdCycles                  AssessmentCycle[]       @relation("CycleCreatedBy")
@@ -85,6 +88,25 @@ model PmAssignment {
   @@index([assigneeId])
   @@index([createdById])
   @@map("pm_assignments")
+}
+
+model LciBaAssignment {
+  id          String   @id @default(uuid()) @db.Uuid
+  lciId       String   @map("lci_id") @db.Uuid
+  baId        String   @map("ba_id") @db.Uuid
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  lci       User  @relation("LciBaAssignmentsAsLci", fields: [lciId], references: [id], onDelete: Cascade)
+  ba        User  @relation("LciBaAssignmentsAsBa", fields: [baId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("LciBaAssignmentsCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([lciId, baId])
+  @@index([lciId])
+  @@index([baId])
+  @@index([createdById])
+  @@map("lci_ba_assignments")
 }
 
 model RefreshToken {

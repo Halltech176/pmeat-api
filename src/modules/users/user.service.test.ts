@@ -43,12 +43,21 @@ describe('UserService', () => {
 
   it('onboards valid roles and rejects invalid onboarder role', async () => {
     const role = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
     const actor = await UserRepository.create({
       firstName: 'Admin',
       lastName: 'User',
       email: 'admin@test.com',
       password: 'Password1!',
       status: 'active',
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Bea',
+      lastName: 'Associate',
+      email: 'lci-ba@test.com',
+      status: 'active',
+      regionId,
+      roles: [baRole.id],
     });
 
     await expect(
@@ -60,6 +69,7 @@ describe('UserService', () => {
           regionId,
           roleId: role.id.toString(),
           organizationName: 'Ben Community',
+          baIds: [ba.id],
         },
         { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
       ),
@@ -85,6 +95,7 @@ describe('UserService', () => {
         regionId,
         roleId: role.id.toString(),
         organizationName: 'Dee Community',
+        baIds: [ba.id],
         frontendUrl: 'https://portal.example.com/app/accept-invite',
       },
       { actorId: actor.id.toString(), actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
@@ -120,6 +131,7 @@ describe('UserService', () => {
 
   it('accepts legacy roleIds input when onboarding', async () => {
     const role = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
     const actor = await UserRepository.create({
       firstName: 'Admin',
       lastName: 'User',
@@ -127,6 +139,14 @@ describe('UserService', () => {
       password: 'Password1!',
       status: 'active',
       roles: [(await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] })).id],
+    });
+    const ba = await UserRepository.create({
+      firstName: 'Legacy',
+      lastName: 'BA',
+      email: 'legacy-ba@test.com',
+      status: 'active',
+      regionId,
+      roles: [baRole.id],
     });
 
     const input = {
@@ -136,6 +156,7 @@ describe('UserService', () => {
       regionId,
       organizationName: 'Legacy Community',
       roleIds: [role.id],
+      baIds: [ba.id],
     };
 
     const parsed = await onboardUserSchema.parseAsync(input);
@@ -220,6 +241,7 @@ describe('UserService', () => {
         roleId: lciRole.id,
         organizationName: 'LCI Cooperative',
         location: 'Ibadan',
+        baIds: [ba.id.toString()],
       },
       pmScope,
     );
@@ -244,6 +266,12 @@ describe('UserService', () => {
     await expect(UserRepository.findPmAssignment(pm.id, lci.id.toString())).resolves.toMatchObject({
       pmId: pm.id,
       assigneeId: lci.id,
+    });
+    await expect(
+      UserRepository.findLciBaAssignment(lci.id.toString(), ba.id.toString()),
+    ).resolves.toMatchObject({
+      lciId: lci.id,
+      baId: ba.id,
     });
   });
 
@@ -313,6 +341,7 @@ describe('UserService', () => {
 
   it('requires organizationName for LCI onboarding but allows missing first and last names', async () => {
     const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
     const adminRole = await RoleRepository.create({ name: RoleNames.ADMIN, permissions: [] });
     const actor = await UserRepository.create({
       firstName: 'Admin',
@@ -322,6 +351,14 @@ describe('UserService', () => {
       status: 'active',
       roles: [adminRole.id],
     });
+    const ba = await UserRepository.create({
+      firstName: 'Org',
+      lastName: 'BA',
+      email: 'org-lci-ba@test.com',
+      status: 'active',
+      regionId,
+      roles: [baRole.id],
+    });
 
     await expect(
       UserService.onboardUser(
@@ -329,6 +366,7 @@ describe('UserService', () => {
           email: 'missing-lci-org@test.com',
           regionId,
           roleId: lciRole.id,
+          baIds: [ba.id],
         } as never,
         { actorId: actor.id, actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
       ),
@@ -340,6 +378,7 @@ describe('UserService', () => {
         regionId,
         roleId: lciRole.id,
         organizationName: 'Org Only LCI',
+        baIds: [ba.id],
       } as never,
       { actorId: actor.id, actorRole: RoleNames.ADMIN, actorRoles: [RoleNames.ADMIN] },
     );

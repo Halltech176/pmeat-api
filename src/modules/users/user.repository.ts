@@ -153,7 +153,8 @@ export type UserAffiliationRelationship =
   | 'SUPERVISED_PM'
   | 'PM_STAKEHOLDER'
   | 'ASSIGNED_PM'
-  | 'SHARED_PM';
+  | 'SHARED_PM'
+  | 'LCI_BA';
 
 export type UserAffiliationLink = {
   userId: string;
@@ -668,6 +669,22 @@ export const UserRepository = {
     return existing;
   },
 
+  findLciBaAssignment(lciId: string, baId: string) {
+    return prisma.lciBaAssignment.findUnique({
+      where: { lciId_baId: { lciId, baId } },
+    });
+  },
+
+  createLciBaAssignment(lciId: string, baId: string, createdById?: string) {
+    return prisma.lciBaAssignment.create({
+      data: {
+        lci: { connect: { id: lciId } },
+        ba: { connect: { id: baId } },
+        createdBy: createdById ? { connect: { id: createdById } } : undefined,
+      },
+    });
+  },
+
   async findAssignedUsersForPm(pmId: string) {
     const assignments = await prisma.pmAssignment.findMany({
       where: { pmId, assignee: { deletedAt: null } },
@@ -775,6 +792,26 @@ export const UserRepository = {
       select: { pmId: true, assigneeId: true },
     });
     peers.forEach(({ pmId, assigneeId }) => addLink(assigneeId, 'SHARED_PM', pmId));
+
+    if (subjectRole === RoleNames.LCI) {
+      const directBas = await prisma.lciBaAssignment.findMany({
+        where: {
+          lciId: subjectId,
+          ba: { deletedAt: null, roles: { some: { role: { name: RoleNames.BA } } } },
+        },
+        select: { baId: true },
+      });
+      directBas.forEach(({ baId }) => addLink(baId, 'LCI_BA'));
+    } else {
+      const directLcis = await prisma.lciBaAssignment.findMany({
+        where: {
+          baId: subjectId,
+          lci: { deletedAt: null, roles: { some: { role: { name: RoleNames.LCI } } } },
+        },
+        select: { lciId: true },
+      });
+      directLcis.forEach(({ lciId }) => addLink(lciId, 'LCI_BA'));
+    }
     return [...links.values()];
   },
 

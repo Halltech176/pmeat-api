@@ -58,6 +58,7 @@ const onboardUserInputSchema = onboardUserBaseSchema.extend({
   supervisorId: uuidSchema.optional(),
   pmId: uuidSchema.optional(),
   lciIds: z.array(uuidSchema).optional(),
+  baIds: z.array(uuidSchema).optional(),
   frontendUrl: urlSchema.optional(),
 });
 

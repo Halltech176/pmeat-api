@@ -18,6 +18,7 @@ Users can be created directly or onboarded through invite-driven flows. Onboardi
 - When a supervisor or PM onboards a user without `regionId`, the onboarded user inherits the onboarder's region automatically.
 - PM and LCI onboarding still require a resolved active region, whether supplied directly or inherited from the onboarder.
 - LCI onboarding requires `organizationName`.
+- LCI onboarding requires at least one existing BA in `baIds`; multiple BAs are supported.
 - Non-LCI onboarding requires `firstName` and `lastName`.
 - Duplicate onboarding emails in the same payload are rejected.
 - Existing registered emails cause a `409 Conflict`.
@@ -27,6 +28,7 @@ Users can be created directly or onboarded through invite-driven flows. Onboardi
 - Only PM users can be assigned to a supervisor.
 - `supervisorId` must belong to a `SUPERVISOR`.
 - PM assignment links one PM to one BA or LCI assignee.
+- LCI-to-BA assignment links one LCI to one or more BA users selected during onboarding.
 - A PM cannot be assigned to themselves.
 - Supervisors can only manage PM assignments for PMs they supervise.
 

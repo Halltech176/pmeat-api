@@ -908,6 +908,72 @@ describe('User routes onboarding', () => {
       });
   });
 
+  it('requires one or more BA assignments when onboarding an LCI', async () => {
+    const region = await seedTestRegion();
+    const admin = await createTestUser(RoleNames.ADMIN);
+    const baRole = await RoleRepository.create({ name: RoleNames.BA, permissions: [] });
+    const lciRole = await RoleRepository.create({ name: RoleNames.LCI, permissions: [] });
+    const bas = await Promise.all(
+      ['One', 'Two'].map((suffix) =>
+        UserRepository.create({
+          firstName: `BA ${suffix}`,
+          lastName: 'Associate',
+          email: `lci-onboarding-ba-${suffix.toLowerCase()}@test.com`,
+          status: 'active',
+          regionId: region.id,
+          roles: [baRole.id],
+        }),
+      ),
+    );
+    const authorization = `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`;
+    const payload = {
+      email: 'lci-with-bas@test.com',
+      organizationName: 'LCI With BAs',
+      regionId: region.id,
+      roleId: lciRole.id,
+    };
+
+    await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', authorization)
+      .send(payload)
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.error.message).toBe('At least one BA is required when onboarding an LCI');
+      });
+
+    const response = await request(app)
+      .post('/api/v1/users/onboard')
+      .set('Authorization', authorization)
+      .send({ ...payload, baIds: bas.map((ba) => ba.id) })
+      .expect(201);
+
+    const assignments = await prisma.lciBaAssignment.findMany({
+      where: { lciId: response.body.data.id },
+      orderBy: { baId: 'asc' },
+    });
+    expect(assignments.map(({ baId }) => baId).sort()).toEqual(bas.map(({ id }) => id).sort());
+
+    await request(app)
+      .get(`/api/v1/users/${response.body.data.id}/affiliations`)
+      .set('Authorization', authorization)
+      .expect(200)
+      .expect((res) => {
+        const affiliations = res.body.data.affiliations as Array<{
+          id: string;
+          relationship: { type: string };
+        }>;
+        for (const ba of bas) {
+          expect(affiliations).toContainEqual(
+            expect.objectContaining({
+              id: ba.id,
+              relationship: expect.objectContaining({ type: 'LCI_BA' }),
+            }),
+          );
+        }
+      });
+  });
+
   it('onboards multiple pending users with explicit regions and invite emails', async () => {
     const region = await seedTestRegion();
     const admin = await createTestUser(RoleNames.ADMIN);

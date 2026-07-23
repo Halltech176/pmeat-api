@@ -18,6 +18,8 @@ import {
   reportGenerationSchema,
   reportQuerySchema,
   saveCommentarySchema,
+  updateRecommendationSchema,
+  updateRecommendedResourceSchema,
   updateLearningResourceSchema,
 } from './report.dto';
 import { ReportController } from './report.controller';
@@ -67,6 +69,38 @@ reportRoutes.patch(
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR, RoleNames.PM),
   validateRequest({ params: idParamSchema }),
   ReportController.acknowledgeRisk,
+);
+reportRoutes.patch(
+  '/:id/recommendations/:recommendationId',
+  authorize('reports.generate'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({
+    params: z.object({ id: uuidSchema, recommendationId: uuidSchema }),
+    body: updateRecommendationSchema,
+  }),
+  ReportController.updateRecommendation,
+);
+reportRoutes.patch(
+  '/:id/recommendations/:recommendationId/resources/:resourceId',
+  authorize('reports.generate'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({
+    params: z.object({
+      id: uuidSchema,
+      recommendationId: uuidSchema,
+      resourceId: uuidSchema,
+    }),
+    body: updateRecommendedResourceSchema,
+  }),
+  ReportController.updateRecommendedResource,
+);
+reportRoutes.post(
+  '/:id/approve',
+  authorize('reports.generate'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  idempotency,
+  validateRequest({ params: idParamSchema }),
+  ReportController.approve,
 );
 reportRoutes.get(
   '/cycle/:cycleId/pm/:pmId',

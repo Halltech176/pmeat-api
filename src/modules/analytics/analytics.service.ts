@@ -502,17 +502,17 @@ export const AnalyticsService = {
             order: resourceIndex + 1,
           })),
       }));
-    const finalReport = await prisma.assessmentResult.findUnique({
+    const finalReport = await prisma.assessmentResult.findFirst({
       where: {
-        assessmentCycleId_pmId: {
-          assessmentCycleId: cycleId,
-          pmId: scope.actorId,
-        },
+        assessmentCycleId: cycleId,
+        pmId: scope.actorId,
+        approvedAt: { not: null },
       },
       select: {
         id: true,
         status: true,
         generatedAt: true,
+        approvedAt: true,
       },
     });
 
@@ -821,7 +821,7 @@ export const AnalyticsService = {
 
   async getPmOverview(scope: Scope) {
     const latestResult = await prisma.assessmentResult.findFirst({
-      where: { pmId: scope.actorId, status: 'COMPLETED' },
+      where: { pmId: scope.actorId, status: 'COMPLETED', approvedAt: { not: null } },
       include: {
         assessmentCycle: { select: { id: true, name: true, status: true } },
         pm: {
@@ -890,12 +890,14 @@ export const AnalyticsService = {
             pmId: scope.actorId,
           },
         },
-        select: { status: true, failureReason: true },
+        select: { status: true, failureReason: true, approvedAt: true },
       }),
     ]);
 
     const resultStatus = pendingResult
-      ? pendingResult.status
+      ? pendingResult.status === 'COMPLETED' && !pendingResult.approvedAt
+        ? 'AWAITING_SUPERVISOR_APPROVAL'
+        : pendingResult.status
       : commentary?.status === 'SUBMITTED'
         ? 'READY_FOR_REPORT_GENERATION'
         : 'WAITING_FOR_SUPERVISOR_COMMENTARY';

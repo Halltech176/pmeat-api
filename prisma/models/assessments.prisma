@@ -392,12 +392,15 @@ model AssessmentResult {
   analysisModel         String?                @map("analysis_model")
   analysisSchemaVersion Int                    @default(1) @map("analysis_schema_version")
   generatedAt           DateTime?              @map("generated_at")
+  approvedAt            DateTime?              @map("approved_at")
+  approvedById          String?                @map("approved_by_id") @db.Uuid
   failureReason         String?                @map("failure_reason")
   createdAt             DateTime               @default(now()) @map("created_at")
   updatedAt             DateTime               @updatedAt @map("updated_at")
 
   assessmentCycle   AssessmentCycle             @relation(fields: [assessmentCycleId], references: [id], onDelete: Cascade)
   pm                User                        @relation("AssessmentResultPm", fields: [pmId], references: [id], onDelete: Cascade)
+  approvedBy        User?                       @relation("AssessmentResultApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   competencies      CompetencyResult[]
   insights          AssessmentInsight[]
   recommendations   DevelopmentRecommendation[]
@@ -408,6 +411,7 @@ model AssessmentResult {
   @@unique([assessmentCycleId, pmId])
   @@index([pmId, generatedAt])
   @@index([status])
+  @@index([approvedAt])
   @@map("assessment_results")
 }
 

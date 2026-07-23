@@ -57,8 +57,39 @@ export const saveCommentarySchema = z
   .object({
     commentary: z.string().trim().min(20).max(10_000),
     submit: z.boolean().optional().default(false),
+    generateReport: z.boolean().optional().default(false),
   })
   .strict();
+
+export const updateRecommendationSchema = z
+  .object({
+    title: z.string().trim().min(2).max(300).optional(),
+    rationale: z.string().trim().min(3).max(3000).optional(),
+    action: z.string().trim().min(3).max(3000).optional(),
+    successMeasure: z.string().trim().min(3).max(2000).optional(),
+    targetDate: z.coerce.date().nullable().optional(),
+    competencyKey: z.string().trim().min(1).max(200).nullable().optional(),
+    priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
+    order: z.number().int().min(1).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'At least one recommendation field must be provided.',
+  });
+
+export const updateRecommendedResourceSchema = z
+  .object({
+    title: z.string().trim().min(2).max(300).optional(),
+    description: z.string().trim().min(3).max(2000).nullable().optional(),
+    provider: z.string().trim().min(2).max(200).optional(),
+    url: z.string().trim().url().max(2048).nullable().optional(),
+    resourceType: z.string().trim().min(1).max(100).optional(),
+    order: z.number().int().min(1).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'At least one resource field must be provided.',
+  });
 
 export const riskParamsSchema = z.object({ id: uuidSchema });
 
@@ -129,6 +160,8 @@ export const learningResourceQuerySchema = z
 export type ReportGenerationDto = z.infer<typeof reportGenerationSchema>;
 export type BulkReportGenerationDto = z.infer<typeof bulkReportGenerationSchema>;
 export type SaveCommentaryDto = z.infer<typeof saveCommentarySchema>;
+export type UpdateRecommendationDto = z.infer<typeof updateRecommendationSchema>;
+export type UpdateRecommendedResourceDto = z.infer<typeof updateRecommendedResourceSchema>;
 export type CreateExportDto = z.infer<typeof createExportSchema>;
 export type CreateLearningResourceDto = z.infer<typeof createLearningResourceSchema>;
 export type UpdateLearningResourceDto = z.infer<typeof updateLearningResourceSchema>;

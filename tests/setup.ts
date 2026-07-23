@@ -104,7 +104,28 @@ async function ensureAssessmentSchema() {
     ADD COLUMN IF NOT EXISTS "pm_self_assessment_score" DOUBLE PRECISION,
     ADD COLUMN IF NOT EXISTS "final_phi_score" DOUBLE PRECISION,
     ADD COLUMN IF NOT EXISTS "final_grade" TEXT,
-    ADD COLUMN IF NOT EXISTS "final_grade_label" TEXT;
+    ADD COLUMN IF NOT EXISTS "final_grade_label" TEXT,
+    ADD COLUMN IF NOT EXISTS "approved_at" TIMESTAMP(3),
+    ADD COLUMN IF NOT EXISTS "approved_by_id" UUID;
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "assessment_results_approved_at_idx"
+    ON "assessment_results"("approved_at");
+  `);
+  await prisma.$executeRawUnsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'assessment_results_approved_by_id_fkey'
+      ) THEN
+        ALTER TABLE "assessment_results"
+        ADD CONSTRAINT "assessment_results_approved_by_id_fkey"
+        FOREIGN KEY ("approved_by_id") REFERENCES "users"("id")
+        ON DELETE SET NULL ON UPDATE CASCADE;
+      END IF;
+    END $$;
   `);
 
   await prisma.$executeRawUnsafe(`

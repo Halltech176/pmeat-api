@@ -57,6 +57,7 @@ describe('Report, workspace, analytics, and export routes', () => {
         executiveSummary:
           'The PM demonstrates strong partnership delivery with a focused development opportunity.',
         generatedAt: new Date(),
+        approvedAt: new Date(),
         competencies: {
           create: {
             competencyKey: 'communication',
@@ -308,7 +309,7 @@ describe('Report, workspace, analytics, and export routes', () => {
     ).toHaveLength(3);
   });
 
-  it('generates a report once and notifies the PM by email and in-app notification', async () => {
+  it('keeps a generated report private until the supervisor edits and approves it', async () => {
     jest
       .spyOn(ReportAiService, 'analyze')
       .mockRejectedValue(new Error('Use deterministic analysis'));
@@ -393,6 +394,16 @@ describe('Report, workspace, analytics, and export routes', () => {
         submittedAt: new Date(),
       },
     });
+    await prisma.learningResource.create({
+      data: {
+        title: 'Communication Practice Guide',
+        provider: 'PMEAT Academy',
+        url: 'https://example.com/communication-guide',
+        resourceType: 'GUIDE',
+        competencyTags: ['communication'],
+        createdById: admin.id,
+      },
+    });
 
     const generated = await request(app)
       .post('/api/v1/reports/generate')
@@ -404,33 +415,73 @@ describe('Report, workspace, analytics, and export routes', () => {
     expect(generated.body.data.status).toBe('COMPLETED');
     expect(generated.body.data.executiveSummary).toContain('your self-assessment');
     expect(generated.body.data.executiveSummary).not.toContain('the PM');
+    const generationEvents = await prisma.outboxEvent.findMany({
+      where: { aggregateId: generated.body.data.id },
+      orderBy: { type: 'asc' },
+    });
+    expect(generationEvents).toHaveLength(1);
+    expect(generationEvents[0]).toMatchObject({ type: 'AUDIT_LOG_DELIVERY' });
+    expect(generated.body.data.approvedAt).toBeNull();
+
+    await request(app)
+      .get(`/api/v1/reports/${generated.body.data.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(404);
+
+    const recommendation = generated.body.data.recommendations[0];
+    const resource = recommendation.resources[0];
+    await request(app)
+      .patch(`/api/v1/reports/${generated.body.data.id}/recommendations/${recommendation.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ action: 'Run a documented communication review every month.' })
+      .expect(200)
+      .expect((res) =>
+        expect(res.body.data.action).toBe('Run a documented communication review every month.'),
+      );
+    await request(app)
+      .patch(
+        `/api/v1/reports/${generated.body.data.id}/recommendations/${recommendation.id}/resources/${resource.id}`,
+      )
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({ title: 'Supervisor-selected Communication Guide' })
+      .expect(200)
+      .expect((res) => expect(res.body.data.title).toBe('Supervisor-selected Communication Guide'));
+
+    const approved = await request(app)
+      .post(`/api/v1/reports/${generated.body.data.id}/approve`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .set('Idempotency-Key', 'approve-fresh-report')
+      .expect(200);
+    expect(approved.body.data.approvedAt).toBeTruthy();
+
+    await request(app)
+      .get(`/api/v1/reports/${generated.body.data.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.recommendations[0].action).toBe(
+          'Run a documented communication review every month.',
+        );
+        expect(res.body.data.recommendations[0].resources[0].title).toBe(
+          'Supervisor-selected Communication Guide',
+        );
+      });
+
     const events = await prisma.outboxEvent.findMany({
       where: { aggregateId: generated.body.data.id },
       orderBy: { type: 'asc' },
     });
     expect(events).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          type: 'REPORT_READY_EMAIL',
-          status: 'PENDING',
-          payload: { reportId: generated.body.data.id },
-        }),
-        expect.objectContaining({
-          type: 'REPORT_READY_NOTIFICATION',
-          status: 'PENDING',
-          payload: { reportId: generated.body.data.id },
-        }),
-        expect.objectContaining({
-          type: 'REPORT_SUPERVISOR_CONFIRMATION',
-          status: 'PENDING',
-          payload: { reportId: generated.body.data.id },
-        }),
+        expect.objectContaining({ type: 'REPORT_READY_EMAIL', status: 'PENDING' }),
+        expect.objectContaining({ type: 'REPORT_READY_NOTIFICATION', status: 'PENDING' }),
+        expect.objectContaining({ type: 'REPORT_SUPERVISOR_CONFIRMATION', status: 'PENDING' }),
       ]),
     );
 
     const emailSpy = jest.spyOn(EmailService, 'send');
     const delivery = await OutboxService.processPending(dispatchOutboxEvent);
-    expect(delivery).toMatchObject({ claimed: 4, completed: 4, retried: 0, failed: 0 });
+    expect(delivery).toMatchObject({ claimed: 5, completed: 5, retried: 0, failed: 0 });
     expect(emailSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'report_ready',
@@ -462,7 +513,7 @@ describe('Report, workspace, analytics, and export routes', () => {
       prisma.outboxEvent.count({
         where: { aggregateId: generated.body.data.id, status: 'COMPLETED' },
       }),
-    ).resolves.toBe(4);
+    ).resolves.toBe(5);
 
     await request(app)
       .post('/api/v1/reports/generate')
@@ -555,6 +606,17 @@ describe('Report, workspace, analytics, and export routes', () => {
         narrativeEvidence: 'The PM consistently documented decisions and followed up clearly.',
       },
     });
+    await prisma.supervisorCommentary.create({
+      data: {
+        assessmentCycleId: cycle.id,
+        pmId: pm.id,
+        supervisorId: supervisor.id,
+        status: 'SUBMITTED',
+        commentary:
+          'Stakeholder evidence is sufficient to prepare a focused development report for this cycle.',
+        submittedAt: new Date(),
+      },
+    });
 
     await request(app)
       .post('/api/v1/reports/generate')
@@ -574,7 +636,10 @@ describe('Report, workspace, analytics, and export routes', () => {
       });
   });
 
-  it('lets supervisors save commentary during active cycles and includes submitted BA/LCI participants', async () => {
+  it('allows commentary only after closure and includes submitted BA/LCI participants', async () => {
+    jest
+      .spyOn(ReportAiService, 'analyze')
+      .mockRejectedValue(new Error('Use deterministic analysis'));
     const admin = await createTestUser(RoleNames.ADMIN);
     const supervisor = await createTestUser(RoleNames.SUPERVISOR);
     const pm = await createTestUser(RoleNames.PM);
@@ -685,11 +750,29 @@ describe('Report, workspace, analytics, and export routes', () => {
       .send({
         commentary:
           'The submitted PM, BA, and LCI evidence is clear. Keep using concrete examples and close the loop on follow-up actions.',
-        submit: true,
+        submit: false,
+      })
+      .expect(422);
+
+    await prisma.assessmentCycle.update({
+      where: { id: cycle.id },
+      data: { status: 'CLOSED', closedAt: new Date(), closedById: admin.id },
+    });
+
+    await request(app)
+      .patch(`/api/v1/reports/commentaries/${commentary.id}`)
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .send({
+        commentary:
+          'The submitted PM, BA, and LCI evidence is clear. Keep using concrete examples and close the loop on follow-up actions.',
+        generateReport: true,
       })
       .expect(200)
       .expect((res) => {
         expect(res.body.data.status).toBe('SUBMITTED');
+        expect(res.body.data.report).toEqual(
+          expect.objectContaining({ status: 'COMPLETED', approvedAt: null }),
+        );
         expect(res.body.data.participants.stakeholders).toHaveLength(2);
       });
   });

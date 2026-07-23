@@ -28,6 +28,8 @@ export const AuditActions = {
   ASSESSMENT_ATTEMPT_UPDATED: 'assessment_attempt.updated',
   ASSESSMENT_ATTEMPT_SUBMITTED: 'assessment_attempt.submitted',
   REPORT_GENERATED: 'report.generated',
+  REPORT_CONTENT_UPDATED: 'report.content_updated',
+  REPORT_APPROVED: 'report.approved',
   REPORT_EXPORTED: 'report.exported',
   SUPERVISOR_COMMENTARY_SAVED: 'supervisor_commentary.saved',
   RISK_ACKNOWLEDGED: 'risk.acknowledged',

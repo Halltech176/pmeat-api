@@ -38,6 +38,8 @@ import {
   ReportGenerationDto,
   SaveCommentaryDto,
   UpdateLearningResourceDto,
+  UpdateRecommendationDto,
+  UpdateRecommendedResourceDto,
 } from './report.dto';
 import { ReportRepository } from './report.repository';
 
@@ -412,7 +414,9 @@ function scopeForList(scope: ReportScope) {
   if (scope.actorRoles?.includes(RoleNames.SUPERVISOR)) {
     return { supervisorId: scope.actorId };
   }
-  if (scope.actorRoles?.includes(RoleNames.PM)) return { pmId: scope.actorId };
+  if (scope.actorRoles?.includes(RoleNames.PM)) {
+    return { pmId: scope.actorId, approvedOnly: true };
+  }
   throw ForbiddenError('Assessment reports are not available for this role.');
 }
 
@@ -424,6 +428,23 @@ async function assertCanAccessPm(pmId: string, scope: ReportScope): Promise<void
     return;
   }
   throw NotFoundError('Assessment report not found.');
+}
+
+function assertCanManageReport(scope: ReportScope): void {
+  if (
+    !scope.actorRoles?.some((role) => role === RoleNames.ADMIN || role === RoleNames.SUPERVISOR)
+  ) {
+    throw ForbiddenError('Only administrators and supervisors can manage reports.');
+  }
+}
+
+function assertReportIsEditable(report: { status: string; approvedAt: Date | null }): void {
+  if (report.status !== 'COMPLETED') {
+    throw UnprocessableError('Only completed reports can be edited.');
+  }
+  if (report.approvedAt) {
+    throw ConflictError('An approved report can no longer be edited.');
+  }
 }
 
 function serializeCommentaryParticipant(
@@ -508,7 +529,7 @@ export const ReportService = {
     }
     const bundle = await ReportRepository.sourceBundle(dto.assessmentCycleId, dto.pmId);
     if (!bundle) throw NotFoundError('Assessment cycle not found.');
-    if (bundle.endDate >= new Date()) {
+    if (bundle.status !== 'CLOSED') {
       throw UnprocessableError('Reports can only be generated after the assessment closes.');
     }
     const selfAttempt = bundle.attempts.find((attempt) => attempt.audience === 'SELF');
@@ -537,6 +558,11 @@ export const ReportService = {
       );
     }
     const commentary = bundle.supervisorCommentaries[0];
+    if (commentary?.status !== 'SUBMITTED' || !commentary.commentary?.trim()) {
+      throw UnprocessableError(
+        'Submitted supervisor commentary is required before a report can be generated.',
+      );
+    }
 
     let pending;
     try {
@@ -772,6 +798,9 @@ export const ReportService = {
     const result = await ReportRepository.findById(id);
     if (!result) throw NotFoundError('Assessment report not found.');
     await assertCanAccessPm(result.pmId, scope);
+    if (scope.actorRoles?.includes(RoleNames.PM) && !result.approvedAt) {
+      throw NotFoundError('Assessment report not found.');
+    }
     return result;
   },
 
@@ -779,6 +808,9 @@ export const ReportService = {
     await assertCanAccessPm(pmId, scope);
     const result = await ReportRepository.findByCycleAndPm(assessmentCycleId, pmId);
     if (!result) throw NotFoundError('Assessment report not found.');
+    if (scope.actorRoles?.includes(RoleNames.PM) && !result.approvedAt) {
+      throw NotFoundError('Assessment report not found.');
+    }
     return result;
   },
 
@@ -805,14 +837,10 @@ export const ReportService = {
     if (!scope.actorRoles?.includes(RoleNames.ADMIN) && commentary.supervisorId !== scope.actorId) {
       throw NotFoundError('Supervisor commentary task not found.');
     }
-    if (commentary.assessmentCycle.status === 'DRAFT') {
-      throw UnprocessableError('Commentary is not available for this assessment cycle.');
-    }
-    if (
-      commentary.assessmentCycle.reviewEndDate &&
-      commentary.assessmentCycle.reviewEndDate < new Date()
-    ) {
-      throw UnprocessableError('The supervisor commentary window has closed.');
+    if (commentary.assessmentCycle.status !== 'CLOSED') {
+      throw UnprocessableError(
+        'Supervisor commentary can only be added after the assessment cycle closes.',
+      );
     }
     const participants = await ReportRepository.commentaryParticipants(
       commentary.assessmentCycleId,
@@ -823,16 +851,106 @@ export const ReportService = {
         'Commentary can only be saved after at least one assessment or feedback submission is received.',
       );
     }
-    const saved = await ReportRepository.saveCommentary(id, dto.commentary, dto.submit);
+    const shouldGenerate = dto.submit || dto.generateReport;
+    const saved = await ReportRepository.saveCommentary(id, dto.commentary, shouldGenerate);
     await AuditLogService.saveAsync({
       actorId: scope.actorId,
       actorRole: scope.actorRoles?.[0],
       action: AuditActions.SUPERVISOR_COMMENTARY_SAVED,
       entityType: 'SupervisorCommentary',
       entityId: id,
-      metadata: { submitted: dto.submit, pmId: commentary.pmId },
+      metadata: {
+        submitted: shouldGenerate,
+        generateReport: shouldGenerate,
+        pmId: commentary.pmId,
+      },
     });
-    return decorateCommentary(saved as CommentaryRecord);
+    const decorated = await decorateCommentary(saved as CommentaryRecord);
+    if (!shouldGenerate) return { ...decorated, report: null };
+    const report = await ReportService.generate(
+      {
+        assessmentCycleId: commentary.assessmentCycleId,
+        pmId: commentary.pmId,
+      },
+      scope,
+    );
+    return { ...decorated, report };
+  },
+
+  async updateRecommendation(
+    reportId: string,
+    recommendationId: string,
+    dto: UpdateRecommendationDto,
+    scope: ReportScope,
+  ) {
+    assertCanManageReport(scope);
+    const recommendation = await ReportRepository.findRecommendation(recommendationId);
+    if (!recommendation || recommendation.assessmentResult.id !== reportId) {
+      throw NotFoundError('Report recommendation not found.');
+    }
+    await assertCanAccessPm(recommendation.assessmentResult.pmId, scope);
+    assertReportIsEditable(recommendation.assessmentResult);
+    const updated = await ReportRepository.updateRecommendation(recommendationId, dto);
+    await AuditLogService.saveAsync({
+      actorId: scope.actorId,
+      actorRole: scope.actorRoles?.[0],
+      action: AuditActions.REPORT_CONTENT_UPDATED,
+      entityType: 'DevelopmentRecommendation',
+      entityId: recommendationId,
+      metadata: { reportId, fields: Object.keys(dto) },
+    });
+    return updated;
+  },
+
+  async updateRecommendedResource(
+    reportId: string,
+    recommendationId: string,
+    resourceId: string,
+    dto: UpdateRecommendedResourceDto,
+    scope: ReportScope,
+  ) {
+    assertCanManageReport(scope);
+    const resource = await ReportRepository.findRecommendedResource(resourceId);
+    if (
+      !resource ||
+      resource.recommendationId !== recommendationId ||
+      resource.recommendation.assessmentResult.id !== reportId
+    ) {
+      throw NotFoundError('Recommended learning resource not found.');
+    }
+    await assertCanAccessPm(resource.recommendation.assessmentResult.pmId, scope);
+    assertReportIsEditable(resource.recommendation.assessmentResult);
+    const updated = await ReportRepository.updateRecommendedResource(resourceId, dto);
+    await AuditLogService.saveAsync({
+      actorId: scope.actorId,
+      actorRole: scope.actorRoles?.[0],
+      action: AuditActions.REPORT_CONTENT_UPDATED,
+      entityType: 'RecommendedLearningResource',
+      entityId: resourceId,
+      metadata: { reportId, recommendationId, fields: Object.keys(dto) },
+    });
+    return updated;
+  },
+
+  async approve(id: string, scope: ReportScope) {
+    assertCanManageReport(scope);
+    const report = await ReportRepository.findById(id);
+    if (!report) throw NotFoundError('Assessment report not found.');
+    await assertCanAccessPm(report.pmId, scope);
+    if (report.status !== 'COMPLETED') {
+      throw UnprocessableError('Only completed reports can be approved.');
+    }
+    if (report.approvedAt) {
+      throw ConflictError('This report has already been approved and shared with the PM.');
+    }
+    return ReportRepository.approve(id, scope.actorId, {
+      actorId: scope.actorId,
+      actorRole: scope.actorRoles?.[0],
+      action: AuditActions.REPORT_APPROVED,
+      entityType: 'AssessmentResult',
+      entityId: id,
+      metadata: { assessmentCycleId: report.assessmentCycleId, pmId: report.pmId },
+    });
   },
 
   async acknowledgeRisk(id: string, scope: ReportScope) {
@@ -841,6 +959,9 @@ export const ReportService = {
     const result = await ReportRepository.findById(risk.assessmentResultId);
     if (!result) throw NotFoundError('Risk alert not found.');
     await assertCanAccessPm(result.pmId, scope);
+    if (scope.actorRoles?.includes(RoleNames.PM) && !result.approvedAt) {
+      throw NotFoundError('Risk alert not found.');
+    }
     const acknowledged = await ReportRepository.acknowledgeRisk(id, scope.actorId);
     await AuditLogService.saveAsync({
       actorId: scope.actorId,

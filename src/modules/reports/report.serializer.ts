@@ -70,6 +70,8 @@ function restrictedProjection(value: RecordValue, includeEvidence: boolean): Rec
       'stakeholderCount',
       'executiveSummary',
       'generatedAt',
+      'approvedAt',
+      'approvedById',
       'createdAt',
       'updatedAt',
     ]),

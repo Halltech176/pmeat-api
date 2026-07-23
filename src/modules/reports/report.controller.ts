@@ -79,12 +79,54 @@ export const ReportController = {
     });
   }),
 
-  saveCommentary: asyncWrapper(async (req: Request, res: Response) =>
+  saveCommentary: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await ReportService.saveCommentary(req.params.id, req.body, scope(req));
+    return ApiResponse.success(res, {
+      message:
+        req.body.submit || req.body.generateReport
+          ? 'Supervisor commentary submitted and report generated successfully.'
+          : 'Supervisor commentary draft saved successfully.',
+      data: {
+        ...result,
+        report: result.report
+          ? serializeReport(result.report, req.currentUserRoleNames)
+          : result.report,
+      },
+    });
+  }),
+
+  updateRecommendation: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
-      message: req.body.submit
-        ? 'Supervisor commentary submitted successfully.'
-        : 'Supervisor commentary draft saved successfully.',
-      data: await ReportService.saveCommentary(req.params.id, req.body, scope(req)),
+      message: 'Report recommendation updated successfully.',
+      data: await ReportService.updateRecommendation(
+        req.params.id,
+        req.params.recommendationId,
+        req.body,
+        scope(req),
+      ),
+    }),
+  ),
+
+  updateRecommendedResource: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Recommended learning resource updated successfully.',
+      data: await ReportService.updateRecommendedResource(
+        req.params.id,
+        req.params.recommendationId,
+        req.params.resourceId,
+        req.body,
+        scope(req),
+      ),
+    }),
+  ),
+
+  approve: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment report approved and queued for delivery to the PM.',
+      data: serializeReport(
+        await ReportService.approve(req.params.id, scope(req)),
+        req.currentUserRoleNames,
+      ),
     }),
   ),
 

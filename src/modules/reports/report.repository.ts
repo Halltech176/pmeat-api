@@ -8,7 +8,12 @@ import {
 } from '@prisma/client';
 import { PaginationUtil } from '../../common/query/query.builder';
 import { prisma } from '../../database/prisma';
-import { CreateLearningResourceDto, UpdateLearningResourceDto } from './report.dto';
+import {
+  CreateLearningResourceDto,
+  UpdateLearningResourceDto,
+  UpdateRecommendationDto,
+  UpdateRecommendedResourceDto,
+} from './report.dto';
 import { AuditJobData } from '../../jobs/job.types';
 
 export const reportInclude = {
@@ -271,7 +276,29 @@ export const ReportRepository = {
           risks: { create: data.risks },
         },
       });
-      const deliveryEvents: Prisma.OutboxEventCreateManyInput[] = [
+      const deliveryEvents: Prisma.OutboxEventCreateManyInput[] = [];
+      if (data.audit) {
+        deliveryEvents.push({
+          type: 'AUDIT_LOG_DELIVERY',
+          aggregateType: 'REPORT_GENERATED',
+          aggregateId: id,
+          payload: data.audit as unknown as Prisma.InputJsonValue,
+        });
+      }
+      if (deliveryEvents.length) {
+        await tx.outboxEvent.createMany({ data: deliveryEvents });
+      }
+      return tx.assessmentResult.findUnique({ where: { id }, include: reportInclude });
+    });
+  },
+
+  async approve(id: string, approvedById: string, audit?: AuditJobData) {
+    return prisma.$transaction(async (tx) => {
+      await tx.assessmentResult.update({
+        where: { id },
+        data: { approvedAt: new Date(), approvedById },
+      });
+      const events: Prisma.OutboxEventCreateManyInput[] = [
         {
           type: 'REPORT_READY_EMAIL',
           aggregateType: 'AssessmentResult',
@@ -291,15 +318,15 @@ export const ReportRepository = {
           payload: { reportId: id },
         },
       ];
-      if (data.audit) {
-        deliveryEvents.push({
+      if (audit) {
+        events.push({
           type: 'AUDIT_LOG_DELIVERY',
-          aggregateType: 'REPORT_GENERATED',
+          aggregateType: 'REPORT_APPROVED',
           aggregateId: id,
-          payload: data.audit as unknown as Prisma.InputJsonValue,
+          payload: audit as unknown as Prisma.InputJsonValue,
         });
       }
-      await tx.outboxEvent.createMany({ data: deliveryEvents });
+      await tx.outboxEvent.createMany({ data: events });
       return tx.assessmentResult.findUnique({ where: { id }, include: reportInclude });
     });
   },
@@ -315,7 +342,10 @@ export const ReportRepository = {
     });
   },
 
-  async list(query: Record<string, unknown>, scope: { pmId?: string; supervisorId?: string }) {
+  async list(
+    query: Record<string, unknown>,
+    scope: { pmId?: string; supervisorId?: string; approvedOnly?: boolean },
+  ) {
     const { skip, limit, page } = PaginationUtil.compute(
       query.page as string | undefined,
       query.limit as string | undefined,
@@ -328,6 +358,7 @@ export const ReportRepository = {
       ...(typeof query.status === 'string' ? { status: query.status as never } : {}),
       ...(scope.pmId ? { pmId: scope.pmId } : {}),
       ...(scope.supervisorId ? { pm: { supervisorId: scope.supervisorId } } : {}),
+      ...(scope.approvedOnly ? { approvedAt: { not: null } } : {}),
     };
     const sortBy = typeof query.sortBy === 'string' ? query.sortBy : 'generatedAt';
     const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
@@ -369,6 +400,44 @@ export const ReportRepository = {
         supervisor: { select: { id: true, firstName: true, lastName: true } },
       },
     });
+  },
+
+  findRecommendation(id: string) {
+    return prisma.developmentRecommendation.findUnique({
+      where: { id },
+      include: {
+        assessmentResult: {
+          select: { id: true, pmId: true, status: true, approvedAt: true },
+        },
+      },
+    });
+  },
+
+  updateRecommendation(id: string, data: UpdateRecommendationDto) {
+    return prisma.developmentRecommendation.update({
+      where: { id },
+      data,
+      include: { resources: { orderBy: { order: 'asc' } } },
+    });
+  },
+
+  findRecommendedResource(id: string) {
+    return prisma.recommendedLearningResource.findUnique({
+      where: { id },
+      include: {
+        recommendation: {
+          include: {
+            assessmentResult: {
+              select: { id: true, pmId: true, status: true, approvedAt: true },
+            },
+          },
+        },
+      },
+    });
+  },
+
+  updateRecommendedResource(id: string, data: UpdateRecommendedResourceDto) {
+    return prisma.recommendedLearningResource.update({ where: { id }, data });
   },
 
   async listCommentaries(query: Record<string, unknown>, scope: { supervisorId?: string }) {

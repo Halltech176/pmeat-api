@@ -54,6 +54,7 @@ model User {
   supervisorCommentaries         SupervisorCommentary[]  @relation("SupervisorCommentarySupervisor")
   receivedSupervisorCommentaries SupervisorCommentary[]  @relation("SupervisorCommentaryPm")
   assessmentResults              AssessmentResult[]      @relation("AssessmentResultPm")
+  approvedAssessmentResults      AssessmentResult[]      @relation("AssessmentResultApprovedBy")
   acknowledgedRisks              RiskAlert[]             @relation("RiskAcknowledgedBy")
   reportExports                  ReportExport[]          @relation("ReportExportRequestedBy")
   createdLearningResources       LearningResource[]      @relation("LearningResourceCreatedBy")

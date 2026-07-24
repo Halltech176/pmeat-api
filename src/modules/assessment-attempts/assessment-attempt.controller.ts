@@ -90,14 +90,42 @@ export const AssessmentAttemptController = {
       data: await AssessmentAttemptService.getCycleProgress(req.params.id, scope(req)),
     }),
   ),
-  cycleReport: asyncWrapper(async (req: Request, res: Response) => {
-    const result = await AssessmentAttemptService.getAssessmentCycleReport(req.query, scope(req));
+  cycleReports: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentAttemptService.getAssessmentCycleReports(req.query, scope(req));
     return ApiResponse.success(res, {
-      message: 'Assessment cycle report retrieved successfully.',
+      message: 'Assessment cycle reports retrieved successfully.',
       data: result.data,
       meta: result.meta,
     });
   }),
+  cycleReportStats: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Overall assessment cycle report statistics retrieved successfully.',
+      data: await AssessmentAttemptService.getAssessmentCycleReportStats(req.query, scope(req)),
+    }),
+  ),
+  cycleReportDetails: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentAttemptService.getAssessmentCycleReportDetails(
+      req.params.id,
+      req.query,
+      scope(req),
+    );
+    return ApiResponse.success(res, {
+      message: 'Assessment cycle report details retrieved successfully.',
+      data: result.data,
+      meta: result.meta,
+    });
+  }),
+  cycleReportDetailsStats: asyncWrapper(async (req: Request, res: Response) =>
+    ApiResponse.success(res, {
+      message: 'Assessment cycle report statistics retrieved successfully.',
+      data: await AssessmentAttemptService.getAssessmentCycleReportDetailsStats(
+        req.params.id,
+        req.query,
+        scope(req),
+      ),
+    }),
+  ),
   summary: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle summary retrieved successfully.',

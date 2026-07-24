@@ -1007,6 +1007,89 @@ function combineCycleReportEntries(
   return cycles.flatMap((cycle) => cycle.entries);
 }
 
+function cycleReportRecord(
+  cycle: NonNullable<CycleRoster>,
+  entries: Array<Record<string, unknown>>,
+) {
+  const stats = assessmentReportStats(entries);
+  return {
+    id: cycle.id,
+    name: cycle.name,
+    description: cycle.description,
+    status: cycle.status,
+    frequency: cycle.frequency,
+    period: cycle.period,
+    year: cycle.year,
+    startDate: cycle.startDate,
+    endDate: cycle.endDate,
+    closedAt: cycle.closedAt,
+    targetRoles: cycle.targetRoles,
+    stakeholderRoles: ([RoleNames.BA, RoleNames.LCI] as const).filter(
+      (role) => stats.roles[role].assessments.expected > 0,
+    ),
+    regions: cycle.regions.map(({ region }) => ({
+      id: region.id,
+      name: region.name,
+      code: region.code,
+    })),
+    ...stats,
+    links: {
+      cycle: `${appConfig.apiPrefix}/assessment-cycles/${cycle.id}`,
+      report: `${appConfig.apiPrefix}/assessment-attempts/reports/${cycle.id}`,
+      reportStats: `${appConfig.apiPrefix}/assessment-attempts/reports/${cycle.id}/stats`,
+      aggregation: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}/aggregation`,
+    },
+  };
+}
+
+function reportEntriesForQuery(
+  cycle: NonNullable<CycleRoster>,
+  query: Record<string, unknown>,
+  scope: ActorScope,
+) {
+  return buildCycleRosterEntries(cycle, query, scope).filter((entry) => {
+    if (typeof query.regionId !== 'string') return true;
+    const targetPm = entry.targetPm as { regionId?: string | null } | null;
+    return targetPm?.regionId === query.regionId;
+  });
+}
+
+async function cycleReportRows(query: Record<string, unknown>, scope: ActorScope) {
+  const isAdmin = Boolean(scope.actorRoles?.includes(RoleNames.ADMIN));
+  const cycles = await AssessmentAttemptRepository.findCycleReportRosters(
+    query,
+    isAdmin ? undefined : scope.actorId,
+  );
+  return cycles
+    .map((cycle) => {
+      const entries = reportEntriesForQuery(
+        cycle,
+        typeof query.role === 'string'
+          ? { role: query.role, regionId: query.regionId }
+          : { regionId: query.regionId },
+        scope,
+      );
+      return { cycle, entries };
+    })
+    .filter(({ entries }) => typeof query.role !== 'string' || entries.length > 0);
+}
+
+async function singleCycleReport(
+  assessmentCycleId: string,
+  query: Record<string, unknown>,
+  scope: ActorScope,
+) {
+  const cycle = await AssessmentAttemptRepository.findCycleRoster(assessmentCycleId);
+  if (!cycle) throw NotFoundError('Assessment cycle not found.');
+  if (
+    !scope.actorRoles?.includes(RoleNames.ADMIN) &&
+    buildCycleRosterEntries(cycle, {}, scope).length === 0
+  ) {
+    throw ForbiddenError('Cannot access this assessment cycle report.');
+  }
+  return { cycle, entries: reportEntriesForQuery(cycle, query, scope) };
+}
+
 async function emitAttemptEvent(
   event:
     | 'ASSESSMENT_ATTEMPT_STARTED'
@@ -1445,86 +1528,83 @@ export const AssessmentAttemptService = {
     return summarizeProgressRows(rows, scope);
   },
 
-  async getAssessmentCycleReport(query: Record<string, unknown>, scope: ActorScope) {
+  async getAssessmentCycleReports(query: Record<string, unknown>, scope: ActorScope) {
     if (!canReadReports(scope)) {
       throw ForbiddenError('Cannot access assessment cycle reports.');
     }
-    const isAdmin = Boolean(scope.actorRoles?.includes(RoleNames.ADMIN));
-    const cycles = await AssessmentAttemptRepository.findCycleReportRosters(
-      query,
-      isAdmin ? undefined : scope.actorId,
-    );
-    const cycleReports = cycles
-      .map((cycle) => {
-        const entries = buildCycleRosterEntries(
-          cycle,
-          typeof query.role === 'string' ? { role: query.role } : {},
-          scope,
-        ).filter((entry) => {
-          if (typeof query.regionId !== 'string') return true;
-          const targetPm = entry.targetPm as { regionId?: string | null } | null;
-          return targetPm?.regionId === query.regionId;
-        });
-        const stats = assessmentReportStats(entries);
-        return {
-          id: cycle.id,
-          name: cycle.name,
-          description: cycle.description,
-          status: cycle.status,
-          frequency: cycle.frequency,
-          period: cycle.period,
-          year: cycle.year,
-          startDate: cycle.startDate,
-          endDate: cycle.endDate,
-          closedAt: cycle.closedAt,
-          targetRoles: cycle.targetRoles,
-          stakeholderRoles: ([RoleNames.BA, RoleNames.LCI] as const).filter(
-            (role) => stats.roles[role].assessments.expected > 0,
-          ),
-          regions: cycle.regions.map(({ region }) => ({
-            id: region.id,
-            name: region.name,
-            code: region.code,
-          })),
-          ...stats,
-          links: {
-            cycle: `${appConfig.apiPrefix}/assessment-cycles/${cycle.id}`,
-            summary: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}/summary`,
-            roster: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}`,
-            aggregation: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}/aggregation`,
-          },
-          entries,
-        };
-      })
-      .filter((cycle) => typeof query.role !== 'string' || cycle.assessments.expected > 0);
-    const allEntries = combineCycleReportEntries(cycleReports);
-    const overallStats = assessmentReportStats(allEntries);
-    const byStatus = {
-      ACTIVE: cycleReports.filter((cycle) => cycle.status === 'ACTIVE').length,
-      CLOSED: cycleReports.filter((cycle) => cycle.status === 'CLOSED').length,
-    };
-    const paged = paginate(cycleReports, query);
+    const rows = await cycleReportRows(query, scope);
+    const reports = rows.map(({ cycle, entries }) => cycleReportRecord(cycle, entries));
+    return paginate(reports, query);
+  },
 
+  async getAssessmentCycleReportStats(query: Record<string, unknown>, scope: ActorScope) {
+    if (!canReadReports(scope)) {
+      throw ForbiddenError('Cannot access assessment cycle report statistics.');
+    }
+    const rows = await cycleReportRows(query, scope);
+    const overallStats = assessmentReportStats(combineCycleReportEntries(rows));
+    const byStatus = {
+      ACTIVE: rows.filter(({ cycle }) => cycle.status === 'ACTIVE').length,
+      CLOSED: rows.filter(({ cycle }) => cycle.status === 'CLOSED').length,
+    };
+    return {
+      filters: {
+        status: typeof query.status === 'string' ? query.status : null,
+        regionId: typeof query.regionId === 'string' ? query.regionId : null,
+        role: typeof query.role === 'string' ? query.role : null,
+        search: typeof query.search === 'string' ? query.search : null,
+      },
+      cycles: {
+        total: rows.length,
+        active: byStatus.ACTIVE,
+        closed: byStatus.CLOSED,
+        byStatus,
+      },
+      ...overallStats,
+    };
+  },
+
+  async getAssessmentCycleReportDetails(
+    assessmentCycleId: string,
+    query: Record<string, unknown>,
+    scope: ActorScope,
+  ) {
+    if (!canReadReports(scope)) {
+      throw ForbiddenError('Cannot access assessment cycle report details.');
+    }
+    const { cycle, entries } = await singleCycleReport(assessmentCycleId, query, scope);
+    const paged = paginate(entries, query);
     return {
       data: {
-        filters: {
-          status: typeof query.status === 'string' ? query.status : null,
-          regionId: typeof query.regionId === 'string' ? query.regionId : null,
-          role: typeof query.role === 'string' ? query.role : null,
-          search: typeof query.search === 'string' ? query.search : null,
-        },
-        dashboard: {
-          cycles: {
-            total: cycleReports.length,
-            active: byStatus.ACTIVE,
-            closed: byStatus.CLOSED,
-            byStatus,
-          },
-          ...overallStats,
-        },
-        cycles: paged.data,
+        ...cycleReportRecord(cycle, entries),
+        entries: paged.data,
       },
       meta: paged.meta,
+    };
+  },
+
+  async getAssessmentCycleReportDetailsStats(
+    assessmentCycleId: string,
+    query: Record<string, unknown>,
+    scope: ActorScope,
+  ) {
+    if (!canReadReports(scope)) {
+      throw ForbiddenError('Cannot access assessment cycle report statistics.');
+    }
+    const { cycle, entries } = await singleCycleReport(assessmentCycleId, query, scope);
+    const report = cycleReportRecord(cycle, entries);
+    return {
+      cycle: {
+        id: report.id,
+        name: report.name,
+        status: report.status,
+        targetRoles: report.targetRoles,
+        stakeholderRoles: report.stakeholderRoles,
+      },
+      assessments: report.assessments,
+      questions: report.questions,
+      roles: report.roles,
+      commentaries: report.commentaries,
     };
   },
 

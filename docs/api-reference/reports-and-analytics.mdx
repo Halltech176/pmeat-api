@@ -36,8 +36,14 @@ description: Notifications, reports, exports, workspaces, and analytics route su
 
 ## Consolidated assessment-cycle report
 
-`GET /assessment-attempts/cycles/report` provides the Admin and Supervisor reporting view in one
-response. By default it includes both `ACTIVE` and `CLOSED` cycles.
+Assessment-cycle reporting is separated into four Admin and Supervisor endpoints:
+
+- `GET /assessment-attempts/reports`: compact, paginated cycle report list without participant rows
+- `GET /assessment-attempts/reports/stats`: overall statistics across all matching cycles
+- `GET /assessment-attempts/reports/:cycleId`: one cycle with paginated PM, BA, and LCI rows
+- `GET /assessment-attempts/reports/:cycleId/stats`: statistics for one cycle without participant rows
+
+The list and overall-stat endpoints include both `ACTIVE` and `CLOSED` cycles by default.
 
 Supported query parameters:
 
@@ -47,18 +53,23 @@ Supported query parameters:
 - `search=<cycle name>`
 - `page=<number>&limit=<number>`
 
-The response contains:
+The list response contains cycle metadata, stakeholder roles, regions, completion summaries, and
+links, but deliberately excludes participant entries.
 
-- `dashboard.cycles`: total, active, and closed cycle counts
-- `dashboard.assessments`: expected, completed, pending, in-progress, not-started, and completion percentage
-- `dashboard.questions`: expected, answered, unanswered, and completion percentage
-- `dashboard.roles`: the same assessment and question metrics split into PM, BA, and LCI
-- `dashboard.commentaries`: PMs with and without supervisor commentary
-- `cycles`: cycle metadata, stakeholder roles, regions, the same per-cycle statistics, participant
-  entries, and links to the related cycle endpoints
+The overall and per-cycle statistics contain:
+
+- `cycles`: total, active, and closed cycle counts
+- `assessments`: expected, completed, pending, in-progress, not-started, and completion percentage
+- `questions`: expected, answered, unanswered, and completion percentage
+- `roles`: the same assessment and question metrics split into PM, BA, and LCI
+- `commentaries`: PMs with and without supervisor commentary
+- assessment and question progress split into PM, BA, and LCI
+
+Only `GET /assessment-attempts/reports/:cycleId` contains participant entries. Its `page` and
+`limit` parameters paginate those entries, preventing a large cycle from producing a bulky response.
 
 Each entry identifies the respondent and target PM, role, start/submission state, expected and
-answered questions, and `commentaryId` plus `hasCommentary`.
+answered questions, and `commentaryId`, `commentaryStatus`, plus `hasCommentary`.
 
 Admin users see every matching cycle. Supervisors see only cycles containing one of their PMs, and
 only the PM/stakeholder participation connected to their portfolio.
@@ -66,14 +77,31 @@ only the PM/stakeholder participation connected to their portfolio.
 ### How the reporting endpoints connect
 
 1. `GET /assessment-cycles` is the general cycle catalogue and lifecycle metadata source.
-2. `GET /assessment-attempts/cycles/report` combines that cycle metadata with participation,
-   question progress, role totals, and commentary presence for reporting screens.
-3. `GET /assessment-attempts/cycle/:cycleId/summary` returns only one cycle's count summary and is
-   useful for a lightweight summary refresh.
-4. `GET /assessment-attempts/cycle/:cycleId` returns the paginated PM, BA, and LCI roster for one
-   cycle and supports participant-level filters.
-5. `GET /assessment-attempts/cycle/:cycleId/aggregation` returns submitted feedback scoring grouped
+2. `GET /assessment-attempts/reports` provides the compact reporting catalogue.
+3. `GET /assessment-attempts/reports/stats` provides dashboard cards across matching cycles.
+4. `GET /assessment-attempts/reports/:cycleId` provides the filtered participant detail.
+5. `GET /assessment-attempts/reports/:cycleId/stats` provides lightweight statistics for one cycle.
+6. `GET /assessment-attempts/cycle/:cycleId/aggregation` returns submitted feedback scoring grouped
    by target PM.
-6. `GET /assessment-cycles/:cycleId` returns the full cycle definition and questionnaire structure.
+7. `GET /assessment-cycles/:cycleId` returns the full cycle definition and questionnaire structure.
 
-The consolidated report includes links to endpoints 3–6 for every returned cycle.
+The report list includes links to the cycle detail, cycle statistics, scoring aggregation, and cycle
+definition endpoints.
+
+### Superseded assessment-attempt endpoints
+
+The following older endpoints overlap the reporting endpoints and should be deprecated before
+removal:
+
+- `GET /assessment-attempts/cycle/:cycleId/summary` is replaced by
+  `GET /assessment-attempts/reports/:cycleId/stats`.
+- `GET /assessment-attempts/cycle/:cycleId` is replaced by
+  `GET /assessment-attempts/reports/:cycleId`.
+- `GET /assessment-attempts/cycle/:cycleId/progress` is replaced by the assessment and question
+  progress returned from both report-stat endpoints. The report calculation is also more complete
+  because it includes assigned people who have not started.
+
+`GET /assessment-attempts/cycle/:cycleId/aggregation` remains necessary because it provides scoring
+aggregation rather than participation reporting. Assessment-cycle management endpoints also remain
+necessary because they create, edit, publish, close, and expose questionnaire structure rather than
+reports.

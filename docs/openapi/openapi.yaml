@@ -2236,11 +2236,11 @@ paths:
             description: Attempt submitted,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
-  /assessment-attempts/cycles/report:
+  /assessment-attempts/reports:
     get:
       tags: [Assessment Attempts]
-      operationId: getConsolidatedAssessmentCycleReport
-      summary: Get consolidated active and closed assessment-cycle reporting
+      operationId: listAssessmentCycleReports
+      summary: List compact active and closed assessment-cycle reports
       description: Admins see all matching cycles. Supervisors see only reporting data connected to PMs in their portfolio.
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [ACTIVE, CLOSED] } }
@@ -2252,7 +2252,58 @@ paths:
       responses:
         '200':
           {
-            description: Consolidated cycle dashboard, cycle summaries, and participant details,
+            description: Paginated compact cycle reports without participant rows,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiListSuccess' } } },
+          }
+  /assessment-attempts/reports/stats:
+    get:
+      tags: [Assessment Attempts]
+      operationId: getAssessmentCycleReportStats
+      summary: Get overall active and closed assessment-cycle report statistics
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [ACTIVE, CLOSED] } }
+        - { in: query, name: regionId, schema: { type: string, format: uuid } }
+        - { in: query, name: role, schema: { type: string, enum: [PM, BA, LCI] } }
+        - { in: query, name: search, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          {
+            description: Overall cycle, role, question, and commentary statistics,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-attempts/reports/{id}:
+    get:
+      tags: [Assessment Attempts]
+      operationId: getAssessmentCycleReportDetails
+      summary: Get one assessment-cycle report with paginated participant details
+      parameters:
+        - { $ref: '#/components/parameters/IdParam' }
+        - { in: query, name: role, schema: { type: string, enum: [PM, BA, LCI] } }
+        - { in: query, name: progressStatus, schema: { type: string, enum: [PENDING, IN_PROGRESS, SUBMITTED] } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, default: 20 } }
+      responses:
+        '200':
+          {
+            description: One cycle report and a paginated PM, BA, and LCI roster,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
+  /assessment-attempts/reports/{id}/stats:
+    get:
+      tags: [Assessment Attempts]
+      operationId: getAssessmentCycleReportDetailsStats
+      summary: Get statistics for one assessment cycle
+      parameters:
+        - { $ref: '#/components/parameters/IdParam' }
+        - { in: query, name: role, schema: { type: string, enum: [PM, BA, LCI] } }
+        - { in: query, name: progressStatus, schema: { type: string, enum: [PENDING, IN_PROGRESS, SUBMITTED] } }
+      responses:
+        '200':
+          {
+            description: One cycle's role, question, and commentary statistics without participant rows,
             content:
               { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }

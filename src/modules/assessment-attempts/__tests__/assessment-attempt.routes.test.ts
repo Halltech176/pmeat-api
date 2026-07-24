@@ -1543,13 +1543,14 @@ describe('AssessmentAttempt routes', () => {
 
   it('returns the consolidated active and closed cycle report to admins and supervisors', async () => {
     const { admin, supervisor, pm, cycle } = await context();
+    const supervisorToken = getAuthToken(supervisor.id, RoleNames.SUPERVISOR);
 
     await request(app)
-      .get('/api/v1/assessment-attempts/cycles/report?status=ACTIVE')
-      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .get('/api/v1/assessment-attempts/reports/stats?status=ACTIVE')
+      .set('Authorization', `Bearer ${supervisorToken}`)
       .expect(200)
       .expect((res) => {
-        expect(res.body.data.dashboard).toMatchObject({
+        expect(res.body.data).toMatchObject({
           cycles: expect.objectContaining({ active: expect.any(Number) }),
           assessments: expect.objectContaining({
             expected: expect.any(Number),
@@ -1565,40 +1566,88 @@ describe('AssessmentAttempt routes', () => {
             LCI: expect.any(Object),
           },
         });
-        expect(res.body.data.cycles).toEqual(
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-attempts/reports?status=ACTIVE')
+      .set('Authorization', `Bearer ${supervisorToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
               id: cycle.id,
               status: 'ACTIVE',
-              entries: expect.arrayContaining([
-                expect.objectContaining({
-                  targetPm: expect.objectContaining({ id: pm.id }),
-                  progressStatus: 'PENDING',
-                  hasCommentary: false,
-                  commentaryId: expect.any(String),
-                  progress: expect.objectContaining({
-                    answeredQuestions: 0,
-                    completionPercentage: 0,
-                  }),
-                }),
-              ]),
               links: expect.objectContaining({
-                roster: `/api/v1/assessment-attempts/cycle/${cycle.id}`,
+                report: `/api/v1/assessment-attempts/reports/${cycle.id}`,
               }),
             }),
           ]),
         );
+        const reports = res.body.data as Array<{ id: string; entries?: unknown[] }>;
+        expect(reports.find((report) => report.id === cycle.id)).not.toHaveProperty('entries');
       });
 
     await request(app)
-      .get('/api/v1/assessment-attempts/cycles/report?status=ACTIVE')
+      .get(`/api/v1/assessment-attempts/reports/${cycle.id}`)
+      .set('Authorization', `Bearer ${supervisorToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          id: cycle.id,
+          status: 'ACTIVE',
+          entries: expect.arrayContaining([
+            expect.objectContaining({
+              targetPm: expect.objectContaining({ id: pm.id }),
+              progressStatus: 'PENDING',
+              hasCommentary: false,
+              commentaryId: expect.any(String),
+              progress: expect.objectContaining({
+                answeredQuestions: 0,
+                completionPercentage: 0,
+              }),
+            }),
+          ]),
+        });
+      });
+
+    await request(app)
+      .get(`/api/v1/assessment-attempts/reports/${cycle.id}/stats`)
+      .set('Authorization', `Bearer ${supervisorToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          cycle: { id: cycle.id, status: 'ACTIVE' },
+          assessments: expect.objectContaining({
+            expected: expect.any(Number),
+            notStarted: expect.any(Number),
+          }),
+          roles: {
+            PM: expect.objectContaining({
+              assessments: expect.objectContaining({ expected: expect.any(Number) }),
+            }),
+            BA: expect.any(Object),
+            LCI: expect.any(Object),
+          },
+        });
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-attempts/reports?status=ACTIVE')
       .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
       .expect(200);
 
-    await request(app)
-      .get('/api/v1/assessment-attempts/cycles/report')
-      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
-      .expect(403);
+    for (const path of [
+      '/api/v1/assessment-attempts/reports',
+      '/api/v1/assessment-attempts/reports/stats',
+      `/api/v1/assessment-attempts/reports/${cycle.id}`,
+      `/api/v1/assessment-attempts/reports/${cycle.id}/stats`,
+    ]) {
+      await request(app)
+        .get(path)
+        .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+        .expect(403);
+    }
   });
 
   // it('shows pending cycle participants who have not started yet and supports progress filters', async () => {

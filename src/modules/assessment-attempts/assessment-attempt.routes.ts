@@ -57,11 +57,32 @@ assessmentAttemptRoutes.post(
   AssessmentAttemptController.submit,
 );
 assessmentAttemptRoutes.get(
-  '/cycles/report',
+  '/reports/stats',
   authorize('assessmentAttempt.progress'),
   requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
   validateRequest({ query: assessmentCycleReportQuerySchema }),
-  AssessmentAttemptController.cycleReport,
+  AssessmentAttemptController.cycleReportStats,
+);
+assessmentAttemptRoutes.get(
+  '/reports/:id/stats',
+  authorize('assessmentAttempt.progress'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ params: idParamSchema, query: listAssessmentAttemptsQuerySchema }),
+  AssessmentAttemptController.cycleReportDetailsStats,
+);
+assessmentAttemptRoutes.get(
+  '/reports/:id',
+  authorize('assessmentAttempt.progress'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ params: idParamSchema, query: listAssessmentAttemptsQuerySchema }),
+  AssessmentAttemptController.cycleReportDetails,
+);
+assessmentAttemptRoutes.get(
+  '/reports',
+  authorize('assessmentAttempt.progress'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ query: assessmentCycleReportQuerySchema }),
+  AssessmentAttemptController.cycleReports,
 );
 assessmentAttemptRoutes.get(
   '/cycle/:id/summary',

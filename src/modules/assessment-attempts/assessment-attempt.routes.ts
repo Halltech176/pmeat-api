@@ -8,6 +8,7 @@ import { idParamSchema, validateRequest } from '../../common/middlewares/validat
 import { AssessmentAttemptController } from './assessment-attempt.controller';
 import {
   answerAiFollowUpSchema,
+  assessmentCycleReportQuerySchema,
   followUpParamSchema,
   listAssessmentAttemptsQuerySchema,
   saveAssessmentResponsesSchema,
@@ -54,6 +55,13 @@ assessmentAttemptRoutes.post(
   authorize('assessmentAttempt.submit'),
   validateRequest({ params: idParamSchema }),
   AssessmentAttemptController.submit,
+);
+assessmentAttemptRoutes.get(
+  '/cycles/report',
+  authorize('assessmentAttempt.progress'),
+  requireRoles(RoleNames.ADMIN, RoleNames.SUPERVISOR),
+  validateRequest({ query: assessmentCycleReportQuerySchema }),
+  AssessmentAttemptController.cycleReport,
 );
 assessmentAttemptRoutes.get(
   '/cycle/:id/summary',

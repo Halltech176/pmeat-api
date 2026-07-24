@@ -78,6 +78,43 @@ const cycleRosterAttemptInclude = {
   include: attemptInclude,
 } satisfies Prisma.AssessmentAttemptDefaultArgs;
 
+const cycleRosterInclude = {
+  sections: {
+    orderBy: { order: 'asc' as const },
+    include: {
+      questions: {
+        orderBy: { order: 'asc' as const },
+        include: { options: { orderBy: { order: 'asc' as const } } },
+      },
+    },
+  },
+  regions: { include: { region: true } },
+  participants: {
+    include: {
+      user: { select: attemptUserSelect },
+      attempt: cycleRosterAttemptInclude,
+    },
+    orderBy: { includedAt: 'asc' as const },
+  },
+  feedbackRequests: {
+    include: {
+      stakeholder: { select: attemptUserSelect },
+      targetPm: { select: attemptUserSelect },
+      attempt: cycleRosterAttemptInclude,
+    },
+    orderBy: { createdAt: 'asc' as const },
+  },
+  supervisorCommentaries: {
+    select: {
+      id: true,
+      pmId: true,
+      supervisorId: true,
+      status: true,
+      commentary: true,
+    },
+  },
+} satisfies Prisma.AssessmentCycleInclude;
+
 type AttemptWhere = Prisma.AssessmentAttemptWhereInput;
 
 function normalizeQuery(params: Record<string, unknown>): Record<string, unknown> {
@@ -420,39 +457,44 @@ export const AssessmentAttemptRepository = {
   findCycleRoster(assessmentCycleId: string) {
     return prisma.assessmentCycle.findUnique({
       where: { id: assessmentCycleId },
-      include: {
-        sections: {
-          orderBy: { order: 'asc' },
-          include: {
-            questions: {
-              orderBy: { order: 'asc' },
-              include: { options: { orderBy: { order: 'asc' } } },
-            },
-          },
-        },
-        participants: {
-          include: {
-            user: { select: attemptUserSelect },
-            attempt: cycleRosterAttemptInclude,
-          },
-          orderBy: { includedAt: 'asc' },
-        },
-        feedbackRequests: {
-          include: {
-            stakeholder: { select: attemptUserSelect },
-            targetPm: { select: attemptUserSelect },
-            attempt: cycleRosterAttemptInclude,
-          },
-          orderBy: { createdAt: 'asc' },
-        },
-        supervisorCommentaries: {
-          select: {
-            id: true,
-            pmId: true,
-            supervisorId: true,
-          },
-        },
+      include: cycleRosterInclude,
+    });
+  },
+
+  findCycleReportRosters(params: Record<string, unknown>, supervisorId?: string) {
+    const status: Prisma.AssessmentCycleWhereInput['status'] =
+      params.status === 'ACTIVE'
+        ? 'ACTIVE'
+        : params.status === 'CLOSED'
+          ? 'CLOSED'
+          : { in: ['ACTIVE', 'CLOSED'] };
+    return prisma.assessmentCycle.findMany({
+      where: {
+        deletedAt: null,
+        status,
+        ...(typeof params.search === 'string' && params.search
+          ? { name: { contains: params.search, mode: 'insensitive' } }
+          : {}),
+        ...(typeof params.regionId === 'string'
+          ? {
+              OR: [{ regions: { none: {} } }, { regions: { some: { regionId: params.regionId } } }],
+            }
+          : {}),
+        ...(supervisorId
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { participants: { some: { user: { supervisorId } } } },
+                    { feedbackRequests: { some: { targetPm: { supervisorId } } } },
+                  ],
+                },
+              ],
+            }
+          : {}),
       },
+      include: cycleRosterInclude,
+      orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
     });
   },
 

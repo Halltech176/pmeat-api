@@ -6,7 +6,7 @@ import {
   NotFoundError,
   UnprocessableError,
 } from '../../common/errors/http.errors';
-import { aiConfig } from '../../config';
+import { aiConfig, appConfig } from '../../config';
 import { BackgroundJobService } from '../../jobs/background-job.service';
 import { JobEvents } from '../../jobs/job.types';
 import { UserPolicy } from '../users/user.policy';
@@ -565,6 +565,8 @@ type CycleRosterEntry = {
   targetPm: unknown | null;
   attempt: IAssessmentAttempt | null;
   commentaryId: string | null;
+  commentaryStatus: 'PENDING' | 'SUBMITTED' | null;
+  hasCommentary: boolean;
 };
 
 function userFullName(user?: { firstName?: string; lastName?: string } | null): string {
@@ -787,37 +789,57 @@ function buildCycleRosterEntries(
         (commentary) =>
           scope.actorRoles?.includes(RoleNames.ADMIN) || commentary.supervisorId === scope.actorId,
       )
-      .map((commentary) => [commentary.pmId, commentary.id] as const),
+      .map(
+        (commentary) =>
+          [
+            commentary.pmId,
+            {
+              id: commentary.id,
+              status: commentary.status,
+              hasCommentary: Boolean(commentary.commentary?.trim()),
+            },
+          ] as const,
+      ),
   );
-  const participantEntries: CycleRosterEntry[] = (cycle.participants ?? []).map((participant) => ({
-    sourceType: 'PARTICIPANT',
-    sourceId: participant.id,
-    progressStatus: participant.status as ParticipationStatus,
-    audience: 'SELF',
-    respondentRole: participant.role,
-    startedAt: participant.startedAt,
-    submittedAt: participant.submittedAt,
-    user: participant.user,
-    targetPm: participant.user,
-    attempt: (participant.attempt as IAssessmentAttempt | null) ?? null,
-    commentaryId: commentaryByPmId.get(participant.userId) ?? null,
-  }));
-  const feedbackEntries: CycleRosterEntry[] = (cycle.feedbackRequests ?? []).map((request) => ({
-    sourceType: 'FEEDBACK_REQUEST',
-    sourceId: request.id,
-    progressStatus: request.status as ParticipationStatus,
-    audience: 'STAKEHOLDER',
-    respondentRole:
-      (request.attempt?.respondentRole as RoleName | null) ??
-      (request.stakeholder.roles?.[0]?.role.name as RoleName | undefined) ??
-      RoleNames.BA,
-    startedAt: request.startedAt,
-    submittedAt: request.submittedAt,
-    user: request.stakeholder,
-    targetPm: request.targetPm,
-    attempt: (request.attempt as IAssessmentAttempt | null) ?? null,
-    commentaryId: commentaryByPmId.get(request.targetPmId) ?? null,
-  }));
+  const participantEntries: CycleRosterEntry[] = (cycle.participants ?? []).map((participant) => {
+    const commentary = commentaryByPmId.get(participant.userId);
+    return {
+      sourceType: 'PARTICIPANT',
+      sourceId: participant.id,
+      progressStatus: participant.status as ParticipationStatus,
+      audience: 'SELF',
+      respondentRole: participant.role,
+      startedAt: participant.startedAt,
+      submittedAt: participant.submittedAt,
+      user: participant.user,
+      targetPm: participant.user,
+      attempt: (participant.attempt as IAssessmentAttempt | null) ?? null,
+      commentaryId: commentary?.id ?? null,
+      commentaryStatus: commentary?.status ?? null,
+      hasCommentary: commentary?.hasCommentary ?? false,
+    };
+  });
+  const feedbackEntries: CycleRosterEntry[] = (cycle.feedbackRequests ?? []).map((request) => {
+    const commentary = commentaryByPmId.get(request.targetPmId);
+    return {
+      sourceType: 'FEEDBACK_REQUEST',
+      sourceId: request.id,
+      progressStatus: request.status as ParticipationStatus,
+      audience: 'STAKEHOLDER',
+      respondentRole:
+        (request.attempt?.respondentRole as RoleName | null) ??
+        (request.stakeholder.roles?.[0]?.role.name as RoleName | undefined) ??
+        RoleNames.BA,
+      startedAt: request.startedAt,
+      submittedAt: request.submittedAt,
+      user: request.stakeholder,
+      targetPm: request.targetPm,
+      attempt: (request.attempt as IAssessmentAttempt | null) ?? null,
+      commentaryId: commentary?.id ?? null,
+      commentaryStatus: commentary?.status ?? null,
+      hasCommentary: commentary?.hasCommentary ?? false,
+    };
+  });
 
   return [...participantEntries, ...feedbackEntries]
     .filter((entry) => filterRosterEntry(entry, query, scope))
@@ -835,6 +857,8 @@ function buildCycleRosterEntries(
         user: entry.user,
         targetPm: entry.targetPm,
         commentaryId: entry.commentaryId,
+        commentaryStatus: entry.commentaryStatus,
+        hasCommentary: entry.hasCommentary,
         attemptId: attempt?.id ?? null,
         attemptStatus: attempt?.status ?? null,
         totalScore: attempt?.totalScore ?? null,
@@ -889,6 +913,98 @@ function summarizeCycleRosterEntries(entries: Array<Record<string, unknown>>) {
     overall,
     roles: summaryByRole,
   };
+}
+
+function percentage(completed: number, expected: number): number {
+  return expected > 0 ? Number(((completed / expected) * 100).toFixed(2)) : 0;
+}
+
+function reportAssessmentMetrics(summary: {
+  assigned: number;
+  completed: number;
+  inProgress: number;
+  notStarted: number;
+}) {
+  return {
+    expected: summary.assigned,
+    completed: summary.completed,
+    pending: summary.inProgress + summary.notStarted,
+    inProgress: summary.inProgress,
+    notStarted: summary.notStarted,
+    completionPercentage: percentage(summary.completed, summary.assigned),
+  };
+}
+
+function reportQuestionMetrics(
+  entries: Array<Record<string, unknown>>,
+  role?: 'PM' | 'BA' | 'LCI',
+) {
+  const selected = role ? entries.filter((entry) => entry.respondentRole === role) : entries;
+  const totals = selected.reduce<{ expected: number; answered: number; unanswered: number }>(
+    (result, entry) => {
+      const progress = entry.progress as
+        | {
+            totalQuestions?: number;
+            answeredQuestions?: number;
+            remainingQuestions?: number;
+          }
+        | undefined;
+      result.expected += progress?.totalQuestions ?? 0;
+      result.answered += progress?.answeredQuestions ?? 0;
+      result.unanswered += progress?.remainingQuestions ?? 0;
+      return result;
+    },
+    { expected: 0, answered: 0, unanswered: 0 },
+  );
+  return {
+    ...totals,
+    completionPercentage: percentage(totals.answered, totals.expected),
+  };
+}
+
+function reportCommentaryMetrics(entries: Array<Record<string, unknown>>) {
+  const pmIds = new Set<string>();
+  const pmIdsWithCommentary = new Set<string>();
+  for (const entry of entries) {
+    const targetPm = entry.targetPm as { id?: string } | null;
+    if (!targetPm?.id) continue;
+    pmIds.add(targetPm.id);
+    if (entry.hasCommentary) pmIdsWithCommentary.add(targetPm.id);
+  }
+  return {
+    hasAnyCommentary: pmIdsWithCommentary.size > 0,
+    pmsWithCommentary: pmIdsWithCommentary.size,
+    pmsWithoutCommentary: Math.max(pmIds.size - pmIdsWithCommentary.size, 0),
+  };
+}
+
+function assessmentReportStats(entries: Array<Record<string, unknown>>) {
+  const summary = summarizeCycleRosterEntries(entries);
+  return {
+    assessments: reportAssessmentMetrics(summary.overall),
+    questions: reportQuestionMetrics(entries),
+    roles: {
+      PM: {
+        assessments: reportAssessmentMetrics(summary.roles.PM),
+        questions: reportQuestionMetrics(entries, RoleNames.PM),
+      },
+      BA: {
+        assessments: reportAssessmentMetrics(summary.roles.BA),
+        questions: reportQuestionMetrics(entries, RoleNames.BA),
+      },
+      LCI: {
+        assessments: reportAssessmentMetrics(summary.roles.LCI),
+        questions: reportQuestionMetrics(entries, RoleNames.LCI),
+      },
+    },
+    commentaries: reportCommentaryMetrics(entries),
+  };
+}
+
+function combineCycleReportEntries(
+  cycles: Array<{ entries: Array<Record<string, unknown>> }>,
+): Array<Record<string, unknown>> {
+  return cycles.flatMap((cycle) => cycle.entries);
 }
 
 async function emitAttemptEvent(
@@ -1327,6 +1443,89 @@ export const AssessmentAttemptService = {
     }
     const rows = await AssessmentAttemptRepository.findProgressAttemptsByCycle(assessmentCycleId);
     return summarizeProgressRows(rows, scope);
+  },
+
+  async getAssessmentCycleReport(query: Record<string, unknown>, scope: ActorScope) {
+    if (!canReadReports(scope)) {
+      throw ForbiddenError('Cannot access assessment cycle reports.');
+    }
+    const isAdmin = Boolean(scope.actorRoles?.includes(RoleNames.ADMIN));
+    const cycles = await AssessmentAttemptRepository.findCycleReportRosters(
+      query,
+      isAdmin ? undefined : scope.actorId,
+    );
+    const cycleReports = cycles
+      .map((cycle) => {
+        const entries = buildCycleRosterEntries(
+          cycle,
+          typeof query.role === 'string' ? { role: query.role } : {},
+          scope,
+        ).filter((entry) => {
+          if (typeof query.regionId !== 'string') return true;
+          const targetPm = entry.targetPm as { regionId?: string | null } | null;
+          return targetPm?.regionId === query.regionId;
+        });
+        const stats = assessmentReportStats(entries);
+        return {
+          id: cycle.id,
+          name: cycle.name,
+          description: cycle.description,
+          status: cycle.status,
+          frequency: cycle.frequency,
+          period: cycle.period,
+          year: cycle.year,
+          startDate: cycle.startDate,
+          endDate: cycle.endDate,
+          closedAt: cycle.closedAt,
+          targetRoles: cycle.targetRoles,
+          stakeholderRoles: ([RoleNames.BA, RoleNames.LCI] as const).filter(
+            (role) => stats.roles[role].assessments.expected > 0,
+          ),
+          regions: cycle.regions.map(({ region }) => ({
+            id: region.id,
+            name: region.name,
+            code: region.code,
+          })),
+          ...stats,
+          links: {
+            cycle: `${appConfig.apiPrefix}/assessment-cycles/${cycle.id}`,
+            summary: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}/summary`,
+            roster: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}`,
+            aggregation: `${appConfig.apiPrefix}/assessment-attempts/cycle/${cycle.id}/aggregation`,
+          },
+          entries,
+        };
+      })
+      .filter((cycle) => typeof query.role !== 'string' || cycle.assessments.expected > 0);
+    const allEntries = combineCycleReportEntries(cycleReports);
+    const overallStats = assessmentReportStats(allEntries);
+    const byStatus = {
+      ACTIVE: cycleReports.filter((cycle) => cycle.status === 'ACTIVE').length,
+      CLOSED: cycleReports.filter((cycle) => cycle.status === 'CLOSED').length,
+    };
+    const paged = paginate(cycleReports, query);
+
+    return {
+      data: {
+        filters: {
+          status: typeof query.status === 'string' ? query.status : null,
+          regionId: typeof query.regionId === 'string' ? query.regionId : null,
+          role: typeof query.role === 'string' ? query.role : null,
+          search: typeof query.search === 'string' ? query.search : null,
+        },
+        dashboard: {
+          cycles: {
+            total: cycleReports.length,
+            active: byStatus.ACTIVE,
+            closed: byStatus.CLOSED,
+            byStatus,
+          },
+          ...overallStats,
+        },
+        cycles: paged.data,
+      },
+      meta: paged.meta,
+    };
   },
 
   async getCycleSummary(

@@ -80,7 +80,7 @@ async function sendWithSmtp(payload: EmailPayload): Promise<void> {
 }
 
 async function postJson(
-  provider: 'zepto' | 'resend',
+  provider: 'zepto' | 'resend' | 'sendbyte',
   url: string,
   headers: Record<string, string>,
   body: Record<string, unknown>,
@@ -103,6 +103,11 @@ async function postJson(
 
 function formattedFrom(): string {
   return emailConfig.fromName ? `${emailConfig.fromName} <${emailConfig.from}>` : emailConfig.from;
+}
+
+function formattedSendByteFrom(): string {
+  const from = emailConfig.sendbyte.from ?? emailConfig.from;
+  return emailConfig.fromName ? `${emailConfig.fromName} <${from}>` : from;
 }
 
 async function sendWithZepto(payload: EmailPayload): Promise<void> {
@@ -190,6 +195,45 @@ async function sendWithResend(payload: EmailPayload): Promise<void> {
   );
 }
 
+async function sendWithSendByte(payload: EmailPayload): Promise<void> {
+  logger.info(
+    {
+      event: 'email_sendbyte_send_started',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'Sending email through SendByte',
+  );
+  await postJson(
+    'sendbyte',
+    'https://api.sendbyte.africa/v1/emails',
+    { Authorization: `Bearer ${emailConfig.sendbyte.apiKey ?? ''}` },
+    {
+      from: formattedSendByteFrom(),
+      reply_to: emailConfig.replyTo,
+      to: [payload.to],
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+      attachments: payload.attachments?.map((attachment) => ({
+        filename: attachment.filename,
+        content: attachment.contentBase64,
+        content_type: attachment.contentType,
+      })),
+    },
+  );
+  logger.info(
+    {
+      event: 'email_sendbyte_send_completed',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'SendByte accepted email',
+  );
+}
+
 async function dispatchEmail(payload: EmailPayload): Promise<void> {
   switch (emailConfig.provider) {
     case 'mailtrap':
@@ -203,6 +247,10 @@ async function dispatchEmail(payload: EmailPayload): Promise<void> {
 
     case 'resend':
       await sendWithResend(payload);
+      return;
+
+    case 'sendbyte':
+      await sendWithSendByte(payload);
       return;
 
     case 'mock':

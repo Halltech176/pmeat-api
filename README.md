@@ -148,7 +148,7 @@ Important variables:
 | `REDIS_URL` | Redis connection string |
 | `JWT_ACCESS_SECRET` | Access token signing secret, minimum 32 characters |
 | `JWT_REFRESH_SECRET` | Refresh token signing secret, minimum 32 characters |
-| `EMAIL_PROVIDER` | `mailtrap`, `gmail`, `zepto`, `resend`, or `mock` |
+| `EMAIL_PROVIDER` | `mailtrap`, `gmail`, `zepto`, `resend`, `sendbyte`, or `mock` |
 | `EMAIL_FROM` | Sender email address |
 | `LOG_TRANSPORTS` | Comma-separated transports: `console`, `file`, `betterstack` |
 | `SEED_ADMIN_EMAIL` | Seeded admin email |
@@ -160,9 +160,12 @@ Email provider-specific requirements:
 - `EMAIL_PROVIDER=gmail` requires `GMAIL_USER` and `GMAIL_PASS`.
 - `EMAIL_PROVIDER=zepto` requires `ZEPTO_API_KEY`.
 - `EMAIL_PROVIDER=resend` requires `RESEND_API_KEY`.
+- `EMAIL_PROVIDER=sendbyte` requires `SENDBYTE_API_KEY` and `SENDBYTE_EMAIL_FROM`.
 - `EMAIL_PROVIDER=mock` is useful for tests and local non-email flows.
 
 For initial Resend testing, use `EMAIL_FROM=onboarding@resend.dev`. Production sending should use an address on a domain verified in Resend.
+
+SendByte live keys also require `SENDBYTE_EMAIL_FROM` to use a domain verified in SendByte. A personal Gmail address cannot be used as a live sender; use a SendByte sandbox key for non-delivering tests or verify a domain for real delivery.
 
 ## Database
 

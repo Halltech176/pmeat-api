@@ -90,6 +90,14 @@ export const AssessmentAttemptController = {
       data: await AssessmentAttemptService.getCycleProgress(req.params.id, scope(req)),
     }),
   ),
+  cycleReport: asyncWrapper(async (req: Request, res: Response) => {
+    const result = await AssessmentAttemptService.getAssessmentCycleReport(req.query, scope(req));
+    return ApiResponse.success(res, {
+      message: 'Assessment cycle report retrieved successfully.',
+      data: result.data,
+      meta: result.meta,
+    });
+  }),
   summary: asyncWrapper(async (req: Request, res: Response) =>
     ApiResponse.success(res, {
       message: 'Assessment cycle summary retrieved successfully.',

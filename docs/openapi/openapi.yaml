@@ -2236,6 +2236,26 @@ paths:
             description: Attempt submitted,
             content: { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
           }
+  /assessment-attempts/cycles/report:
+    get:
+      tags: [Assessment Attempts]
+      operationId: getConsolidatedAssessmentCycleReport
+      summary: Get consolidated active and closed assessment-cycle reporting
+      description: Admins see all matching cycles. Supervisors see only reporting data connected to PMs in their portfolio.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [ACTIVE, CLOSED] } }
+        - { in: query, name: regionId, schema: { type: string, format: uuid } }
+        - { in: query, name: role, schema: { type: string, enum: [PM, BA, LCI] } }
+        - { in: query, name: search, schema: { type: string, maxLength: 200 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, default: 20 } }
+      responses:
+        '200':
+          {
+            description: Consolidated cycle dashboard, cycle summaries, and participant details,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/ApiSuccess' } } },
+          }
   /assessment-attempts/cycle/{id}:
     get:
       tags: [Assessment Attempts]

@@ -4,6 +4,7 @@ import { uuidSchema } from '../../common/middlewares/validate.middleware';
 
 export const AttemptStatuses = ['IN_PROGRESS', 'SUBMITTED'] as const;
 export const ParticipationStatuses = ['PENDING', 'IN_PROGRESS', 'SUBMITTED'] as const;
+const ReportCycleStatuses = ['ACTIVE', 'CLOSED'] as const;
 
 export const startAssessmentAttemptSchema = z
   .object({
@@ -65,6 +66,17 @@ export const listAssessmentAttemptsQuerySchema = z
     progressStatus: z.enum(ParticipationStatuses).optional(),
   })
   .passthrough();
+
+export const assessmentCycleReportQuerySchema = z
+  .object({
+    page: z.string().regex(/^\d+$/).optional(),
+    limit: z.string().regex(/^\d+$/).optional(),
+    search: z.string().trim().max(200).optional(),
+    status: z.enum(ReportCycleStatuses).optional(),
+    regionId: uuidSchema.optional(),
+    role: z.enum(['PM', 'BA', 'LCI']).optional(),
+  })
+  .strict();
 
 export interface IAssessmentAttemptResponse {
   id: string;

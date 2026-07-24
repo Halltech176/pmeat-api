@@ -1541,6 +1541,66 @@ describe('AssessmentAttempt routes', () => {
     expect(submittedAttempt.averageScore).toBeCloseTo(88.89, 1);
   });
 
+  it('returns the consolidated active and closed cycle report to admins and supervisors', async () => {
+    const { admin, supervisor, pm, cycle } = await context();
+
+    await request(app)
+      .get('/api/v1/assessment-attempts/cycles/report?status=ACTIVE')
+      .set('Authorization', `Bearer ${getAuthToken(supervisor.id, RoleNames.SUPERVISOR)}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.dashboard).toMatchObject({
+          cycles: expect.objectContaining({ active: expect.any(Number) }),
+          assessments: expect.objectContaining({
+            expected: expect.any(Number),
+            notStarted: expect.any(Number),
+            completionPercentage: expect.any(Number),
+          }),
+          roles: {
+            PM: expect.objectContaining({
+              assessments: expect.objectContaining({ expected: expect.any(Number) }),
+              questions: expect.objectContaining({ expected: expect.any(Number) }),
+            }),
+            BA: expect.any(Object),
+            LCI: expect.any(Object),
+          },
+        });
+        expect(res.body.data.cycles).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: cycle.id,
+              status: 'ACTIVE',
+              entries: expect.arrayContaining([
+                expect.objectContaining({
+                  targetPm: expect.objectContaining({ id: pm.id }),
+                  progressStatus: 'PENDING',
+                  hasCommentary: false,
+                  commentaryId: expect.any(String),
+                  progress: expect.objectContaining({
+                    answeredQuestions: 0,
+                    completionPercentage: 0,
+                  }),
+                }),
+              ]),
+              links: expect.objectContaining({
+                roster: `/api/v1/assessment-attempts/cycle/${cycle.id}`,
+              }),
+            }),
+          ]),
+        );
+      });
+
+    await request(app)
+      .get('/api/v1/assessment-attempts/cycles/report?status=ACTIVE')
+      .set('Authorization', `Bearer ${getAuthToken(admin.id, RoleNames.ADMIN)}`)
+      .expect(200);
+
+    await request(app)
+      .get('/api/v1/assessment-attempts/cycles/report')
+      .set('Authorization', `Bearer ${getAuthToken(pm.id, RoleNames.PM)}`)
+      .expect(403);
+  });
+
   // it('shows pending cycle participants who have not started yet and supports progress filters', async () => {
   //   const { admin, supervisor, pm, cycle } = await context();
 

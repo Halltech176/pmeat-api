@@ -148,7 +148,7 @@ Important variables:
 | `REDIS_URL` | Redis connection string |
 | `JWT_ACCESS_SECRET` | Access token signing secret, minimum 32 characters |
 | `JWT_REFRESH_SECRET` | Refresh token signing secret, minimum 32 characters |
-| `EMAIL_PROVIDER` | `smtp`, `gmail`, `resend`, `brevo`, or `mock` |
+| `EMAIL_PROVIDER` | `mailtrap`, `gmail`, `zepto`, `resend`, or `mock` |
 | `EMAIL_FROM` | Sender email address |
 | `LOG_TRANSPORTS` | Comma-separated transports: `console`, `file`, `betterstack` |
 | `SEED_ADMIN_EMAIL` | Seeded admin email |
@@ -156,11 +156,13 @@ Important variables:
 
 Email provider-specific requirements:
 
-- `EMAIL_PROVIDER=smtp` requires `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS`.
-- `EMAIL_PROVIDER=gmail` requires `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+- `EMAIL_PROVIDER=mailtrap` requires `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, and `MAILTRAP_PASS`.
+- `EMAIL_PROVIDER=gmail` requires `GMAIL_USER` and `GMAIL_PASS`.
+- `EMAIL_PROVIDER=zepto` requires `ZEPTO_API_KEY`.
 - `EMAIL_PROVIDER=resend` requires `RESEND_API_KEY`.
-- `EMAIL_PROVIDER=brevo` requires `BREVO_API_KEY`.
 - `EMAIL_PROVIDER=mock` is useful for tests and local non-email flows.
+
+For initial Resend testing, use `EMAIL_FROM=onboarding@resend.dev`. Production sending should use an address on a domain verified in Resend.
 
 ## Database
 

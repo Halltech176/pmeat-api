@@ -80,7 +80,7 @@ async function sendWithSmtp(payload: EmailPayload): Promise<void> {
 }
 
 async function postJson(
-  provider: 'zepto',
+  provider: 'zepto' | 'resend',
   url: string,
   headers: Record<string, string>,
   body: Record<string, unknown>,
@@ -99,6 +99,10 @@ async function postJson(
       details,
     });
   }
+}
+
+function formattedFrom(): string {
+  return emailConfig.fromName ? `${emailConfig.fromName} <${emailConfig.from}>` : emailConfig.from;
 }
 
 async function sendWithZepto(payload: EmailPayload): Promise<void> {
@@ -148,6 +152,44 @@ async function sendWithZepto(payload: EmailPayload): Promise<void> {
   );
 }
 
+async function sendWithResend(payload: EmailPayload): Promise<void> {
+  logger.info(
+    {
+      event: 'email_resend_send_started',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'Sending email through Resend',
+  );
+  await postJson(
+    'resend',
+    'https://api.resend.com/emails',
+    { Authorization: `Bearer ${emailConfig.resend.apiKey ?? ''}` },
+    {
+      from: formattedFrom(),
+      reply_to: emailConfig.replyTo,
+      to: [payload.to],
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+      attachments: payload.attachments?.map((attachment) => ({
+        filename: attachment.filename,
+        content: attachment.contentBase64,
+      })),
+    },
+  );
+  logger.info(
+    {
+      event: 'email_resend_send_completed',
+      provider: emailConfig.provider,
+      to: payload.to,
+      subject: payload.subject,
+    },
+    'Resend accepted email',
+  );
+}
+
 async function dispatchEmail(payload: EmailPayload): Promise<void> {
   switch (emailConfig.provider) {
     case 'mailtrap':
@@ -157,6 +199,10 @@ async function dispatchEmail(payload: EmailPayload): Promise<void> {
 
     case 'zepto':
       await sendWithZepto(payload);
+      return;
+
+    case 'resend':
+      await sendWithResend(payload);
       return;
 
     case 'mock':
